@@ -15,6 +15,9 @@ const PALETTES = [
 ];
 type Palette = (typeof PALETTES)[number];
 
+export const posterPalette = (title: string): Palette =>
+  PALETTES[hash(title) % PALETTES.length];
+
 /** Drawn on a 200 by 300 sheet, above the title. */
 const ARTWORK: ((palette: Palette) => React.ReactNode)[] = [
   // A sun going down in bands.
@@ -94,7 +97,7 @@ const titleSize = (title: string): number => {
 
 function DrawnPoster({ title }: { title: string }) {
   const seed = hash(title);
-  const palette = PALETTES[seed % PALETTES.length];
+  const palette = posterPalette(title);
   const artwork = ARTWORK[Math.floor(seed / PALETTES.length) % ARTWORK.length];
 
   return (

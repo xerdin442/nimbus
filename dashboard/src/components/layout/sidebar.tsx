@@ -14,10 +14,10 @@ const DemoNotice =
     ? dynamic(() => import('./demo-notice'))
     : null;
 
-const ROW = 'flex h-9 items-center gap-3 rounded-md px-3 text-sm';
+const ROW = 'nav-row flex h-9 items-center gap-3 rounded-md px-3 text-sm';
 
 function NavRow({
-  item: { label, href, icon: Icon, soon },
+  item: { label, href, icon: Icon, motion, soon },
   onNavigate,
 }: {
   item: NavItem;
@@ -29,7 +29,7 @@ function NavRow({
   if (soon) {
     return (
       <span className={cn(ROW, 'text-muted-foreground')}>
-        <Icon aria-hidden className="size-4 opacity-70" />
+        <Icon aria-hidden data-motion={motion} className="size-4 opacity-70" />
         {label}
         <span className="ml-auto text-xs">Soon</span>
       </span>
@@ -46,7 +46,7 @@ function NavRow({
         isCurrent && 'bg-secondary',
       )}
     >
-      <Icon aria-hidden className="size-4" />
+      <Icon aria-hidden data-motion={motion} className="size-4" />
       {label}
     </Link>
   );

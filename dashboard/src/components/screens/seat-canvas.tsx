@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   type Cell,
   cellsBetween,
@@ -10,13 +10,15 @@ import {
 } from '@/lib/seat-grid';
 import type { SeatType } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { SEAT_FILL } from './seat-map';
+import { SEAT_FILL, waveAt, waveStep } from './seat-map';
 
 /** One cell is one unit wide in the drawing. */
 const LABEL = 1.4;
 const TOP = 3;
 const MIN_CELL_PX = 24;
 const MAX_CELL_PX = 40;
+/** Past the end of the first wave. After it, painted seats pop in without waiting. */
+const SETTLED_MS = 1100;
 
 export const SEAT_NAMES: Record<SeatType, string> = {
   standard: 'Standard',
@@ -81,10 +83,13 @@ export function SeatShape({ type }: { type: SeatType }) {
 const Row = memo(function Row({
   cells,
   row,
+  step,
   editable,
 }: {
   cells: SeatGrid[number];
   row: number;
+  /** From `waveStep`. */
+  step: number;
   editable: boolean;
 }) {
   return (
@@ -92,10 +97,20 @@ const Row = memo(function Row({
       {cells.map((type, column) => (
         <g key={column} transform={`translate(${column} 0)`}>
           {type ? (
-            <SeatShape type={type} />
+            // The key starts the animation again when the seat changes type.
+            <g key={type} className="seat" style={waveAt(step, row, column)}>
+              <SeatShape type={type} />
+            </g>
           ) : (
             editable && (
-              <circle cx={0.5} cy={0.5} r={0.06} fill="var(--input)" />
+              <circle
+                cx={0.5}
+                cy={0.5}
+                r={0.06}
+                fill="var(--input)"
+                className="seat-gap"
+                style={waveAt(step, row, column)}
+              />
             )
           )}
         </g>
@@ -123,7 +138,18 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
   const isTouch = useRef(false);
   const [cursor, setCursor] = useState<Cell>({ row: 0, column: 0 });
   const [showCursor, setShowCursor] = useState(false);
+  /** The cell under the mouse. The preview goes once that cell has been painted. */
+  const [hover, setHover] = useState<(Cell & { preview: boolean }) | null>(
+    null,
+  );
+  const [isArriving, setIsArriving] = useState(true);
   const labels = rowLabels(grid, skipped);
+  const step = waveStep(rows, columns);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsArriving(false), SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const cellAt = (event: React.PointerEvent | React.MouseEvent): Cell => {
     const box = svg.current!.getBoundingClientRect();
@@ -156,15 +182,21 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
     const erase = erases(cell);
     stroke.current = { last: cell, erase };
     setCursor(cell);
+    setHover({ ...cell, preview: false });
     onPaint([cell], erase, false);
   };
   const onPointerMove = (event: React.PointerEvent) => {
-    if (!stroke.current) return;
+    if (!onPaint || event.pointerType === 'touch') return;
     const cell = cellAt(event);
+    if (!isInside(cell)) setHover(null);
+    else if (cell.row !== hover?.row || cell.column !== hover.column) {
+      setHover({ ...cell, preview: !stroke.current });
+    }
+    if (!stroke.current) return;
     const { last, erase } = stroke.current;
     if (cell.row === last.row && cell.column === last.column) return;
     stroke.current.last = cell;
-    onPaint?.(cellsBetween(last, cell), erase, true);
+    onPaint(cellsBetween(last, cell), erase, true);
   };
   const endStroke = () => {
     stroke.current = null;
@@ -185,6 +217,7 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
     if (step) {
       event.preventDefault();
       setShowCursor(true);
+      setHover(null);
       setCursor(({ row, column }) => ({
         row: Math.min(rows - 1, Math.max(0, row + step[0])),
         column: Math.min(columns - 1, Math.max(0, column + step[1])),
@@ -197,6 +230,8 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
       onPaint?.([cursor], erases(cursor), false);
     }
   };
+
+  const marked = hover ?? (showCursor && isInside(cursor) ? cursor : null);
 
   /** Fills a whole row or column with the tool, or clears it when it is already full of it. */
   const paintLine = (cells: Cell[]) =>
@@ -221,11 +256,13 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
         className={cn(
           'mx-auto block w-full rounded-lg outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50',
           onPaint && 'cursor-crosshair',
+          isArriving && 'seat-wave',
         )}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endStroke}
         onPointerCancel={endStroke}
+        onPointerLeave={() => setHover(null)}
         onClick={onClick}
         onKeyDown={onKeyDown}
         onFocus={(event) =>
@@ -243,6 +280,7 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
         <path
           d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1 L${width * 0.93} ${TOP + Math.min(rows, 4)} H${width * 0.07} Z`}
           fill="url(#screen-light)"
+          className="screen-light"
         />
         <path
           d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1`}
@@ -275,7 +313,13 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
           ))}
 
         {grid.map((cells, row) => (
-          <Row key={row} cells={cells} row={row} editable={Boolean(onPaint)} />
+          <Row
+            key={row}
+            cells={cells}
+            row={row}
+            step={step}
+            editable={Boolean(onPaint)}
+          />
         ))}
 
         {grid.map((_, row) =>
@@ -311,17 +355,27 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
           )),
         )}
 
-        {showCursor && isInside(cursor) && (
-          <rect
-            x={LABEL + cursor.column}
-            y={TOP + cursor.row}
-            width={1}
-            height={1}
-            rx={0.24}
-            fill="none"
-            stroke="var(--foreground)"
-            strokeWidth={0.1}
-          />
+        {marked && (
+          <g
+            style={{
+              transform: `translate(${LABEL + marked.column}px, ${TOP + marked.row}px)`,
+            }}
+            className="pointer-events-none transition-transform duration-100 ease-out"
+          >
+            {hover?.preview && tool && !erases(hover) && (
+              <g opacity={0.7}>
+                <SeatShape type={tool} />
+              </g>
+            )}
+            <rect
+              width={1}
+              height={1}
+              rx={0.24}
+              fill="none"
+              stroke="var(--foreground)"
+              strokeWidth={0.1}
+            />
+          </g>
         )}
       </svg>
       <p aria-live="polite" className="sr-only">

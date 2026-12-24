@@ -1,3 +1,4 @@
+import { findClash, localDate, scheduleFor } from '@/lib/schedule';
 import { emptyGrid } from '@/lib/seat-grid';
 import type {
   ApiKeyType,
@@ -6,9 +7,17 @@ import type {
   MovieInput,
   ScreenInput,
   SeatLayoutInput,
+  ShowtimeInput,
   SignupInput,
 } from '@/lib/types';
 import { TMDB_MOVIES } from './movies';
+import {
+  extendProgramme,
+  type MockShowtime,
+  pricesFor,
+  seatKey,
+  SETTINGS,
+} from './showtimes';
 import { buildLayout, type MockData, type MockUser, seedData } from './data';
 
 /**
@@ -18,7 +27,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-2';
+const STORAGE_KEY = 'nimbus-mock-3';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -27,7 +36,9 @@ const storage = () => (typeof window === 'undefined' ? null : localStorage);
 
 const load = (): MockData => {
   const saved = storage()?.getItem(STORAGE_KEY) ?? fallback.value;
-  return saved ? (JSON.parse(saved) as MockData) : seedData();
+  const data = saved ? (JSON.parse(saved) as MockData) : seedData();
+  extendProgramme(data);
+  return data;
 };
 
 const save = (data: MockData) => {
@@ -195,6 +206,84 @@ const addMovie = (
   };
   data.movies.push(movie);
   return { status: 201, data: movie };
+};
+
+const findShowtime = (context: SignedInContext, showtimeId: string) => {
+  const showtime = context.data.showtimes.find(
+    (item) =>
+      item.id === showtimeId &&
+      item.organizationId === context.user.organizationId &&
+      item.mode === context.mode,
+  );
+  if (!showtime) throw notFound('Showtime');
+  findLocation(context, showtime.locationId);
+  return showtime;
+};
+
+const layoutOf = ({ data }: Context, { layoutId }: MockShowtime) =>
+  [...Object.values(data.layouts), ...data.oldLayouts].find(
+    ({ id }) => id === layoutId,
+  )!;
+
+const viewShowtime = (context: SignedInContext, showtime: MockShowtime) => {
+  const { data } = context;
+  const { sold, ...rest } = showtime;
+  const { capacity } = layoutOf(context, showtime);
+  return {
+    ...rest,
+    currency: organizationOf(context).currency,
+    movie: data.movies.find(({ id }) => id === showtime.movieId),
+    screen: data.screens.find(({ id }) => id === showtime.screenId),
+    seats: {
+      available: showtime.status === 'draft' ? 0 : capacity - sold.length,
+      held: 0,
+      sold: sold.length,
+    },
+  };
+};
+
+const requireFuture = (startsAt: string) => {
+  if (Date.parse(startsAt) <= Date.now()) {
+    throw new MockError(
+      400,
+      'showtime_in_past',
+      'A showtime must start in the future',
+    );
+  }
+};
+
+const requireStatus = (
+  { status }: MockShowtime,
+  needed: MockShowtime['status'],
+) => {
+  if (status !== needed) {
+    throw new MockError(
+      409,
+      `showtime_not_${needed}`,
+      `This showtime must be ${needed}`,
+    );
+  }
+};
+
+const requireFreeScreen = (
+  { data, mode }: SignedInContext,
+  wanted: Pick<MockShowtime, 'screenId' | 'startsAt' | 'cleanupEndsAt'>,
+  ownId?: string,
+) => {
+  const others = data.showtimes.filter(
+    (item) =>
+      item.id !== ownId &&
+      item.screenId === wanted.screenId &&
+      item.mode === mode &&
+      item.status !== 'cancelled',
+  );
+  if (findClash(wanted, others)) {
+    throw new MockError(
+      409,
+      'showtime_overlap',
+      'This screen already has a showtime at that time',
+    );
+  }
 };
 
 const requireTmdb = (context: SignedInContext) => {
@@ -566,9 +655,11 @@ const routes: Route<SignedInContext>[] = [
       const grid = emptyGrid(rows, columns);
       for (const { row, column, type } of seats) grid[row][column] = type;
 
+      const previous = data.layouts[screen.id];
+      if (previous) data.oldLayouts.push(previous);
       const layout = buildLayout(
         id(),
-        (data.layouts[screen.id]?.version ?? 0) + 1,
+        (previous?.version ?? 0) + 1,
         grid,
         skipRowLetters,
       );
@@ -681,6 +772,150 @@ const routes: Route<SignedInContext>[] = [
       const movie = findMovie(context, movieId);
       movie.archivedAt = action === 'archive' ? now() : null;
       return { data: movie };
+    },
+  ],
+
+  ['GET', /^\/dashboard\/organization\/settings$/, () => ({ data: SETTINGS })],
+  [
+    'GET',
+    /^\/dashboard\/showtimes$/,
+    (context) => {
+      const { data, query, mode } = context;
+      const { id, timezone } = findLocation(context, query.get('locationId')!);
+      return {
+        data: data.showtimes
+          .filter(
+            (item) =>
+              item.locationId === id &&
+              item.mode === mode &&
+              localDate(timezone, new Date(item.startsAt)) ===
+                query.get('date'),
+          )
+          .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+          .map((item) => viewShowtime(context, item)),
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/showtimes$/,
+    (context) => {
+      requireManager(context);
+      const { screenId, movieId, startsAt, prices } =
+        context.body as ShowtimeInput;
+      requireFuture(startsAt);
+      const { data, user, mode } = context;
+      const { locationId } = findScreen(context, screenId);
+      const movie = findMovie(context, movieId);
+      const layout = data.layouts[screenId];
+      if (!layout) {
+        throw new MockError(
+          409,
+          'layout_required',
+          'Save a seat layout for this screen before scheduling showtimes',
+        );
+      }
+      const showtime: MockShowtime = {
+        id: id(),
+        organizationId: user.organizationId,
+        mode,
+        locationId,
+        screenId,
+        movieId,
+        layoutId: layout.id,
+        ...scheduleFor(new Date(startsAt), movie.runtimeMinutes, SETTINGS),
+        status: 'draft',
+        prices: pricesFor(layout, prices),
+        sold: [],
+      };
+      requireFreeScreen(context, showtime);
+      data.showtimes.push(showtime);
+      return { status: 201, data: showtime };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/showtimes\/([^/]+)$/,
+    (context) => ({
+      data: viewShowtime(context, findShowtime(context, context.params[0])),
+    }),
+  ],
+  [
+    'PATCH',
+    /^\/dashboard\/showtimes\/([^/]+)$/,
+    (context) => {
+      requireManager(context);
+      const showtime = findShowtime(context, context.params[0]);
+      requireStatus(showtime, 'draft');
+      const { startsAt, prices } = context.body as ShowtimeInput;
+      requireFuture(startsAt);
+      const moved = (at: string) =>
+        new Date(
+          Date.parse(at) + Date.parse(startsAt) - Date.parse(showtime.startsAt),
+        ).toISOString();
+      const changes = {
+        startsAt: moved(showtime.startsAt),
+        endsAt: moved(showtime.endsAt),
+        cleanupEndsAt: moved(showtime.cleanupEndsAt),
+        prices: pricesFor(layoutOf(context, showtime), prices),
+      };
+      requireFreeScreen(context, { ...showtime, ...changes }, showtime.id);
+      return { data: Object.assign(showtime, changes) };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/showtimes\/([^/]+)\/(publish|unpublish|cancel)$/,
+    (context) => {
+      requireManager(context);
+      const [showtimeId, action] = context.params;
+      const showtime = findShowtime(context, showtimeId);
+      if (action === 'publish') {
+        requireStatus(showtime, 'draft');
+        requireFuture(showtime.startsAt);
+        showtime.status = 'published';
+      } else if (action === 'unpublish') {
+        requireStatus(showtime, 'published');
+        if (showtime.sold.length) {
+          throw new MockError(
+            409,
+            'showtime_has_reservations',
+            'Showtimes with reservations can be cancelled, not unpublished',
+          );
+        }
+        showtime.status = 'draft';
+      } else {
+        if (showtime.status === 'cancelled') {
+          throw new MockError(
+            409,
+            'showtime_cancelled',
+            'This showtime is already cancelled',
+          );
+        }
+        showtime.status = 'cancelled';
+      }
+      return { data: showtime };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/showtimes\/([^/]+)\/seats$/,
+    (context) => {
+      const showtime = findShowtime(context, context.params[0]);
+      if (showtime.status !== 'published') throw notFound('Showtime');
+      const { rows, columns, seats } = layoutOf(context, showtime);
+      return {
+        data: {
+          rows,
+          columns,
+          seats: seats.map((seat) => ({
+            ...seat,
+            id: seatKey(seat),
+            price: showtime.prices[seat.type] ?? 0,
+            available: !showtime.sold.includes(seatKey(seat)),
+          })),
+        },
+      };
     },
   ],
 ];

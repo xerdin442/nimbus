@@ -19,6 +19,7 @@ export function ConfirmDialog({
   title,
   description,
   action,
+  dismiss = 'Cancel',
   error,
   pending,
   open,
@@ -29,6 +30,8 @@ export function ConfirmDialog({
   title: string;
   description: string;
   action: string;
+  /** The button that changes nothing. */
+  dismiss?: string;
   error?: string;
   pending: boolean;
   open: boolean;
@@ -46,7 +49,7 @@ export function ConfirmDialog({
         <FormError message={error} />
         <div className="flex flex-wrap justify-end gap-3">
           <DialogClose render={<Button variant="outline" />}>
-            Cancel
+            {dismiss}
           </DialogClose>
           <LoadingButton loading={pending} onClick={onConfirm}>
             {action}

@@ -13,10 +13,24 @@ import {
 } from 'lucide-react';
 import type { Role } from './types';
 
+export type IconMotion =
+  | 'hop'
+  | 'wiggle'
+  | 'scan'
+  | 'rock'
+  | 'shake'
+  | 'clap'
+  | 'drop'
+  | 'grow'
+  | 'turn'
+  | 'swipe';
+
 export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** How the icon moves, once, when its row is pointed at or focused. */
+  motion: IconMotion;
   /** Omitted when every role can open it. */
   roles?: Role[];
   /** Not built yet: listed, but can't be opened. */
@@ -26,16 +40,29 @@ export interface NavItem {
 const MANAGERS: Role[] = ['owner', 'manager'];
 
 const GROUPS: { label?: string; items: NavItem[] }[] = [
-  { items: [{ label: 'Home', href: '/', icon: House }] },
+  { items: [{ label: 'Home', href: '/', icon: House, motion: 'hop' }] },
   {
     label: 'Storefront',
     items: [
-      { label: 'Box office', href: '/box-office', icon: Ticket, soon: true },
-      { label: 'Ticket scanner', href: '/scan', icon: ScanLine, soon: true },
+      {
+        label: 'Box office',
+        href: '/box-office',
+        icon: Ticket,
+        motion: 'wiggle',
+        soon: true,
+      },
+      {
+        label: 'Ticket scanner',
+        href: '/scan',
+        icon: ScanLine,
+        motion: 'scan',
+        soon: true,
+      },
       {
         label: 'Reservations',
         href: '/reservations',
         icon: Armchair,
+        motion: 'rock',
         soon: true,
       },
     ],
@@ -47,10 +74,10 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         label: 'Showtimes',
         href: '/showtimes',
         icon: CalendarClock,
-        soon: true,
+        motion: 'shake',
       },
-      { label: 'Movies', href: '/movies', icon: Clapperboard },
-      { label: 'Locations', href: '/locations', icon: MapPin },
+      { label: 'Movies', href: '/movies', icon: Clapperboard, motion: 'clap' },
+      { label: 'Locations', href: '/locations', icon: MapPin, motion: 'drop' },
     ],
   },
   {
@@ -60,6 +87,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         label: 'Reports',
         href: '/reports',
         icon: ChartNoAxesColumn,
+        motion: 'grow',
         roles: MANAGERS,
         soon: true,
       },
@@ -67,6 +95,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         label: 'Settings',
         href: '/settings',
         icon: Settings,
+        motion: 'turn',
         roles: MANAGERS,
         soon: true,
       },
@@ -74,6 +103,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         label: 'Billing',
         href: '/billing',
         icon: CreditCard,
+        motion: 'swipe',
         roles: ['owner'],
         soon: true,
       },

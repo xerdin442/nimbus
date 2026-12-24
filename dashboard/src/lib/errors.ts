@@ -10,6 +10,11 @@ const MESSAGES: Record<string, string> = {
   tmdb_rejected: 'TMDB turned the request down. Add the movie by hand for now.',
   tmdb_movie_incomplete:
     'TMDB has no running time for this movie, so add it by hand.',
+  showtime_overlap:
+    'This screen is already busy then. Pick another time or screen.',
+  showtime_in_past: 'Pick a time that hasn’t passed yet.',
+  showtime_has_reservations:
+    'Someone has already booked, so this can only be cancelled.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 

@@ -23,6 +23,22 @@ export const useMovies = (archived: boolean) => {
   });
 };
 
+/** Every active movie at once, for choosing one. */
+export const useAllMovies = () => {
+  const mode = useModeStore((state) => state.mode);
+  return useQuery({
+    queryKey: [...moviesKey(mode), 'all'],
+    queryFn: async () => {
+      const movies: Movie[] = [];
+      for (let page = 1; ; page += 1) {
+        const { data, meta } = await api.movies.list(mode, false, page, 100);
+        movies.push(...data);
+        if (!meta.hasNextPage) return movies;
+      }
+    },
+  });
+};
+
 export const useMovie = (id: string) => {
   const mode = useModeStore((state) => state.mode);
   return useQuery({

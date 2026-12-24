@@ -133,12 +133,248 @@
   }
 }
 
+/* Sidebar icons act out what they are, once each time their row is pointed at or focused. */
+.nav-row:is(:hover, :focus-visible) [data-motion] {
+  animation: 520ms cubic-bezier(0.3, 0.7, 0.3, 1) var(--motion, none);
+}
+[data-motion] {
+  overflow: visible;
+}
+[data-motion='hop'] {
+  --motion: icon-hop;
+  transform-origin: bottom;
+}
+[data-motion='wiggle'] {
+  --motion: icon-wiggle;
+}
+[data-motion='scan'] {
+  --motion: icon-scan;
+}
+[data-motion='rock'] {
+  --motion: icon-rock;
+  transform-origin: bottom;
+}
+[data-motion='shake'] {
+  --motion: icon-shake;
+}
+[data-motion='drop'] {
+  --motion: icon-drop;
+  transform-origin: bottom;
+}
+[data-motion='grow'] {
+  --motion: icon-grow;
+  transform-origin: bottom;
+}
+[data-motion='turn'] {
+  --motion: icon-turn;
+}
+[data-motion='swipe'] {
+  --motion: icon-swipe;
+}
+/* Only the clapperboard's stick moves, hinged at its left end. */
+.nav-row:is(:hover, :focus-visible) [data-motion='clap'] > :not([d^='M3 11']) {
+  animation: 460ms ease-in icon-clap;
+  transform-origin: 3px 11px;
+}
+@keyframes icon-hop {
+  30% {
+    transform: translateY(-5px) scale(0.94, 1.08);
+  }
+  60% {
+    transform: scale(1.12, 0.86);
+  }
+  80% {
+    transform: translateY(-1.5px);
+  }
+}
+@keyframes icon-wiggle {
+  20% {
+    transform: rotate(-16deg) scale(1.12);
+  }
+  45% {
+    transform: rotate(13deg) scale(1.12);
+  }
+  70% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes icon-scan {
+  35% {
+    transform: scale(1.22);
+  }
+  60% {
+    transform: scale(0.86);
+  }
+}
+@keyframes icon-rock {
+  25% {
+    transform: rotate(-14deg);
+  }
+  55% {
+    transform: rotate(10deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes icon-shake {
+  15%,
+  45%,
+  75% {
+    transform: translateX(-2px) rotate(-6deg);
+  }
+  30%,
+  60%,
+  90% {
+    transform: translateX(2px) rotate(6deg);
+  }
+}
+@keyframes icon-drop {
+  0% {
+    transform: translateY(-9px);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2, 0.76);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes icon-grow {
+  0% {
+    transform: scaleY(0.15);
+  }
+  60% {
+    transform: scaleY(1.2);
+  }
+}
+@keyframes icon-turn {
+  70% {
+    transform: rotate(135deg);
+  }
+  100% {
+    transform: rotate(120deg);
+  }
+}
+@keyframes icon-swipe {
+  35% {
+    transform: translateX(6px) rotate(6deg);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+@keyframes icon-clap {
+  45% {
+    transform: rotate(-24deg);
+  }
+  70% {
+    transform: rotate(3deg);
+  }
+}
+
+/*
+ * Seats arrive in a wave from the left, then pop one by one as they're painted.
+ * One unit is one seat wide inside these drawings.
+ */
+.seat,
+.seat-gap {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.seat {
+  animation: seat-in 380ms ease-out backwards;
+}
+.seat-gap {
+  animation: gap-in 260ms ease-out backwards;
+}
+.seat-wave {
+  --gap-from: 1;
+}
+.seat-wave :is(.seat, .seat-gap) {
+  animation-delay: var(--wave);
+}
+/* Taken seats light up in a second wave. */
+.seat-wave .seat-taken {
+  animation:
+    seat-in 380ms ease-out var(--wave) backwards,
+    seat-light 420ms ease-out calc(var(--wave) + 520ms) backwards;
+}
+.seat-hop:is(:hover, :focus-visible) .seat {
+  animation:
+    seat-in 380ms ease-out var(--wave) backwards,
+    seat-hop 360ms ease-in-out var(--wave);
+}
+.seat-lift {
+  transition: scale 160ms ease-out;
+}
+.seat-lift:hover {
+  scale: 1.25;
+}
+.seat-tool:has(:checked) > svg {
+  animation: tool-pick 360ms ease-out;
+}
+.screen-light {
+  animation: screen-on 900ms ease-out;
+}
+
+@keyframes seat-in {
+  0% {
+    transform: translateY(0.7px) scale(0);
+  }
+  60% {
+    transform: translateY(-0.08px) scale(1.16);
+  }
+}
+/* What's left of a removed seat shrinks into the dot that marks a gap. */
+@keyframes gap-in {
+  0% {
+    transform: scale(var(--gap-from, 6));
+    opacity: 0.4;
+  }
+}
+@keyframes seat-light {
+  0% {
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+@keyframes seat-hop {
+  45% {
+    transform: translateY(-0.4px);
+  }
+}
+@keyframes tool-pick {
+  35% {
+    transform: translateY(-3px) rotate(-8deg) scale(1.2);
+  }
+  70% {
+    transform: translateY(1px) scale(0.94);
+  }
+}
+@keyframes screen-on {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after,
   ::view-transition-new(root) {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
 }
