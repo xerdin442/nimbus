@@ -201,6 +201,8 @@ export interface Ticket {
   id: string;
   /** Typed in at the door when the QR code can't be scanned. */
   code: string;
+  /** What the ticket's QR code says. */
+  qrToken: string;
   checkedInAt: string | null;
   showtimeSeatId: string;
   seat: Pick<ShowtimeSeat, 'rowLabel' | 'number' | 'type'>;
@@ -217,6 +219,14 @@ export interface Reservation extends ReservationBase {
 export interface ReservationSummary extends ReservationBase {
   showtime: Pick<Showtime, 'id' | 'startsAt' | 'locationId'>;
   movieTitle: string;
+}
+
+/** A sale at the counter. `pos` is the card machine. */
+export interface SaleInput {
+  showtimeId: string;
+  seatIds: string[];
+  method: 'cash' | 'pos';
+  customer?: { name?: string; email?: string; phone?: string };
 }
 
 export interface ReservationFilters {

@@ -17,3 +17,19 @@ export const useModeStore = create<ModeState>()(
     { name: 'nimbus-mode' },
   ),
 );
+
+interface CounterState {
+  locationId: string | null;
+  setLocationId: (locationId: string) => void;
+}
+
+/** The location this browser sells at, so staff don't pick it for every sale. */
+export const useCounterStore = create<CounterState>()(
+  persist(
+    (set) => ({
+      locationId: null,
+      setLocationId: (locationId) => set({ locationId }),
+    }),
+    { name: 'nimbus-counter' },
+  ),
+);

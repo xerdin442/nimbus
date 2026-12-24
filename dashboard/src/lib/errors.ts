@@ -15,6 +15,11 @@ const MESSAGES: Record<string, string> = {
   showtime_in_past: 'Pick a time that hasn’t passed yet.',
   showtime_has_reservations:
     'Someone has already booked, so this can only be cancelled.',
+  showtime_not_bookable: 'This showing isn’t on sale any more.',
+  seats_unavailable: 'Someone else just took one of those seats.',
+  org_not_verified:
+    'Live sales open once your live Paystack key and email provider are connected.',
+  subscription_inactive: 'Live sales need an active subscription.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
