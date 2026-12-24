@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { ConfirmEmailNotice } from '@/components/onboarding/confirm-email-notice';
+import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSession } from '@/hooks/use-session';
 import { api } from '@/lib/api';
@@ -94,11 +94,12 @@ export function Account() {
             ))}
           </ul>
         ) : devices.error ? (
-          <div role="alert" className="grid justify-items-start gap-3 py-4">
-            <p>Your devices didn’t load. {devices.error.message}</p>
-            <Button variant="outline" onClick={() => void devices.refetch()}>
-              Try again
-            </Button>
+          <div className="py-4">
+            <LoadError
+              what="Your devices"
+              error={devices.error}
+              onRetry={() => void devices.refetch()}
+            />
           </div>
         ) : (
           <Skeleton className="mt-4 h-16" />

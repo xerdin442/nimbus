@@ -2,6 +2,7 @@
 
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { LoadError } from '@/components/shared/load-error';
 import { Seat } from '@/components/shared/seat';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -194,12 +195,7 @@ export function SetupGuide({ organizationName }: { organizationName: string }) {
 
   if (error && !steps) {
     return (
-      <div role="alert" className="grid justify-items-start gap-3">
-        <p>Your setup progress didn’t load. {error.message}</p>
-        <Button variant="outline" onClick={retry}>
-          Try again
-        </Button>
-      </div>
+      <LoadError what="Your setup progress" error={error} onRetry={retry} />
     );
   }
   if (!steps) {
