@@ -24,6 +24,7 @@ import type {
 } from '@src/common/types';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { assertLocationAccess } from '@src/locations/location-access';
+import { pluralize } from '@src/common/util';
 import { ListReportShowtimesQueryDto, ReportRangeDto } from './dto/report.dto';
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -417,7 +418,7 @@ export class ReportsService {
       throw new CodedException(
         HttpStatus.FORBIDDEN,
         'report_history_limited',
-        `Your plan keeps ${days} days of report history`,
+        `Your plan keeps ${days} ${pluralize('day', days)} of report history`,
         { days, earliest },
       );
     }

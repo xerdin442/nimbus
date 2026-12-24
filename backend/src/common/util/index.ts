@@ -65,3 +65,7 @@ export const applyThrottlerConfig = (): ThrottlerModuleOptions => {
 
   return Secrets.NODE_ENV !== 'test' ? throttles : [];
 };
+
+/** The noun for `count` of something: pluralize('session', 2) is "sessions". */
+export const pluralize = (noun: string, count: number): string =>
+  count === 1 ? noun : `${noun}s`;
