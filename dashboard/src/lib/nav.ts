@@ -49,7 +49,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         href: '/box-office',
         icon: Ticket,
         motion: 'wiggle',
-        soon: true,
       },
       {
         label: 'Ticket scanner',
