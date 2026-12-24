@@ -134,3 +134,21 @@ export const emailFailureReasonEnum = pgEnum('email_failure_reason', [
   'test_mode',
   'no_longer_relevant',
 ]);
+
+/** Staff actions recorded in the activity log. */
+export const activityActionEnum = pgEnum('activity_action', [
+  'reservation.sold',
+  'reservation.refunded',
+  'showtime.cancelled',
+  'api_key.created',
+  'api_key.rolled',
+  'api_key.revoked',
+  'email.retried',
+]);
+
+export const activityEntityEnum = pgEnum('activity_entity', [
+  'reservation',
+  'showtime',
+  'api_key',
+  'email_delivery',
+]);

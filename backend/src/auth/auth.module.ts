@@ -11,6 +11,8 @@ import { AuthService } from './auth.service';
 import { ACCESS_TOKEN_TTL_SECONDS, SessionsService } from './sessions.service';
 import { SessionCleanupProcessor } from './session-cleanup.processor';
 import { PasswordResetService } from './password-reset.service';
+import { EmailVerificationService } from './email-verification.service';
+import { OneTimeTokensService } from './one-time-tokens.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -30,6 +32,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
     AuthService,
     SessionsService,
     PasswordResetService,
+    EmailVerificationService,
+    OneTimeTokensService,
     SessionCleanupProcessor,
   ],
   exports: [JwtModule],

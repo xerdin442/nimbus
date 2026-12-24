@@ -13,6 +13,7 @@ import { OrganizationsService } from '@src/organizations/organizations.service';
 import { MembersService } from '@src/organizations/members.service';
 import type { ClientInfo } from '@src/common/types';
 import { SessionsService } from './sessions.service';
+import { EmailVerificationService } from './email-verification.service';
 import { AcceptInvitationDto, LoginDto, SignupDto } from './dto/auth.dto';
 
 @Injectable()
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly organizations: OrganizationsService,
     private readonly members: MembersService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   async signup(dto: SignupDto, client: ClientInfo) {
@@ -44,6 +46,8 @@ export class AuthService {
           return { user, organization };
         },
       );
+
+      await this.emailVerification.sendLink(user);
 
       return {
         user: this.toUserView(user),

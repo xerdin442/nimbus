@@ -435,6 +435,17 @@ describe('Customer emails (e2e)', () => {
         (row) => row.status === 'failed',
       );
       expect(stillFailed).toHaveLength(0);
+
+      const log = await dash(
+        'get',
+        '/activity?action=email.retried',
+        cinema.owner,
+        'test',
+      ).expect(200);
+      expect(log.body.data).toEqual([
+        expect.objectContaining({ metadata: { count: 1 } }),
+        expect.objectContaining({ entityId: rows2[0].id }),
+      ]);
     });
 
     it('refuses to retry a rejected recipient', async () => {

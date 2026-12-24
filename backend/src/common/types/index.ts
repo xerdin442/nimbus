@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type * as schema from '@src/db/schema';
 import type {
+  ActivityLog,
   ApiKey,
   ApiKeyType,
   ConfigStatus,
@@ -24,6 +25,7 @@ import type {
   Showtime,
   Subscription,
   Ticket,
+  User,
   WebhookDelivery,
   WebhookEndpoint,
 } from '@src/db/schema/types';
@@ -47,6 +49,21 @@ export const SUPPORTED_CURRENCIES = [
 export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
 export type Asset = 'logo' | 'header';
+
+/** A staff action to log. `userId` is required here: automatic actions aren't activity. */
+export type ActivityEntry = Pick<ActivityLog, 'action' | 'entity'> & {
+  userId: string;
+  entityId?: string;
+  locationId?: string;
+  metadata?: Record<string, unknown>;
+};
+
+export type ActivityView = Omit<
+  ActivityLog,
+  'organizationId' | 'livemode' | 'userId'
+> & {
+  user: Pick<User, 'id' | 'name' | 'email'> | null;
+};
 
 export interface PaginatedResult<T> {
   data: T[];
@@ -118,6 +135,9 @@ export interface AuthTokens {
   refreshToken: string;
   expiresIn: number;
 }
+
+/** What the response body carries: the refresh token travels in an httpOnly cookie instead. */
+export type AccessToken = Omit<AuthTokens, 'refreshToken'>;
 
 export interface ClientInfo {
   userAgent?: string;

@@ -4,6 +4,10 @@ export const AUTH_QUEUE = 'auth';
 /** Daily: deletes long-revoked or idle sessions and expired refresh tokens. */
 export const SESSION_CLEANUP_JOB = 'session-cleanup';
 
+export const ACTIVITY_QUEUE = 'activity';
+/** Daily: deletes activity logs well past each org's plan retention. */
+export const ACTIVITY_PURGE_JOB = 'activity-purge';
+
 export const RESERVATIONS_QUEUE = 'reservations';
 /** Fires at a hold's `expiresAt` (jobId `expire-<reservationId>`). */
 export const EXPIRE_JOB = 'expire';

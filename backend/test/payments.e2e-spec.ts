@@ -473,6 +473,13 @@ describe('Payments (e2e)', () => {
         status: 'confirmed',
         refund: null,
       });
+
+      // The activity log rolled back with it.
+      const logged = await ctx.ownerPool.query(
+        'select 1 from activity_logs where entity_id = $1',
+        [id],
+      );
+      expect(logged.rowCount).toBe(0);
     });
 
     it('records box-office refunds as handed back, without Paystack', async () => {
