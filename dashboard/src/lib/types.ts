@@ -116,6 +116,57 @@ export interface Movie {
 
 export type MovieInput = Omit<Movie, 'id' | 'tmdbId' | 'archivedAt'>;
 
+export type ShowtimeStatus = 'draft' | 'published' | 'cancelled';
+/** Minor units, for each seat type the layout uses. */
+export type SeatPrices = Partial<Record<SeatType, number>>;
+
+export interface Showtime {
+  id: string;
+  locationId: string;
+  screenId: string;
+  movieId: string;
+  startsAt: string;
+  /** After the ads and the movie. */
+  endsAt: string;
+  /** When the screen is free again. */
+  cleanupEndsAt: string;
+  status: ShowtimeStatus;
+  prices: SeatPrices;
+}
+
+/** Counts are all zero until it is published. */
+export interface ShowtimeView extends Showtime {
+  currency: Currency;
+  movie: Pick<
+    Movie,
+    'id' | 'title' | 'runtimeMinutes' | 'rating' | 'posterUrl'
+  >;
+  screen: Pick<CinemaScreen, 'id' | 'name' | 'format'>;
+  seats: { available: number; held: number; sold: number };
+}
+
+export interface ShowtimeInput {
+  screenId: string;
+  movieId: string;
+  startsAt: string;
+  prices: SeatPrices;
+}
+
+export interface ShowtimeSeats {
+  rows: number;
+  columns: number;
+  seats: (SeatLayout['seats'][number] & {
+    id: string;
+    price: number;
+    available: boolean;
+  })[];
+}
+
+export interface OrganizationSettings {
+  adsMinutes: number;
+  cleanupMinutes: number;
+}
+
 export interface TmdbResult {
   tmdbId: number;
   title: string;

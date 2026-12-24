@@ -20,10 +20,15 @@ import type {
   Movie,
   MovieInput,
   Organization,
+  OrganizationSettings,
   ScreenInput,
   SeatLayout,
   SeatLayoutInput,
   Session,
+  Showtime,
+  ShowtimeInput,
+  ShowtimeSeats,
+  ShowtimeView,
   SignupInput,
   TmdbResult,
 } from './types';
@@ -75,6 +80,8 @@ export const api = {
 
   organization: {
     get: () => request<Organization>('/dashboard/organization'),
+    settings: () =>
+      request<OrganizationSettings>('/dashboard/organization/settings'),
   },
 
   locations: {
@@ -131,9 +138,9 @@ export const api = {
 
   movies: {
     /** Newest first. */
-    list: (mode: Mode, archived: boolean, page: number) =>
+    list: (mode: Mode, archived: boolean, page: number, limit = 20) =>
       requestPage<Movie>(
-        `/dashboard/movies?archived=${archived}&page=${page}&limit=20`,
+        `/dashboard/movies?archived=${archived}&page=${page}&limit=${limit}`,
         { mode },
       ),
     get: (mode: Mode, id: string) =>
@@ -166,6 +173,47 @@ export const api = {
         mode,
         body: { tmdbId },
       }),
+  },
+
+  showtimes: {
+    /** One day at one location, by the location's own clock. */
+    list: (mode: Mode, locationId: string, date: string) =>
+      request<ShowtimeView[]>(
+        `/dashboard/showtimes?locationId=${locationId}&date=${date}`,
+        { mode },
+      ),
+    get: (mode: Mode, id: string) =>
+      request<ShowtimeView>(`/dashboard/showtimes/${id}`, { mode }),
+    /** Starts as a draft. */
+    create: (mode: Mode, input: ShowtimeInput) =>
+      request<Showtime>('/dashboard/showtimes', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
+    /** Drafts only. */
+    update: (
+      mode: Mode,
+      id: string,
+      input: Pick<ShowtimeInput, 'startsAt' | 'prices'>,
+    ) =>
+      request<Showtime>(`/dashboard/showtimes/${id}`, {
+        method: 'PATCH',
+        mode,
+        body: input,
+      }),
+    change: (
+      mode: Mode,
+      id: string,
+      action: 'publish' | 'unpublish' | 'cancel',
+    ) =>
+      request<Showtime>(`/dashboard/showtimes/${id}/${action}`, {
+        method: 'POST',
+        mode,
+      }),
+    /** Published ones only. */
+    seats: (mode: Mode, id: string) =>
+      request<ShowtimeSeats>(`/dashboard/showtimes/${id}/seats`, { mode }),
   },
 
   payments: {
