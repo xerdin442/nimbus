@@ -28,7 +28,7 @@ const MANAGERS: Role[] = ['owner', 'manager'];
 const GROUPS: { label?: string; items: NavItem[] }[] = [
   { items: [{ label: 'Home', href: '/', icon: House }] },
   {
-    label: 'Front of house',
+    label: 'Storefront',
     items: [
       { label: 'Box office', href: '/box-office', icon: Ticket, soon: true },
       { label: 'Ticket scanner', href: '/scan', icon: ScanLine, soon: true },
