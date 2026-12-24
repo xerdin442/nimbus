@@ -75,3 +75,55 @@ export const screenSchema = z.object({
   format: z.string().trim().max(50, 'Use at most 50 characters'),
 });
 export type ScreenForm = z.infer<typeof screenSchema>;
+
+const MAX_GENRES = 10;
+const MAX_RUNTIME_MINUTES = 600;
+
+export const parseGenres = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(',')
+      .map((genre) => genre.trim())
+      .filter(Boolean),
+  ),
+];
+
+const webAddress = z.url({ protocol: /^https$/, hostname: z.regexes.domain });
+/** A complete https address, the only kind the API takes. */
+export const isWebAddress = (text: string) =>
+  webAddress.safeParse(text).success;
+const optionalAddress = z
+  .string()
+  .trim()
+  .refine(
+    (text) => !text || isWebAddress(text),
+    'Paste a full address that starts with https://',
+  );
+
+export const movieSchema = z.object({
+  title: z.string().trim().min(1, 'Enter the title').max(200),
+  runtimeMinutes: z
+    .string()
+    .trim()
+    .regex(/^[1-9]\d*$/, 'Enter the running time in minutes')
+    .refine(
+      (minutes) => Number(minutes) <= MAX_RUNTIME_MINUTES,
+      `Use at most ${MAX_RUNTIME_MINUTES} minutes`,
+    ),
+  rating: z.string().trim().max(20, 'Use at most 20 characters'),
+  language: z.string().trim().max(50, 'Use at most 50 characters'),
+  genres: z
+    .string()
+    .refine(
+      (text) => parseGenres(text).length <= MAX_GENRES,
+      `Use at most ${MAX_GENRES} genres`,
+    )
+    .refine(
+      (text) => parseGenres(text).every(({ length }) => length <= 40),
+      'Keep each genre under 40 characters',
+    ),
+  synopsis: z.string().trim().max(5000, 'Use at most 5,000 characters'),
+  posterUrl: optionalAddress,
+  trailerUrl: optionalAddress,
+});
+export type MovieForm = z.infer<typeof movieSchema>;

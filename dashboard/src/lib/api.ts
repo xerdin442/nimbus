@@ -1,6 +1,7 @@
 import {
   refreshAccessToken,
   request,
+  requestPage,
   setAccessToken,
   type RequestOptions,
 } from './api-client';
@@ -16,12 +17,15 @@ import type {
   LocationInput,
   MailConfigInput,
   Mode,
+  Movie,
+  MovieInput,
   Organization,
   ScreenInput,
   SeatLayout,
   SeatLayoutInput,
   Session,
   SignupInput,
+  TmdbResult,
 } from './types';
 
 const signedOut = (
@@ -122,6 +126,45 @@ export const api = {
       request<SeatLayout>(`/dashboard/screens/${id}/layout`, {
         method: 'PUT',
         body: input,
+      }),
+  },
+
+  movies: {
+    /** Newest first. */
+    list: (mode: Mode, archived: boolean, page: number) =>
+      requestPage<Movie>(
+        `/dashboard/movies?archived=${archived}&page=${page}&limit=20`,
+        { mode },
+      ),
+    get: (mode: Mode, id: string) =>
+      request<Movie>(`/dashboard/movies/${id}`, { mode }),
+    create: (mode: Mode, input: MovieInput) =>
+      request<Movie>('/dashboard/movies', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
+    update: (mode: Mode, id: string, input: MovieInput) =>
+      request<Movie>(`/dashboard/movies/${id}`, {
+        method: 'PATCH',
+        mode,
+        body: input,
+      }),
+    setArchived: (mode: Mode, id: string, archived: boolean) =>
+      request<Movie>(
+        `/dashboard/movies/${id}/${archived ? 'archive' : 'unarchive'}`,
+        { method: 'POST', mode },
+      ),
+    searchTmdb: (mode: Mode, query: string) =>
+      request<TmdbResult[]>(
+        `/dashboard/movies/import/tmdb?query=${encodeURIComponent(query)}`,
+        { mode },
+      ),
+    importFromTmdb: (mode: Mode, tmdbId: number) =>
+      request<Movie>('/dashboard/movies/import/tmdb', {
+        method: 'POST',
+        mode,
+        body: { tmdbId },
       }),
   },
 

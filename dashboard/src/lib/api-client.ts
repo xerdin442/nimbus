@@ -1,4 +1,4 @@
-import type { AccessToken, Mode } from './types';
+import type { AccessToken, Mode, Page } from './types';
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api';
@@ -115,10 +115,10 @@ export interface RequestOptions {
   auth?: boolean;
 }
 
-export async function request<T>(
+const fetchBody = async <T>(
   path: string,
-  { method = 'GET', body, mode, auth = true }: RequestOptions = {},
-): Promise<T> {
+  { method = 'GET', body, mode, auth = true }: RequestOptions,
+): Promise<T | undefined> => {
   const attempt = (token: string | null) =>
     send(path, {
       method,
@@ -150,5 +150,16 @@ export async function request<T>(
 
   // 202 and 204 answers have no body.
   const text = await res.text();
-  return (text ? (JSON.parse(text) as { data: T }).data : undefined) as T;
-}
+  return text ? (JSON.parse(text) as T) : undefined;
+};
+
+export const request = async <T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> => (await fetchBody<{ data: T }>(path, options))?.data as T;
+
+/** For lists the API returns in pages. */
+export const requestPage = async <T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<Page<T>> => (await fetchBody<Page<T>>(path, options))!;

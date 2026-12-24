@@ -93,6 +93,37 @@ export interface BillingOverview {
   subscription: { status: SubscriptionStatus } | null;
 }
 
+/** One page of a longer list. */
+export interface Page<T> {
+  data: T[];
+  meta: { total: number; page: number; hasNextPage: boolean };
+}
+
+export interface Movie {
+  id: string;
+  title: string;
+  synopsis: string | null;
+  runtimeMinutes: number;
+  rating: string | null;
+  language: string | null;
+  genres: string[];
+  posterUrl: string | null;
+  trailerUrl: string | null;
+  /** Set when it was imported from TMDB. */
+  tmdbId: number | null;
+  archivedAt: string | null;
+}
+
+export type MovieInput = Omit<Movie, 'id' | 'tmdbId' | 'archivedAt'>;
+
+export interface TmdbResult {
+  tmdbId: number;
+  title: string;
+  releaseDate: string | null;
+  overview: string | null;
+  posterUrl: string | null;
+}
+
 export interface Location {
   id: string;
   name: string;
