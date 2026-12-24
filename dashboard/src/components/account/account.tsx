@@ -64,7 +64,7 @@ export function Account() {
 
   return (
     <div className="grid max-w-2xl gap-12">
-      <h1 className="unsqueeze type-scope text-4xl sm:text-5xl">
+      <h1 className="unsqueeze type-heading text-4xl sm:text-5xl">
         Your account
       </h1>
       {!user.emailVerifiedAt && <ConfirmEmailNotice email={user.email} />}

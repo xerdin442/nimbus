@@ -12,7 +12,7 @@ export function FullPageNotice({
 }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-start justify-center gap-4 p-6">
-      <h1 className="type-scope text-4xl">{title}</h1>
+      <h1 className="type-heading text-4xl">{title}</h1>
       <div className="text-muted-foreground">{children}</div>
       {action && <Button onClick={action.onClick}>{action.label}</Button>}
     </main>

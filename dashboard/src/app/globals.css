@@ -4,7 +4,7 @@
 
 @theme inline {
   --font-sans: var(--font-instrument-sans);
-  --font-display: var(--font-anybody);
+  --font-heading: var(--font-bricolage-grotesque);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -82,13 +82,11 @@
   }
 }
 
-/* CinemaScope lettering: wide and heavy. */
-@utility type-scope {
-  font-family: var(--font-display);
-  font-stretch: 135%;
-  font-weight: 750;
-  line-height: 1.02;
-  letter-spacing: -0.02em;
+@utility type-heading {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 

@@ -15,7 +15,7 @@ function OwnerHome({ organization }: { organization: Membership }) {
   return (
     <div className="grid gap-12">
       <header className="grid gap-6">
-        <h1 className="unsqueeze type-scope max-w-[22ch] text-4xl sm:text-5xl">
+        <h1 className="unsqueeze type-heading max-w-[22ch] text-4xl sm:text-5xl">
           {isReady
             ? `${organization.name} is open`
             : `Get ${organization.name} ready to open`}
@@ -40,7 +40,7 @@ function TeamHome({ organization }: { organization: Membership }) {
 
   return (
     <header className="grid gap-4">
-      <h1 className="unsqueeze type-scope max-w-[22ch] text-4xl sm:text-5xl">
+      <h1 className="unsqueeze type-heading max-w-[22ch] text-4xl sm:text-5xl">
         Welcome to {organization.name}
       </h1>
       <p className="max-w-[60ch] text-lg text-muted-foreground">

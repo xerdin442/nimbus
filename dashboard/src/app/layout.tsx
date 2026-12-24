@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
-import { Anybody, Instrument_Sans } from 'next/font/google';
+import {
+  Bricolage_Grotesque,
+  Instrument_Sans,
+  Limelight,
+} from 'next/font/google';
 import { Providers } from '@/components/providers';
 import './globals.css';
 
-const anybody = Anybody({
-  variable: '--font-anybody',
+const bricolageGrotesque = Bricolage_Grotesque({
+  variable: '--font-bricolage-grotesque',
   subsets: ['latin'],
-  axes: ['wdth'],
+  axes: ['opsz'],
 });
 
 const instrumentSans = Instrument_Sans({
@@ -25,7 +29,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${anybody.variable} ${instrumentSans.variable}`}
+      className={`${bricolageGrotesque.variable} ${instrumentSans.variable}`}
       // Signed-in pages change it to the chosen mode.
       data-mode="live"
       suppressHydrationWarning

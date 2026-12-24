@@ -51,7 +51,7 @@ export function Screen({ title, description, footer, children }: ScreenProps) {
         <Wordmark className="mb-4 md:mb-auto md:pb-10" />
         <h1
           key={title}
-          className="unsqueeze type-scope text-4xl sm:text-5xl lg:text-6xl"
+          className="unsqueeze type-heading text-4xl sm:text-5xl lg:text-6xl"
         >
           {title}
         </h1>
