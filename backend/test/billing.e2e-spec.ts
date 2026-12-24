@@ -2,6 +2,7 @@ import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { SubscriptionsService } from '@src/billing/subscriptions.service';
 import { BillingWebhooksService } from '@src/billing/billing-webhooks.service';
 import { BASIC_ENTITLEMENTS } from '@src/entitlements/entitlements.constants';
+import { DAY_MS } from '@src/common/util';
 import { eventually, useE2eApp } from './utils/e2e-app';
 
 describe('Billing (e2e)', () => {
@@ -59,7 +60,7 @@ describe('Billing (e2e)', () => {
   };
 
   const billingEmail = () => `billing${seq()}@example.com`;
-  const futureDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const futureDate = () => new Date(Date.now() + 30 * DAY_MS);
 
   const startCheckout = async (
     session: { accessToken: string },

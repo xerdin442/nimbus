@@ -1,3 +1,5 @@
+import { MINUTE_SECONDS } from '@src/common/util';
+
 export const BASIC_ENTITLEMENTS = {
   'locations.max': 3,
   'screens.max': 15,
@@ -72,4 +74,4 @@ export const TEST_MODE_LIMITS = {
     BASIC_ENTITLEMENTS['webhook_endpoints.live.max'],
 } as const;
 
-export const ENTITLEMENTS_CACHE_TTL_SECONDS = 60;
+export const ENTITLEMENTS_CACHE_TTL_SECONDS = MINUTE_SECONDS;

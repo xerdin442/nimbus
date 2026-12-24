@@ -52,8 +52,7 @@ import {
   UpdateShowtimeDto,
 } from './dto/showtime.dto';
 import { SHOWTIME_CANCELLED } from '@src/common/types/constants';
-
-const MINUTE_MS = 60_000;
+import { MINUTE_MS } from '@src/common/util';
 
 const showtimeColumns = {
   id: showtimes.id,

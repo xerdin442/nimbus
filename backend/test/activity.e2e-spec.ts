@@ -1,4 +1,5 @@
 import { ActivityProcessor } from '@src/activity/activity.processor';
+import { DAY_MS } from '@src/common/util';
 import { useE2eApp, type Mode, type Session } from './utils/e2e-app';
 
 /**
@@ -8,8 +9,6 @@ import { useE2eApp, type Mode, type Session } from './utils/e2e-app';
 describe('Activity log (e2e)', () => {
   const { ctx, seq, dash, signup, joinAs, subscribe, createApiKey, location } =
     useE2eApp();
-
-  const DAY = 24 * 60 * 60 * 1000;
 
   interface Activity {
     id: string;
@@ -55,7 +54,7 @@ describe('Activity log (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + DAY).toISOString(),
+          startsAt: new Date(Date.now() + DAY_MS).toISOString(),
           prices: { standard: 300000 },
         })
         .expect(201)

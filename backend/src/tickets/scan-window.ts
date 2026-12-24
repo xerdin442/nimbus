@@ -1,5 +1,7 @@
+import { HOUR_MS } from '@src/common/util';
+
 /** Doors open an hour before the showtime starts. */
-export const SCAN_OPENS_BEFORE_START_MS = 60 * 60 * 1000;
+export const SCAN_OPENS_BEFORE_START_MS = HOUR_MS;
 
 export type ScanTiming = 'open' | 'too_early' | 'not_today' | 'showtime_ended';
 

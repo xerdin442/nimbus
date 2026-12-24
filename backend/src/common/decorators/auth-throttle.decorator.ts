@@ -1,5 +1,5 @@
 import { Throttle } from '@nestjs/throttler';
-import { THROTTLER_MINUTES } from '@src/common/util';
+import { THROTTLER_MINUTES, MINUTE_MS } from '@src/common/util';
 
 /**
  * Per-IP limits for credential and account endpoints, stricter than the global ones.
@@ -16,4 +16,4 @@ export const AUTH_RATE_LIMITS = {
 } as const;
 
 export const AuthThrottle = (limitPerMinute: number) =>
-  Throttle({ [THROTTLER_MINUTES]: { limit: limitPerMinute, ttl: 60_000 } });
+  Throttle({ [THROTTLER_MINUTES]: { limit: limitPerMinute, ttl: MINUTE_MS } });

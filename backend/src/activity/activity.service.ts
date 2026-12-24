@@ -25,9 +25,8 @@ import type {
 } from '@src/common/types';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { assertLocationAccess } from '@src/locations/location-access';
+import { DAY_MS } from '@src/common/util';
 import { ListActivityQueryDto } from './dto/activity.dto';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Rows past the plan's retention are hidden at once but deleted this much later, so an org whose

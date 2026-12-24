@@ -15,9 +15,10 @@ import { idempotencyKeys } from '@src/db/schema';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
 import type { ApiKeyRequest, TenantContext } from '@src/common/types';
+import { DAY_MS } from '@src/common/util';
 
 export const IDEMPOTENCY_HEADER = 'idempotency-key';
-const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const IDEMPOTENCY_TTL_MS = DAY_MS;
 const MAX_KEY_LENGTH = 255;
 
 /**

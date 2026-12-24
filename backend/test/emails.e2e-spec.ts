@@ -1,3 +1,5 @@
+import { MINUTE_MS } from '@src/common/util';
+
 import {
   eventually,
   useE2eApp,
@@ -28,8 +30,6 @@ describe('Customer emails (e2e)', () => {
     createApiKey,
     location,
   } = useE2eApp();
-
-  const MINUTE = 60_000;
 
   const connectMail = (owner: Session) =>
     dash('put', '/emails/config', owner)
@@ -84,7 +84,7 @@ describe('Customer emails (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + 30 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + 30 * MINUTE_MS).toISOString(),
           prices: { standard: 300000, vip: 500000 },
         })
         .expect(201)

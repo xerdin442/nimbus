@@ -5,11 +5,10 @@ import {
   ACTIVITY_PURGE_JOB,
   ACTIVITY_QUEUE,
 } from '@src/common/types/constants';
+import { DAY_MS } from '@src/common/util';
 import { ActivityController } from './activity.controller';
 import { ActivityProcessor } from './activity.processor';
 import { ActivityService } from './activity.service';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Global, so any module whose staff actions are audited can inject ActivityService. */
 @Global()

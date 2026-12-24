@@ -14,7 +14,11 @@ import type {
 import type { ReconcilePaymentsJob } from '@src/common/types/job';
 import { EncryptionService } from '@src/common/helpers';
 import { CodedException } from '@src/common/errors';
-import { randomAlphanumeric, VERIFICATION_AMOUNTS } from '@src/common/util';
+import {
+  randomAlphanumeric,
+  VERIFICATION_AMOUNTS,
+  DAY_MS,
+} from '@src/common/util';
 import { Secrets } from '@src/common/secrets';
 import { Logger } from '@src/common/logger';
 import { OrgVerificationService } from '@src/organizations/org-verification.service';
@@ -24,7 +28,7 @@ import { PaymentGatewayService } from './payment-gateway.service';
 import { PAYMENTS_QUEUE, RECONCILE_JOB } from '@src/common/types/constants';
 
 /** Payments started this long before a key broke may have been paid while it was broken. */
-const RECONCILE_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+const RECONCILE_LOOKBACK_MS = DAY_MS;
 
 /** Where Paystack sends the browser after the verification payment. */
 const WEBHOOK_CALLBACK_PATH = '/settings/payments';
