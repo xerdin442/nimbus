@@ -92,3 +92,56 @@ export type SubscriptionStatus =
 export interface BillingOverview {
   subscription: { status: SubscriptionStatus } | null;
 }
+
+export interface Location {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  timezone: string;
+  phone: string | null;
+  archivedAt: string | null;
+}
+
+export type LocationInput = Pick<
+  Location,
+  'name' | 'address' | 'city' | 'timezone'
+> & { phone?: string };
+
+export interface CinemaScreen {
+  id: string;
+  locationId: string;
+  name: string;
+  format: string | null;
+  archivedAt: string | null;
+}
+
+export interface ScreenInput {
+  name: string;
+  format?: string;
+}
+
+export const SEAT_TYPES = ['standard', 'vip', 'couple', 'wheelchair'] as const;
+export type SeatType = (typeof SEAT_TYPES)[number];
+
+export interface SeatLayout {
+  id: string;
+  version: number;
+  rows: number;
+  columns: number;
+  capacity: number;
+  seats: {
+    gridRow: number;
+    gridColumn: number;
+    rowLabel: string;
+    number: number;
+    type: SeatType;
+  }[];
+}
+
+export interface SeatLayoutInput {
+  rows: number;
+  columns: number;
+  seats: { row: number; column: number; type: SeatType }[];
+  skipRowLetters: string[];
+}
