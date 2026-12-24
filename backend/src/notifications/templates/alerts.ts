@@ -1,4 +1,5 @@
 import type { RenderedEmail } from '@src/common/types';
+import { pluralize } from '@src/common/util';
 import { escapeHtml, formatMoney, layout } from './shared';
 
 /** Alert to `organizations.notification_email`: emails are failing permanently. */
@@ -10,12 +11,12 @@ export const deliveryFailedAlertEmail = (input: {
 }): RenderedEmail => ({
   subject: `Nimbus: Customer emails are failing for ${input.orgName}`,
   html: layout(
-    `<p>${input.failedCount} customer email${input.failedCount === 1 ? '' : 's'} failed since ${escapeHtml(
+    `<p>${input.failedCount} ${pluralize('customer email', input.failedCount)} failed since ${escapeHtml(
       input.since.toISOString(),
     )} (reason: <strong>${escapeHtml(input.failureReason)}</strong>).</p>
      <p>Check your email provider connection in the Nimbus dashboard, then retry the failed sends from the email log.</p>`,
   ),
-  text: `${input.failedCount} customer email(s) failed since ${input.since.toISOString()} (reason: ${input.failureReason}).\n\nCheck your email provider connection in the Nimbus dashboard, then retry the failed sends from the email log.`,
+  text: `${input.failedCount} ${pluralize('customer email', input.failedCount)} failed since ${input.since.toISOString()} (reason: ${input.failureReason}).\n\nCheck your email provider connection in the Nimbus dashboard, then retry the failed sends from the email log.`,
 });
 
 /** Alert to `organizations.notification_email`: a refund could not be completed. */
