@@ -41,7 +41,7 @@ function Result({
         <p className="font-semibold wrap-anywhere">
           {title}{' '}
           {releaseDate && (
-            <span className="font-normal text-muted-foreground">
+            <span className="ml-2 font-normal text-muted-foreground">
               {releaseDate.slice(0, 4)}
             </span>
           )}
