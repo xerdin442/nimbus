@@ -186,4 +186,59 @@ describe('mock API', () => {
     await api.showtimes.change('test', id, 'cancel');
     await expect(api.showtimes.create('test', input)).resolves.toBeTruthy();
   });
+
+  it('finds a reservation, refunds it once and frees its seats', async () => {
+    await signIn('manager');
+    const { data, meta } = await api.reservations.list(
+      'test',
+      { status: 'confirmed' },
+      1,
+    );
+    expect(meta.total).toBeGreaterThan(100);
+    const { id, code, showtimeId } = data[0];
+    const found = await api.reservations.list('test', { code }, 1);
+    expect(found.data.map((item) => item.id)).toEqual([id]);
+
+    const { seats } = await api.reservations.get('test', id);
+    const before = await api.showtimes.get('test', showtimeId);
+    const refunded = await api.reservations.refund('test', id);
+    expect(refunded).toMatchObject({ status: 'refunded', seats: [] });
+    expect(refunded.tickets).toHaveLength(seats.length);
+
+    const after = await api.showtimes.get('test', showtimeId);
+    expect(before.seats.sold - after.seats.sold).toBe(seats.length);
+    await expect(api.reservations.refund('test', id)).rejects.toMatchObject({
+      code: 'reservation_not_refundable',
+    });
+  });
+
+  it('refunds online sales when a showtime is cancelled, not counter sales', async () => {
+    await signIn('manager');
+    const { data } = await api.reservations.list(
+      'test',
+      { status: 'confirmed' },
+      1,
+    );
+    const { showtimeId } = data[0];
+    await api.showtimes.change('test', showtimeId, 'cancel');
+    const left = await api.reservations.list(
+      'test',
+      { showtimeId, status: 'confirmed' },
+      1,
+    );
+    expect(left.data.every(({ channel }) => channel === 'box_office')).toBe(
+      true,
+    );
+  });
+
+  it('hides reservations at other locations from staff', async () => {
+    await signIn('staff');
+    const { data } = await api.reservations.list('test', {}, 1);
+    expect(
+      data.every(({ showtime }) => showtime.locationId === 'loc-lekki'),
+    ).toBe(true);
+    await expect(
+      api.reservations.refund('test', data[0].id),
+    ).rejects.toMatchObject({ code: 'insufficient_role' });
+  });
 });

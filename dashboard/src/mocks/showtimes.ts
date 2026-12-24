@@ -13,8 +13,9 @@ export type MockShowtime = Showtime & {
   organizationId: string;
   mode: Mode;
   layoutId: string;
-  /** Seats as "row:column". */
-  sold: string[];
+  /** How full the sample reservations make it, and when they were made up. */
+  booked: { share: number; at: string } | null;
+  cancelledAt: string | null;
 };
 
 export const SETTINGS = { adsMinutes: 15, cleanupMinutes: 15 };
@@ -22,6 +23,7 @@ export const SETTINGS = { adsMinutes: 15, cleanupMinutes: 15 };
 const DAYS_AHEAD = 6;
 /** Showings this far ahead are still being planned. */
 const DRAFTS_FROM = 5;
+const CANCELLED_BEFORE_MS = 3 * 60 * 60_000;
 const PRICES: Required<SeatPrices> = {
   standard: 450_000,
   vip: 800_000,
@@ -71,16 +73,6 @@ export const pricesFor = (
       prices[type],
     ]),
   );
-
-/** Parties sit together, so whole runs of three seats sell or don't. */
-const soldSeats = (id: string, { seats }: SeatLayout, share: number) =>
-  seats
-    .filter(
-      ({ gridRow, gridColumn }) =>
-        hash(`${id}/${gridRow}/${Math.floor(gridColumn / 3)}`) % 100 <
-        share * 100,
-    )
-    .map(seatKey);
 
 /**
  * Fills in the sample cinema's test programme from yesterday to a week ahead. Runs whenever the
@@ -134,14 +126,20 @@ export const extendProgramme = (data: MockData, at = new Date()) => {
           ...times,
           prices: pricesFor(layout, PRICES),
           status: isDraft ? 'draft' : isCancelled ? 'cancelled' : 'published',
-          sold:
-            isDraft || isCancelled
-              ? []
-              : soldSeats(
-                  id,
-                  layout,
-                  popularity / (Math.max(0, daysAhead) + 1),
+          booked: isDraft
+            ? null
+            : {
+                share: popularity / (Math.max(0, daysAhead) + 1),
+                at: at.toISOString(),
+              },
+          cancelledAt: isCancelled
+            ? new Date(
+                Math.min(
+                  at.getTime(),
+                  Date.parse(times.startsAt) - CANCELLED_BEFORE_MS,
                 ),
+              ).toISOString()
+            : null,
         });
       }
     }

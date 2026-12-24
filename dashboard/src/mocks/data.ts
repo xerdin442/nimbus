@@ -13,6 +13,7 @@ import type {
   User,
 } from '@/lib/types';
 import { seedMovies } from './movies';
+import type { ReservationChange } from './reservations';
 import type { MockShowtime } from './showtimes';
 
 export interface MockOrganization extends Organization {
@@ -46,6 +47,8 @@ export interface MockData {
   /** Oldest first. */
   movies: MockMovie[];
   showtimes: MockShowtime[];
+  /** By reservation id. */
+  reservationChanges: Record<string, ReservationChange>;
   /** The last day the sample programme covers. */
   programmedUntil?: string;
 }
@@ -265,6 +268,7 @@ export const seedData = (): MockData => ({
   },
   oldLayouts: [],
   showtimes: [],
+  reservationChanges: {},
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });
