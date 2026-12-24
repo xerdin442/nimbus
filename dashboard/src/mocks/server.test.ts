@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { setAccessToken } from '@/lib/api-client';
+import { addDays, localDate } from '@/lib/schedule';
 import { DEMO_USERS } from './data';
 import { resetMockData } from './server';
 
@@ -143,5 +144,46 @@ describe('mock API', () => {
       code: 'movie_already_imported',
       details: { movieId: id },
     });
+  });
+
+  it('has a programme today, whenever the demo is opened', async () => {
+    await signIn('staff');
+    const today = localDate('Africa/Lagos', new Date());
+    const showings = await api.showtimes.list('test', 'loc-lekki', today);
+
+    expect(showings.length).toBeGreaterThan(8);
+    expect(showings.some(({ seats }) => seats.sold > 0)).toBe(true);
+    const later = await api.showtimes.list(
+      'test',
+      'loc-lekki',
+      addDays(today, 6),
+    );
+    expect(later.every(({ status }) => status === 'draft')).toBe(true);
+  });
+
+  it('keeps one film on a screen at a time and follows drafts through', async () => {
+    await signIn('manager');
+    const [movie] = (await api.movies.list('test', false, 1)).data;
+    const input = {
+      screenId: 'scr-lekki-1',
+      movieId: movie.id,
+      startsAt: new Date(Date.now() + 60 * 24 * 60 * 60_000).toISOString(),
+      prices: { standard: 100, vip: 200, couple: 300, wheelchair: 100 },
+    };
+    const { id } = await api.showtimes.create('test', input);
+    await expect(api.showtimes.create('test', input)).rejects.toMatchObject({
+      code: 'showtime_overlap',
+    });
+
+    await api.showtimes.change('test', id, 'publish');
+    await expect(api.showtimes.update('test', id, input)).rejects.toMatchObject(
+      { code: 'showtime_not_draft' },
+    );
+    const { seats } = await api.showtimes.seats('test', id);
+    expect(seats.every(({ available }) => available)).toBe(true);
+
+    // Cancelling frees the screen.
+    await api.showtimes.change('test', id, 'cancel');
+    await expect(api.showtimes.create('test', input)).resolves.toBeTruthy();
   });
 });

@@ -13,6 +13,7 @@ import type {
   User,
 } from '@/lib/types';
 import { seedMovies } from './movies';
+import type { MockShowtime } from './showtimes';
 
 export interface MockOrganization extends Organization {
   slug: string;
@@ -40,8 +41,13 @@ export interface MockData {
   /** Current layout by screen id. */
   layouts: Record<string, SeatLayout>;
   apiKeys: Owned<ApiKey>[];
+  /** Layouts replaced by a newer version, which showtimes can still use. */
+  oldLayouts: SeatLayout[];
   /** Oldest first. */
   movies: MockMovie[];
+  showtimes: MockShowtime[];
+  /** The last day the sample programme covers. */
+  programmedUntil?: string;
 }
 
 export const DEMO_USERS = {
@@ -257,6 +263,8 @@ export const seedData = (): MockData => ({
     'scr-surulere-1': draw('lay-surulere-1', STANDARD),
     'scr-surulere-3': draw('lay-surulere-3', LOUNGE),
   },
+  oldLayouts: [],
+  showtimes: [],
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });
