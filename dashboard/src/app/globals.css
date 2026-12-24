@@ -49,6 +49,8 @@
   --ring: #f4b942;
   --velvet: #d9466a;
   --tungsten: #f4b942;
+  --seat: #6fa3a1;
+  --seat-wheelchair: #8fc1f0;
   color-scheme: dark;
 }
 
@@ -68,6 +70,8 @@
   --ring: #14686f;
   --velvet: #b8325a;
   --tungsten: #f4b942;
+  --seat: #4d7f7d;
+  --seat-wheelchair: #2f6fb0;
   color-scheme: light;
 }
 
