@@ -1,0 +1,94 @@
+export type Mode = 'test' | 'live';
+export type Role = 'owner' | 'manager' | 'staff';
+export type ConfigStatus = 'verified' | 'broken';
+
+export const CURRENCIES = ['NGN', 'GHS', 'ZAR', 'KES', 'USD'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  emailVerifiedAt: string | null;
+}
+
+export interface Membership {
+  id: string;
+  name: string;
+  slug: string;
+  isVerified: boolean;
+  role: Role;
+  /** Empty means every location. */
+  locationIds: string[];
+}
+
+export interface Session {
+  user: User;
+  organization: Membership | null;
+}
+
+export interface AccessToken {
+  accessToken: string;
+  expiresIn: number;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  country: string;
+  currency: Currency;
+  verification: {
+    isVerified: boolean;
+    verifiedAt: string | null;
+    paymentConfig: { test: ConfigStatus | null; live: ConfigStatus | null };
+    mailConfig: ConfigStatus | null;
+  };
+}
+
+export type ApiKeyType = 'publishable' | 'secret';
+
+export interface ApiKey {
+  id: string;
+  type: ApiKeyType;
+  livemode: boolean;
+  prefix: string;
+  last4: string;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+/** The full key is only ever returned once, when it is created. */
+export type CreatedApiKey = ApiKey & { key: string };
+
+export type MailProvider = 'resend' | 'brevo';
+
+export interface MailConfigInput {
+  provider: MailProvider;
+  apiKey: string;
+  fromEmail: string;
+  fromName: string;
+  replyTo?: string;
+}
+
+export interface DeviceSession {
+  id: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  lastUsedAt: string;
+  createdAt: string;
+  current: boolean;
+}
+
+export interface SignupInput {
+  name: string;
+  email: string;
+  password: string;
+  organization: { name: string; country: string; currency: Currency };
+}
+
+export type SubscriptionStatus =
+  'active' | 'past_due' | 'suspended' | 'cancelled';
+
+export interface BillingOverview {
+  subscription: { status: SubscriptionStatus } | null;
+}
