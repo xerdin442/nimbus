@@ -25,6 +25,7 @@ export function ConfirmDialog({
   open,
   onOpenChange,
   onConfirm,
+  children,
 }: {
   trigger: React.ReactElement;
   title: string;
@@ -37,6 +38,8 @@ export function ConfirmDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** Anything to fill in first. */
+  children?: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -46,6 +49,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         <FormError message={error} />
         <div className="flex flex-wrap justify-end gap-3">
           <DialogClose render={<Button variant="outline" />}>

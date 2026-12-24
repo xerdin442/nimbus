@@ -48,7 +48,7 @@ function TeamHome({ organization }: { organization: Membership }) {
           ? `You work at ${count} ${count === 1 ? 'location' : 'locations'}.`
           : 'You work across every location.'}{' '}
         {organization.role === 'manager'
-          ? 'Reservations and reports will open from the menu as they’re added.'
+          ? 'Reports will open from the menu once they’re added.'
           : 'The box office and ticket scanner will open from the menu as they’re added.'}
       </p>
     </header>

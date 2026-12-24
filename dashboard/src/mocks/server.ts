@@ -12,6 +12,12 @@ import type {
 } from '@/lib/types';
 import { TMDB_MOVIES } from './movies';
 import {
+  layoutFor,
+  refunded,
+  reservationsFor,
+  takenSeats,
+} from './reservations';
+import {
   extendProgramme,
   type MockShowtime,
   pricesFor,
@@ -27,7 +33,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-3';
+const STORAGE_KEY = 'nimbus-mock-4';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -220,23 +226,19 @@ const findShowtime = (context: SignedInContext, showtimeId: string) => {
   return showtime;
 };
 
-const layoutOf = ({ data }: Context, { layoutId }: MockShowtime) =>
-  [...Object.values(data.layouts), ...data.oldLayouts].find(
-    ({ id }) => id === layoutId,
-  )!;
-
 const viewShowtime = (context: SignedInContext, showtime: MockShowtime) => {
   const { data } = context;
-  const { sold, ...rest } = showtime;
-  const { capacity } = layoutOf(context, showtime);
+  const { sold, held } = takenSeats(data, showtime);
+  const { capacity } = layoutFor(data, showtime);
   return {
-    ...rest,
+    ...showtime,
     currency: organizationOf(context).currency,
     movie: data.movies.find(({ id }) => id === showtime.movieId),
     screen: data.screens.find(({ id }) => id === showtime.screenId),
     seats: {
-      available: showtime.status === 'draft' ? 0 : capacity - sold.length,
-      held: 0,
+      available:
+        showtime.status === 'draft' ? 0 : capacity - sold.length - held.length,
+      held: held.length,
       sold: sold.length,
     },
   };
@@ -297,6 +299,19 @@ const requireTmdb = (context: SignedInContext) => {
       { key },
     );
   }
+};
+
+const findReservation = (context: SignedInContext, reservationId: string) => {
+  const showtime = context.data.showtimes.find(
+    ({ id }) => id === reservationId.split('~')[0],
+  );
+  if (!showtime) throw notFound('Reservation');
+  findShowtime(context, showtime.id);
+  const reservation = reservationsFor(context.data, showtime).find(
+    ({ id }) => id === reservationId,
+  );
+  if (!reservation) throw notFound('Reservation');
+  return reservation;
 };
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -826,7 +841,8 @@ const routes: Route<SignedInContext>[] = [
         ...scheduleFor(new Date(startsAt), movie.runtimeMinutes, SETTINGS),
         status: 'draft',
         prices: pricesFor(layout, prices),
-        sold: [],
+        booked: null,
+        cancelledAt: null,
       };
       requireFreeScreen(context, showtime);
       data.showtimes.push(showtime);
@@ -857,7 +873,7 @@ const routes: Route<SignedInContext>[] = [
         startsAt: moved(showtime.startsAt),
         endsAt: moved(showtime.endsAt),
         cleanupEndsAt: moved(showtime.cleanupEndsAt),
-        prices: pricesFor(layoutOf(context, showtime), prices),
+        prices: pricesFor(layoutFor(context.data, showtime), prices),
       };
       requireFreeScreen(context, { ...showtime, ...changes }, showtime.id);
       return { data: Object.assign(showtime, changes) };
@@ -876,7 +892,8 @@ const routes: Route<SignedInContext>[] = [
         showtime.status = 'published';
       } else if (action === 'unpublish') {
         requireStatus(showtime, 'published');
-        if (showtime.sold.length) {
+        const { sold, held } = takenSeats(context.data, showtime);
+        if (sold.length + held.length) {
           throw new MockError(
             409,
             'showtime_has_reservations',
@@ -893,6 +910,7 @@ const routes: Route<SignedInContext>[] = [
           );
         }
         showtime.status = 'cancelled';
+        showtime.cancelledAt = now();
       }
       return { data: showtime };
     },
@@ -903,7 +921,9 @@ const routes: Route<SignedInContext>[] = [
     (context) => {
       const showtime = findShowtime(context, context.params[0]);
       if (showtime.status !== 'published') throw notFound('Showtime');
-      const { rows, columns, seats } = layoutOf(context, showtime);
+      const { rows, columns, seats } = layoutFor(context.data, showtime);
+      const { sold, held } = takenSeats(context.data, showtime);
+      const taken = new Set([...sold, ...held]);
       return {
         data: {
           rows,
@@ -912,10 +932,83 @@ const routes: Route<SignedInContext>[] = [
             ...seat,
             id: seatKey(seat),
             price: showtime.prices[seat.type] ?? 0,
-            available: !showtime.sold.includes(seatKey(seat)),
+            available: !taken.has(seatKey(seat)),
           })),
         },
       };
+    },
+  ],
+
+  [
+    'GET',
+    /^\/dashboard\/reservations$/,
+    ({ data, user, mode, query }) => {
+      const page = Number(query.get('page') ?? 1);
+      const limit = Number(query.get('limit') ?? 20);
+      const wants = (name: string, value: string | null) =>
+        !query.has(name) || query.get(name) === value;
+      const found = data.showtimes
+        .filter(
+          (item) =>
+            item.organizationId === user.organizationId &&
+            item.mode === mode &&
+            wants('showtimeId', item.id) &&
+            (!user.locationIds.length ||
+              user.locationIds.includes(item.locationId)),
+        )
+        .flatMap((showtime) =>
+          reservationsFor(data, showtime).map((item) => ({ item, showtime })),
+        )
+        .filter(
+          ({ item }) =>
+            wants('status', item.status) &&
+            wants('code', item.code) &&
+            wants('email', item.customerEmail) &&
+            wants('phone', item.customerPhone),
+        )
+        .sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt));
+      return {
+        data: found
+          .slice((page - 1) * limit, page * limit)
+          .map(({ item, showtime }) => ({
+            ...item,
+            showtime,
+            movieTitle: data.movies.find(({ id }) => id === showtime.movieId)!
+              .title,
+          })),
+        meta: {
+          total: found.length,
+          page,
+          hasNextPage: page * limit < found.length,
+        },
+      };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/reservations\/([^/]+)$/,
+    (context) => ({ data: findReservation(context, context.params[0]) }),
+  ],
+  [
+    'POST',
+    /^\/dashboard\/reservations\/([^/]+)\/refund$/,
+    (context) => {
+      requireManager(context);
+      const reservation = findReservation(context, context.params[0]);
+      const { id, status, refund } = reservation;
+      if (status !== 'confirmed' && refund?.status !== 'failed') {
+        throw new MockError(
+          409,
+          'reservation_not_refundable',
+          `Only confirmed reservations can be refunded; this one is ${status}`,
+        );
+      }
+      context.data.reservationChanges[id] = refunded(
+        reservation,
+        'requested',
+        now(),
+      );
+      return { data: findReservation(context, id) };
     },
   ],
 ];

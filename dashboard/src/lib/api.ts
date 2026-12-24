@@ -21,6 +21,9 @@ import type {
   MovieInput,
   Organization,
   OrganizationSettings,
+  Reservation,
+  ReservationFilters,
+  ReservationSummary,
   ScreenInput,
   SeatLayout,
   SeatLayoutInput,
@@ -214,6 +217,24 @@ export const api = {
     /** Published ones only. */
     seats: (mode: Mode, id: string) =>
       request<ShowtimeSeats>(`/dashboard/showtimes/${id}/seats`, { mode }),
+  },
+
+  reservations: {
+    /** Newest first. The code, email and phone must match in full. */
+    list: (mode: Mode, filters: ReservationFilters, page: number) =>
+      requestPage<ReservationSummary>(
+        `/dashboard/reservations?${new URLSearchParams({ ...filters, page: String(page) })}`,
+        { mode },
+      ),
+    get: (mode: Mode, id: string) =>
+      request<Reservation>(`/dashboard/reservations/${id}`, { mode }),
+    /** In full. Works again on a refund that failed. */
+    refund: (mode: Mode, id: string, note?: string) =>
+      request<Reservation>(`/dashboard/reservations/${id}/refund`, {
+        method: 'POST',
+        mode,
+        body: { note },
+      }),
   },
 
   payments: {

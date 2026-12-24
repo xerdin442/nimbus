@@ -13,6 +13,7 @@ import { TextLink } from '@/components/shared/text-link';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNow } from '@/hooks/use-now';
+import { reservationsKey } from '@/hooks/use-reservations';
 import { useSession } from '@/hooks/use-session';
 import {
   showtimeSeatsKey,
@@ -45,6 +46,7 @@ function Actions({ showtime, now }: { showtime: ShowtimeView; now: number }) {
       api.showtimes.change(mode, showtime.id, action),
     onSuccess: async (_, action) => {
       await queryClient.invalidateQueries({ queryKey: showtimesKey(mode) });
+      void queryClient.invalidateQueries({ queryKey: reservationsKey(mode) });
       queryClient.removeQueries({
         queryKey: showtimeSeatsKey(mode, showtime.id),
       });
@@ -95,7 +97,7 @@ function Actions({ showtime, now }: { showtime: ShowtimeView; now: number }) {
         title="Cancel this showtime?"
         description={
           seats.sold
-            ? `${seats.sold} ${seats.sold === 1 ? 'seat is' : 'seats are'} sold. Everyone who booked is refunded and their tickets stop working. This can’t be undone.`
+            ? `${seats.sold} ${seats.sold === 1 ? 'seat is' : 'seats are'} sold. Online payments are refunded for you, and counter sales are yours to refund. All the tickets stop working. This can’t be undone.`
             : 'Nobody can book it and the screen is free again. This can’t be undone.'
         }
         action="Cancel showtime"
@@ -140,6 +142,14 @@ function Seats({ showtime }: { showtime: ShowtimeView }) {
         />
       ) : (
         <Skeleton className="h-72" />
+      )}
+      {sold + held > 0 && (
+        <TextLink
+          href={`/reservations?showtime=${showtime.id}`}
+          className="justify-self-center"
+        >
+          See who booked
+        </TextLink>
       )}
     </section>
   );
