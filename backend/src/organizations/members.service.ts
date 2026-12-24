@@ -27,10 +27,11 @@ import { Logger } from '@src/common/logger';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import { invitationEmail } from '@src/notifications/templates';
+import { DAY_MS } from '@src/common/util';
 import { InviteMemberDto, UpdateMemberDto } from './dto/member.dto';
 import { assertCanManage, isWithinLocationScope } from './member-access';
 
-const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const INVITATION_TTL_MS = 7 * DAY_MS;
 
 const openInvitation = (now: Date) =>
   and(

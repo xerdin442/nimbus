@@ -1,4 +1,5 @@
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
+import { MINUTE_MS } from '@src/common/util';
 import {
   eventually,
   useE2eApp,
@@ -27,7 +28,6 @@ describe('Email branding (e2e)', () => {
     location,
   } = useE2eApp();
 
-  const MINUTE = 60_000;
   const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
   const clearCaches = (orgId: string) =>
@@ -110,7 +110,7 @@ describe('Email branding (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + 30 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + 30 * MINUTE_MS).toISOString(),
           prices: { standard: 300000 },
         })
         .expect(201)

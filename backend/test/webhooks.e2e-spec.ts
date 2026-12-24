@@ -5,6 +5,7 @@ import { ReservationsProcessor } from '@src/reservations/reservations.processor'
 import type { ExpireReservationJob } from '@src/common/types/job';
 import { EXPIRE_JOB } from '@src/common/types/constants';
 import { verifyPayloadSignature } from '@src/webhooks/signature';
+import { MINUTE_MS } from '@src/common/util';
 import {
   eventually,
   useE2eApp,
@@ -32,7 +33,6 @@ describe('Webhooks (e2e)', () => {
     location,
   } = useE2eApp();
 
-  const MINUTE = 60_000;
   const ALL_EVENTS = [
     'reservation.confirmed',
     'reservation.cancelled',
@@ -129,7 +129,7 @@ describe('Webhooks (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + 30 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + 30 * MINUTE_MS).toISOString(),
           prices: { standard: 300000, vip: 500000 },
         })
         .expect(201)

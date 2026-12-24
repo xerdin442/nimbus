@@ -1,5 +1,6 @@
 import type { RedisClientType } from 'redis';
 import { REDIS_CLIENT } from '@src/common/cache';
+import { HOUR_SECONDS } from '@src/common/util';
 import {
   useE2eApp,
   type Session,
@@ -1277,7 +1278,7 @@ describe('Org setup (e2e)', () => {
 
       const { id } = await me(session);
       const redis = ctx.app.get<RedisClientType>(REDIS_CLIENT);
-      await redis.expire(`email-verification:user:${id}`, 23 * 60 * 60);
+      await redis.expire(`email-verification:user:${id}`, 23 * HOUR_SECONDS);
       await resend(session);
 
       await verify(first).expect(400);

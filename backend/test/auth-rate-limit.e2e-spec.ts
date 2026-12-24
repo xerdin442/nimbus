@@ -6,7 +6,11 @@ import type { App } from 'supertest/types';
 import { Pool } from 'pg';
 import { AppModule } from '@src/app.module';
 import { configureApp } from '@src/app.setup';
-import { THROTTLER_MINUTES, THROTTLER_SECONDS } from '@src/common/util';
+import {
+  THROTTLER_MINUTES,
+  THROTTLER_SECONDS,
+  MINUTE_MS,
+} from '@src/common/util';
 import { AUTH_RATE_LIMITS } from '@src/common/decorators/auth-throttle.decorator';
 import { refreshCookie } from './utils/e2e-app';
 import { createOwnerPool, resetTestDatabase } from './utils/test-db';
@@ -29,7 +33,7 @@ describe('Auth rate limits (e2e)', () => {
       .overrideProvider(getOptionsToken())
       .useValue([
         { name: THROTTLER_SECONDS, ttl: 1000, limit: 1000 },
-        { name: THROTTLER_MINUTES, ttl: 60_000, limit: 1000 },
+        { name: THROTTLER_MINUTES, ttl: MINUTE_MS, limit: 1000 },
       ])
       .compile();
     app = configureApp(

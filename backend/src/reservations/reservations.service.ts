@@ -23,7 +23,7 @@ import type {
 } from '@src/db/schema/types';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
-import { randomCode } from '@src/common/util';
+import { randomCode, MINUTE_MS } from '@src/common/util';
 import type {
   CheckoutView,
   InventorySeat,
@@ -68,7 +68,6 @@ import {
   RESERVATION_REFUNDED,
 } from '@src/common/types/constants';
 
-const MINUTE_MS = 60_000;
 const RESERVATION_CODE_LENGTH = 8;
 
 @Injectable()

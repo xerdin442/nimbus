@@ -3,12 +3,13 @@ import { randomBytes } from 'crypto';
 import type { RedisClientType } from 'redis';
 import { REDIS_CLIENT } from '@src/common/cache';
 import { EncryptionService } from '@src/common/helpers';
+import { DAY_SECONDS, HOUR_SECONDS, MINUTE_SECONDS } from '@src/common/util';
 
-const RESEND_COOLDOWN_SECONDS = 60; // One email per account per purpose per minute.
+const RESEND_COOLDOWN_SECONDS = MINUTE_SECONDS; // One email per account per purpose per minute.
 
 const TTL_SECONDS = {
-  'password-reset': 60 * 60,
-  'email-verification': 24 * 60 * 60,
+  'password-reset': HOUR_SECONDS,
+  'email-verification': DAY_SECONDS,
 } as const;
 
 export type TokenPurpose = keyof typeof TTL_SECONDS;

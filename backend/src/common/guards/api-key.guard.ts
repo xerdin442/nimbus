@@ -15,10 +15,11 @@ import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
 import type { ApiKeyRequest } from '@src/common/types';
 import type { ApiKeyType } from '@src/db/schema/types';
+import { MINUTE_MS } from '@src/common/util';
 
 export const API_KEY_PATTERN = /^(pk|sk)_(test|live)_[a-z0-9]{32}$/;
 
-const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+const LAST_USED_WRITE_INTERVAL_MS = MINUTE_MS;
 
 @Injectable()
 export class ApiKeyGuard implements CanActivate {
