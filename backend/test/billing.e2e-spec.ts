@@ -586,10 +586,12 @@ describe('Billing (e2e)', () => {
       const overview = await dash('get', '/billing', session).expect(200);
       expect(overview.body.data.subscription.plan.key).toBe('pro_monthly');
       expect(overview.body.data.entitlements['locations.max']).toBe(10);
+      // charge.success already switches the plan; the old subscription is only disabled by the
+      // later subscription.create job.
+      expect(paystack.disabledSubscriptions.map((s) => s.code)).toContain(
+        active.provider.subscriptionCode,
+      );
     });
-    expect(paystack.disabledSubscriptions.map((s) => s.code)).toContain(
-      active.provider.subscriptionCode,
-    );
   });
 
   it('blocks a downgrade until usage fits, then schedules it at period end', async () => {
