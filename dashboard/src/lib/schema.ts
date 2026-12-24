@@ -1,0 +1,62 @@
+import { z } from 'zod';
+import { CURRENCIES } from './types';
+
+const email = z.email('Enter a valid email address');
+const personName = z.string().trim().min(1, 'Enter your name').max(100);
+const newPassword = z
+  .string()
+  .min(10, 'Use at least 10 characters')
+  .max(128, 'Use at most 128 characters');
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, 'Enter your password').max(128),
+});
+
+export const signupSchema = z.object({
+  name: personName,
+  email,
+  password: newPassword,
+  orgName: z.string().trim().min(1, 'Enter your cinema’s name').max(100),
+  country: z.string().length(2, 'Choose a country'),
+  currency: z.enum(CURRENCIES, 'Choose a currency'),
+});
+export type SignupForm = z.infer<typeof signupSchema>;
+
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ password: newPassword });
+export const newMemberSchema = z.object({
+  name: personName,
+  password: newPassword,
+});
+
+export const paystackKeySchema = (mode: 'test' | 'live') =>
+  z.object({
+    secretKey: z
+      .string()
+      .trim()
+      .regex(
+        new RegExp(`^sk_${mode}_[A-Za-z0-9]+$`),
+        `Paste the ${mode} secret key. It starts with sk_${mode}_`,
+      ),
+  });
+
+export const mailConfigSchema = z.object({
+  provider: z.enum(['resend', 'brevo']),
+  apiKey: z.string().trim().min(1, 'Paste your API key').max(500),
+  fromName: z.string().trim().min(1, 'Enter a sender name').max(100),
+  fromEmail: email,
+});
+export type MailConfigForm = z.infer<typeof mailConfigSchema>;
+
+/** Share of a form's fields (0 to 1) that are filled in correctly. */
+export const filledShare = (
+  schema: z.ZodObject,
+  values: Record<string, unknown>,
+): number => {
+  const fields = Object.entries(schema.shape as Record<string, z.ZodType>);
+  const valid = fields.filter(
+    ([name, field]) => field.safeParse(values[name]).success,
+  );
+  return valid.length / fields.length;
+};
