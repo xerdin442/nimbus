@@ -49,7 +49,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         icon: CalendarClock,
         soon: true,
       },
-      { label: 'Movies', href: '/movies', icon: Clapperboard, soon: true },
+      { label: 'Movies', href: '/movies', icon: Clapperboard },
       { label: 'Locations', href: '/locations', icon: MapPin },
     ],
   },
