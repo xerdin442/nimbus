@@ -12,6 +12,7 @@ import { Field } from '@/components/shared/field';
 import { LoadError } from '@/components/shared/load-error';
 import { NotInMode } from '@/components/shared/not-in-mode';
 import { TextLink } from '@/components/shared/text-link';
+import { PrintTickets } from '@/components/tickets/print-tickets';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
@@ -31,6 +32,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/money';
 import { canRefund, REFUND_REASONS, STATUS_LABELS } from '@/lib/reservations';
 import { formatMoment } from '@/lib/schedule';
+import { seatName } from '@/lib/seat-picking';
 import { useModeStore } from '@/lib/store';
 import { timeIn } from '@/lib/time-zones';
 import type {
@@ -149,7 +151,7 @@ function TicketCard({ reservation, showtime, location }: Props) {
   const { movie, screen, startsAt } = showtime;
   const isOver = status !== 'confirmed' && status !== 'pending';
   const labels = (seats.length ? seats : tickets.map(({ seat }) => seat)).map(
-    ({ rowLabel, number }) => `${rowLabel}${number}`,
+    seatName,
   );
 
   return (
@@ -234,7 +236,7 @@ function SeatTickets({ reservation, showtime, location }: Props) {
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tickets.map((ticket) => {
-          const { rowLabel, number, type } = ticket.seat;
+          const { type } = ticket.seat;
           const isTorn = Boolean(ticket.checkedInAt) || isVoid;
           return (
             <li key={ticket.id} className="flex">
@@ -244,8 +246,7 @@ function SeatTickets({ reservation, showtime, location }: Props) {
                   isTorn && '-translate-x-1 -rotate-3 opacity-70',
                 )}
               >
-                {rowLabel}
-                {number}
+                {seatName(ticket.seat)}
               </span>
               <span className="tear-left min-w-0 flex-1 rounded-r-lg border-l-2 border-dashed border-background bg-card px-5 py-3">
                 <span className="flex items-center gap-2 font-semibold">
@@ -371,6 +372,9 @@ function Details(props: Props) {
           {refundedAt && <Fact label="Refunded">{at(refundedAt)}</Fact>}
         </dl>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {status === 'confirmed' && showtime.status !== 'cancelled' && (
+            <PrintTickets {...props} />
+          )}
           {canManage(session.organization) && canRefund(reservation) && (
             <RefundButton reservation={reservation} />
           )}
