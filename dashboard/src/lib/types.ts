@@ -152,14 +152,85 @@ export interface ShowtimeInput {
   prices: SeatPrices;
 }
 
+export type ReservationStatus =
+  'pending' | 'confirmed' | 'expired' | 'cancelled' | 'refunded';
+
+export interface Refund {
+  id: string;
+  status: 'pending' | 'processing' | 'needs_attention' | 'processed' | 'failed';
+  /** Only `requested` was made by staff. */
+  reason:
+    | 'requested'
+    | 'showtime_cancelled'
+    | 'payment_conflict'
+    | 'duplicate_payment';
+  amount: number;
+  currency: Currency;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ReservationBase {
+  id: string;
+  code: string;
+  showtimeId: string;
+  livemode: boolean;
+  status: ReservationStatus;
+  /** `api` is the cinema's own site, paid online; `box_office` is the counter. */
+  channel: 'api' | 'box_office';
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  total: number;
+  currency: Currency;
+  createdAt: string;
+  /** When an unpaid hold lets its seats go. */
+  expiresAt: string | null;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  expiredAt: string | null;
+  refundedAt: string | null;
+}
+
+export type ShowtimeSeat = SeatLayout['seats'][number] & {
+  id: string;
+  price: number;
+};
+
+export interface Ticket {
+  id: string;
+  /** Typed in at the door when the QR code can't be scanned. */
+  code: string;
+  checkedInAt: string | null;
+  showtimeSeatId: string;
+  seat: Pick<ShowtimeSeat, 'rowLabel' | 'number' | 'type'>;
+}
+
+export interface Reservation extends ReservationBase {
+  /** Empty once the seats are back on sale. */
+  seats: ShowtimeSeat[];
+  /** Issued on payment and kept after a refund. */
+  tickets: Ticket[];
+  refund: Refund | null;
+}
+
+export interface ReservationSummary extends ReservationBase {
+  showtime: Pick<Showtime, 'id' | 'startsAt' | 'locationId'>;
+  movieTitle: string;
+}
+
+export interface ReservationFilters {
+  code?: string;
+  email?: string;
+  phone?: string;
+  showtimeId?: string;
+  status?: ReservationStatus;
+}
+
 export interface ShowtimeSeats {
   rows: number;
   columns: number;
-  seats: (SeatLayout['seats'][number] & {
-    id: string;
-    price: number;
-    available: boolean;
-  })[];
+  seats: (ShowtimeSeat & { available: boolean })[];
 }
 
 export interface OrganizationSettings {
