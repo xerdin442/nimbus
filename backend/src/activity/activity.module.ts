@@ -10,7 +10,6 @@ import { ActivityController } from './activity.controller';
 import { ActivityProcessor } from './activity.processor';
 import { ActivityService } from './activity.service';
 
-/** Global, so any module whose staff actions are audited can inject ActivityService. */
 @Global()
 @Module({
   imports: [BullModule.registerQueue({ name: ACTIVITY_QUEUE })],

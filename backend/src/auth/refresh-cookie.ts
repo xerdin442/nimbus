@@ -7,8 +7,7 @@ export const REFRESH_COOKIE = 'nimbus_refresh';
 
 /**
  * Out of reach of page scripts, sent to the auth routes only, and never on requests other sites
- * start. The dashboard must therefore share a registrable domain with the API
- * (app.example.com and api.example.com).
+ * start.
  */
 const cookieOptions: CookieOptions = {
   httpOnly: true,
