@@ -75,7 +75,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         href: '/showtimes',
         icon: CalendarClock,
         motion: 'shake',
-        soon: true,
       },
       { label: 'Movies', href: '/movies', icon: Clapperboard, motion: 'clap' },
       { label: 'Locations', href: '/locations', icon: MapPin, motion: 'drop' },
