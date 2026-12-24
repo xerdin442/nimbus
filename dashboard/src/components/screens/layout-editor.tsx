@@ -32,6 +32,7 @@ import {
 import { SEAT_TYPES, type SeatLayout, type SeatType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { SEAT_NAMES, SeatCanvas, SeatShape } from './seat-canvas';
+import { waveAt, waveStep } from './seat-map';
 
 type Tool = SeatType | null;
 const TOOLS: Tool[] = [...SEAT_TYPES, null];
@@ -53,7 +54,7 @@ function Toolbox({
           <label
             key={type ?? 'aisle'}
             className={cn(
-              'flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
+              'seat-tool flex h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-semibold has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
               type === tool
                 ? 'border-foreground bg-secondary'
                 : 'hover:bg-secondary',
@@ -135,24 +136,27 @@ function TemplatePicker({ onPick }: { onPick: (grid: SeatGrid) => void }) {
       <ul className="grid gap-4 sm:grid-cols-3">
         {TEMPLATES.map((template) => {
           const grid = gridFromTemplate(template);
+          const step = waveStep(template.rows, template.columns);
           return (
             <li key={template.name}>
               <button
                 type="button"
                 onClick={() => onPick(grid)}
-                className="grid w-full cursor-pointer gap-4 rounded-xl bg-card p-5 text-left outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="seat-hop grid w-full cursor-pointer gap-4 rounded-xl bg-card p-5 text-left outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <svg
                   viewBox={`0 0 ${template.columns} ${template.rows}`}
                   aria-hidden
-                  className="h-36 w-full"
+                  className="seat-wave h-36 w-full overflow-visible"
                 >
                   {seatsFromGrid(grid).map(({ row, column, type }) => (
                     <g
                       key={`${row}:${column}`}
                       transform={`translate(${column} ${row})`}
                     >
-                      <SeatShape type={type} />
+                      <g className="seat" style={waveAt(step, row, column)}>
+                        <SeatShape type={type} />
+                      </g>
                     </g>
                   ))}
                 </svg>

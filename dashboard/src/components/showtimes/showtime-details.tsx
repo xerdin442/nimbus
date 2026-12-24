@@ -135,7 +135,7 @@ function Seats({ showtime }: { showtime: ShowtimeView }) {
       {data ? (
         <SeatMap
           layout={data}
-          isFaded={({ available: isAvailable }) => isAvailable}
+          isFree={({ available: isAvailable }) => isAvailable}
           className="mx-auto max-h-[28rem] w-full"
         />
       ) : (
