@@ -241,4 +241,39 @@ describe('mock API', () => {
       api.reservations.refund('test', data[0].id),
     ).rejects.toMatchObject({ code: 'insufficient_role' });
   });
+
+  it('sells seats once, and finds the sale again', async () => {
+    await signIn('staff');
+    const tomorrow = addDays(localDate('Africa/Lagos', new Date()), 1);
+    const [showtime] = await api.showtimes.list('test', 'loc-lekki', tomorrow);
+    const { seats } = await api.showtimes.seats('test', showtime.id);
+    const free = seats.filter(({ available }) => available).slice(0, 2);
+    const input = {
+      showtimeId: showtime.id,
+      seatIds: free.map(({ id }) => id),
+      method: 'cash',
+      customer: { name: 'Walk-in Wale' },
+    } as const;
+    const sale = await api.reservations.sell('test', {
+      ...input,
+      seatIds: [...input.seatIds],
+    });
+    expect(sale).toMatchObject({ status: 'confirmed', channel: 'box_office' });
+    expect(sale.tickets).toHaveLength(2);
+    expect(sale.total).toBe(free[0].price + free[1].price);
+
+    const after = await api.showtimes.get('test', showtime.id);
+    expect(after.seats.sold).toBe(showtime.seats.sold + 2);
+    const found = await api.reservations.list('test', { code: sale.code }, 1);
+    expect(found.data.map(({ id }) => id)).toEqual([sale.id]);
+    await expect(
+      api.reservations.sell('test', {
+        ...input,
+        seatIds: [input.seatIds[0]],
+      }),
+    ).rejects.toMatchObject({
+      code: 'seats_unavailable',
+      details: { seatIds: [input.seatIds[0]] },
+    });
+  });
 });

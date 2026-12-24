@@ -24,6 +24,7 @@ import type {
   Reservation,
   ReservationFilters,
   ReservationSummary,
+  SaleInput,
   ScreenInput,
   SeatLayout,
   SeatLayoutInput,
@@ -228,6 +229,13 @@ export const api = {
       ),
     get: (mode: Mode, id: string) =>
       request<Reservation>(`/dashboard/reservations/${id}`, { mode }),
+    /** Paid at the counter, so the tickets come back with it. */
+    sell: (mode: Mode, input: SaleInput) =>
+      request<Reservation>('/dashboard/reservations/box-office', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
     /** In full. Works again on a refund that failed. */
     refund: (mode: Mode, id: string, note?: string) =>
       request<Reservation>(`/dashboard/reservations/${id}/refund`, {

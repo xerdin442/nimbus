@@ -12,13 +12,13 @@ import type { SeatType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { SEAT_FILL, waveAt, waveStep } from './seat-map';
 
-/** One cell is one unit wide in the drawing. */
-const LABEL = 1.4;
-const TOP = 3;
+/** One cell is one unit wide in the drawing. Rows are labelled at both sides, below the screen. */
+export const LABEL = 1.4;
+export const TOP = 3;
 const MIN_CELL_PX = 24;
 const MAX_CELL_PX = 40;
 /** Past the end of the first wave. After it, painted seats pop in without waiting. */
-const SETTLED_MS = 1100;
+export const SETTLED_MS = 1100;
 
 export const SEAT_NAMES: Record<SeatType, string> = {
   standard: 'Standard',
@@ -76,6 +76,19 @@ export function SeatShape({ type }: { type: SeatType }) {
         />
       )}
     </>
+  );
+}
+
+/** The cinema screen, seen from above. */
+export function ScreenEdge({ width }: { width: number }) {
+  return (
+    <path
+      d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1`}
+      fill="none"
+      stroke="var(--foreground)"
+      strokeWidth={0.16}
+      strokeLinecap="round"
+    />
   );
 }
 
@@ -282,13 +295,7 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
           fill="url(#screen-light)"
           className="screen-light"
         />
-        <path
-          d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1`}
-          fill="none"
-          stroke="var(--foreground)"
-          strokeWidth={0.16}
-          strokeLinecap="round"
-        />
+        <ScreenEdge width={width} />
 
         {onPaint &&
           grid[0].map((_, column) => (

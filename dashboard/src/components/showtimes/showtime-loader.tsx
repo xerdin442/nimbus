@@ -12,9 +12,12 @@ import type { Location, ShowtimeView } from '@/lib/types';
 /** Loads a showtime and its location, whose clock it runs by. */
 export function ShowtimeLoader({
   id,
+  back = { href: '/showtimes', label: 'All showtimes' },
   children,
 }: {
   id: string;
+  /** Where to go when it isn't in this mode. */
+  back?: { href: string; label: string };
   children: (showtime: ShowtimeView, location: Location) => React.ReactNode;
 }) {
   const showtime = useShowtime(id);
@@ -27,8 +30,8 @@ export function ShowtimeLoader({
   if (failed?.error instanceof ApiError && failed.error.status === 404) {
     return (
       <div className="grid gap-6">
-        <TextLink href="/showtimes" className="justify-self-start text-sm">
-          All showtimes
+        <TextLink href={back.href} className="justify-self-start text-sm">
+          {back.label}
         </TextLink>
         <NotInMode what="showtimes" />
       </div>

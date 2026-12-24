@@ -9,6 +9,7 @@ import type {
   Organization,
   SeatLayout,
   SeatType,
+  Reservation,
   SubscriptionStatus,
   User,
 } from '@/lib/types';
@@ -49,6 +50,8 @@ export interface MockData {
   showtimes: MockShowtime[];
   /** By reservation id. */
   reservationChanges: Record<string, ReservationChange>;
+  /** Sold at the counter by whoever is trying the demo. */
+  sales: Reservation[];
   /** The last day the sample programme covers. */
   programmedUntil?: string;
 }
@@ -269,6 +272,7 @@ export const seedData = (): MockData => ({
   oldLayouts: [],
   showtimes: [],
   reservationChanges: {},
+  sales: [],
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });

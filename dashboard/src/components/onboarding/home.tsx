@@ -1,9 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { Seat } from '@/components/shared/seat';
+import { buttonVariants } from '@/components/ui/button';
 import { useSession } from '@/hooks/use-session';
 import { useSetup } from '@/hooks/use-setup';
 import type { Membership } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { ConfirmEmailNotice } from './confirm-email-notice';
 import { SetupGuide } from './setup-guide';
 
@@ -49,8 +52,14 @@ function TeamHome({ organization }: { organization: Membership }) {
           : 'You work across every location.'}{' '}
         {organization.role === 'manager'
           ? 'Reports will open from the menu once they’re added.'
-          : 'The box office and ticket scanner will open from the menu as they’re added.'}
+          : 'The ticket scanner will open from the menu once it’s added.'}
       </p>
+      <Link
+        href="/box-office"
+        className={cn(buttonVariants({ size: 'lg' }), 'justify-self-start')}
+      >
+        Open the box office
+      </Link>
     </header>
   );
 }

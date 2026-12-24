@@ -368,6 +368,51 @@
   }
 }
 
+/* Picking seats at the box office. */
+.seat-picked {
+  animation: seat-pick 340ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes seat-pick {
+  0% {
+    transform: scale(0.7);
+  }
+  50% {
+    transform: translateY(-0.25px) scale(1.22);
+  }
+}
+.pop {
+  animation: pop 300ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+/* A ticket feeding out of the printer, a few lines at a time. */
+.printed {
+  animation: feed 1100ms calc(var(--turn) * 260ms) backwards;
+}
+@keyframes feed {
+  0% {
+    transform: translateY(-101%);
+    animation-timing-function: steps(5, end);
+  }
+  45% {
+    transform: translateY(-48%);
+  }
+  55% {
+    transform: translateY(-48%);
+    animation-timing-function: steps(5, end);
+  }
+  92% {
+    transform: translateY(1.5%);
+  }
+}
+
 /* Tickets: two pieces that meet at a perforation, with a half circle punched at each end of it. */
 @utility tear-right {
   mask:
@@ -423,5 +468,17 @@
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
+  }
+}
+
+/* Only the tickets reach the printer. */
+@media print {
+  html,
+  body {
+    background: #fff;
+    min-height: 0;
+  }
+  body:has(> .print-sheet) > :not(.print-sheet) {
+    display: none;
   }
 }

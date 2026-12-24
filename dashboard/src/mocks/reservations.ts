@@ -2,6 +2,7 @@ import { hash } from '@/lib/movies';
 import type {
   Refund,
   Reservation,
+  SaleInput,
   SeatLayout,
   ShowtimeSeat,
 } from '@/lib/types';
@@ -70,6 +71,11 @@ export const layoutFor = (
 ): SeatLayout =>
   [...Object.values(layouts), ...oldLayouts].find(({ id }) => id === layoutId)!;
 
+const currencyOf = (
+  { organizations }: MockData,
+  { organizationId }: MockShowtime,
+) => organizations.find(({ id }) => id === organizationId)!.currency;
+
 const iso = (at: number) => new Date(at).toISOString();
 
 const refundOf = (
@@ -103,6 +109,54 @@ export const refunded = (
   ),
 });
 
+const ticketFor = (
+  reservationId: string,
+  seat: ShowtimeSeat,
+): Reservation['tickets'][number] => {
+  const id = `ticket-${reservationId}-${seat.id}`;
+  return {
+    id,
+    code: codeFor(id, 10),
+    // Shaped like the API's, but signed by nobody.
+    qrToken: `tk1.test.${codeFor(`qr ${id}`, 22)}.demo`,
+    checkedInAt: null,
+    showtimeSeatId: seat.id,
+    seat: { rowLabel: seat.rowLabel, number: seat.number, type: seat.type },
+  };
+};
+
+export const soldAtCounter = (
+  data: MockData,
+  showtime: MockShowtime,
+  { customer }: SaleInput,
+  seats: ShowtimeSeat[],
+): Reservation => {
+  const id = `${showtime.id}~sale-${data.sales.length + 1}`;
+  const at = iso(Date.now());
+  return {
+    id,
+    code: codeFor(`${id} ${at}`, 8),
+    showtimeId: showtime.id,
+    livemode: showtime.mode === 'live',
+    status: 'confirmed',
+    channel: 'box_office',
+    customerName: customer?.name ?? null,
+    customerEmail: customer?.email ?? null,
+    customerPhone: customer?.phone ?? null,
+    total: seats.reduce((sum, { price }) => sum + price, 0),
+    currency: currencyOf(data, showtime),
+    createdAt: at,
+    expiresAt: null,
+    confirmedAt: at,
+    cancelledAt: null,
+    expiredAt: null,
+    refundedAt: null,
+    seats,
+    tickets: seats.map((seat) => ticketFor(id, seat)),
+    refund: null,
+  };
+};
+
 /** One party's reservation, made up from its id so it is the same every time. */
 const sampleReservation = (
   data: MockData,
@@ -133,9 +187,7 @@ const sampleReservation = (
   const first = FIRST_NAMES[pick % FIRST_NAMES.length];
   const last = LAST_NAMES[hash(`last ${id}`) % LAST_NAMES.length];
   const isAnonymous = isBoxOffice && chance % 2 === 0;
-  const { currency } = data.organizations.find(
-    (item) => item.id === showtime.organizationId,
-  )!;
+  const currency = currencyOf(data, showtime);
   const total = seats.reduce((sum, { price }) => sum + price, 0);
   const refundedAt = iso(Math.min(now, createdAt + 90 * MINUTE_MS));
 
@@ -172,22 +224,12 @@ const sampleReservation = (
     tickets: isHold
       ? []
       : seats.map((seat) => {
-          const ticketId = `ticket-${id}-${seat.id}`;
+          const ticket = ticketFor(id, seat);
           const hasArrived =
-            isConfirmed && starts < now && hash(ticketId) % 12 > 0;
-          return {
-            id: ticketId,
-            code: codeFor(ticketId, 10),
-            checkedInAt: hasArrived
-              ? iso(starts - (pick % 25) * MINUTE_MS)
-              : null,
-            showtimeSeatId: seat.id,
-            seat: {
-              rowLabel: seat.rowLabel,
-              number: seat.number,
-              type: seat.type,
-            },
-          };
+            isConfirmed && starts < now && hash(ticket.id) % 12 > 0;
+          return hasArrived
+            ? { ...ticket, checkedInAt: iso(starts - (pick % 25) * MINUTE_MS) }
+            : ticket;
         }),
     refund: isRefunded
       ? refundOf(
@@ -222,8 +264,7 @@ const afterCancelling = (
     : reservation;
 };
 
-/** Everyone who booked a showing. */
-export const reservationsFor = (
+const sampleReservations = (
   data: MockData,
   showtime: MockShowtime,
 ): Reservation[] => {
@@ -244,15 +285,24 @@ export const reservationsFor = (
     ]);
   }
 
-  return [...parties].map(([id, seats]) => {
-    const change = data.reservationChanges[id];
-    const reservation = afterCancelling(
-      sampleReservation(data, showtime, id, seats),
-      showtime,
-    );
+  return [...parties].map(([id, seats]) =>
+    sampleReservation(data, showtime, id, seats),
+  );
+};
+
+/** Everyone who booked a showing. */
+export const reservationsFor = (
+  data: MockData,
+  showtime: MockShowtime,
+): Reservation[] =>
+  [
+    ...sampleReservations(data, showtime),
+    ...data.sales.filter(({ showtimeId }) => showtimeId === showtime.id),
+  ].map((item) => {
+    const change = data.reservationChanges[item.id];
+    const reservation = afterCancelling(item, showtime);
     return change ? { ...reservation, ...change, seats: [] } : reservation;
   });
-};
 
 /** Seats nobody else can book, as "row:column". */
 export const takenSeats = (data: MockData, showtime: MockShowtime) => {

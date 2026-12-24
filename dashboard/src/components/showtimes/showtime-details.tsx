@@ -228,6 +228,14 @@ function Details({
                 ),
               )}
             </dl>
+            {status === 'published' && Date.parse(endsAt) > now && (
+              <Link
+                href={`/box-office?showtime=${showtime.id}`}
+                className={cn(buttonVariants(), 'justify-self-start')}
+              >
+                Sell tickets
+              </Link>
+            )}
             {canManage(session.organization) && (
               <Actions showtime={showtime} now={now} />
             )}

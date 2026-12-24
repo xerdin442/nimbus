@@ -19,3 +19,16 @@ export const parsePrice = (text: string): number | null => {
   const minor = Math.round(Number(plain) * 100);
   return minor <= MAX_PRICE ? minor : null;
 };
+
+/** Round amounts someone is likely to hand over for a total, in minor units. */
+export const likelyCash = (total: number): number[] => {
+  if (total <= 0) return [];
+  const unit = 10 ** Math.floor(Math.log10(total)) / 10;
+  const amounts = [5, 10, 20, 50].map(
+    (step) => Math.ceil(total / (step * unit)) * step * unit,
+  );
+  return [...new Set(amounts)]
+    .filter((amount) => amount > total)
+    .sort((a, b) => a - b)
+    .slice(0, 3);
+};

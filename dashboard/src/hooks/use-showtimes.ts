@@ -16,12 +16,17 @@ export const showtimeSeatsKey = (mode: Mode, id: string) => [
 ];
 
 /** One day at a location. Waits until both are known. */
-export const useShowtimes = (locationId: string, date: string) => {
+export const useShowtimes = (
+  locationId: string,
+  date: string,
+  refreshMs?: number,
+) => {
   const mode = useModeStore((state) => state.mode);
   return useQuery({
     queryKey: [...showtimesKey(mode), 'day', locationId, date],
     queryFn: () => api.showtimes.list(mode, locationId, date),
     enabled: locationId !== '' && date !== '',
+    refetchInterval: refreshMs,
   });
 };
 
@@ -33,12 +38,17 @@ export const useShowtime = (id: string) => {
   });
 };
 
-export const useShowtimeSeats = (id: string, isPublished: boolean) => {
+export const useShowtimeSeats = (
+  id: string,
+  isPublished: boolean,
+  refreshMs?: number,
+) => {
   const mode = useModeStore((state) => state.mode);
   return useQuery({
     queryKey: showtimeSeatsKey(mode, id),
     queryFn: () => api.showtimes.seats(mode, id),
     enabled: isPublished,
+    refetchInterval: refreshMs,
   });
 };
 

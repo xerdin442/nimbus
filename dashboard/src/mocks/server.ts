@@ -5,6 +5,7 @@ import type {
   LocationInput,
   Mode,
   MovieInput,
+  SaleInput,
   ScreenInput,
   SeatLayoutInput,
   ShowtimeInput,
@@ -15,6 +16,7 @@ import {
   layoutFor,
   refunded,
   reservationsFor,
+  soldAtCounter,
   takenSeats,
 } from './reservations';
 import {
@@ -33,7 +35,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-4';
+const STORAGE_KEY = 'nimbus-mock-5';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -299,6 +301,22 @@ const requireTmdb = (context: SignedInContext) => {
       { key },
     );
   }
+};
+
+const seatsOf = ({ data }: SignedInContext, showtime: MockShowtime) => {
+  const { rows, columns, seats } = layoutFor(data, showtime);
+  const { sold, held } = takenSeats(data, showtime);
+  const taken = new Set([...sold, ...held]);
+  return {
+    rows,
+    columns,
+    seats: seats.map((seat) => ({
+      ...seat,
+      id: seatKey(seat),
+      price: showtime.prices[seat.type] ?? 0,
+      available: !taken.has(seatKey(seat)),
+    })),
+  };
 };
 
 const findReservation = (context: SignedInContext, reservationId: string) => {
@@ -921,21 +939,7 @@ const routes: Route<SignedInContext>[] = [
     (context) => {
       const showtime = findShowtime(context, context.params[0]);
       if (showtime.status !== 'published') throw notFound('Showtime');
-      const { rows, columns, seats } = layoutFor(context.data, showtime);
-      const { sold, held } = takenSeats(context.data, showtime);
-      const taken = new Set([...sold, ...held]);
-      return {
-        data: {
-          rows,
-          columns,
-          seats: seats.map((seat) => ({
-            ...seat,
-            id: seatKey(seat),
-            price: showtime.prices[seat.type] ?? 0,
-            available: !taken.has(seatKey(seat)),
-          })),
-        },
-      };
+      return { data: seatsOf(context, showtime) };
     },
   ],
 
@@ -982,6 +986,44 @@ const routes: Route<SignedInContext>[] = [
           hasNextPage: page * limit < found.length,
         },
       };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/reservations\/box-office$/,
+    (context) => {
+      const { data, mode } = context;
+      const input = context.body as SaleInput;
+      if (mode === 'live' && !organizationOf(context).verification.isVerified) {
+        throw new MockError(
+          403,
+          'org_not_verified',
+          'Connect your live Paystack key and an email provider to use live mode',
+        );
+      }
+      const showtime = findShowtime(context, input.showtimeId);
+      if (showtime.status !== 'published' || showtime.endsAt <= now()) {
+        throw new MockError(
+          409,
+          'showtime_not_bookable',
+          'This showtime is not on sale',
+        );
+      }
+      const wanted = seatsOf(context, showtime).seats.filter(({ id }) =>
+        input.seatIds.includes(id),
+      );
+      const gone = wanted.filter(({ available }) => !available);
+      if (gone.length) {
+        throw new MockError(
+          409,
+          'seats_unavailable',
+          'One or more seats are no longer available',
+          { seatIds: gone.map(({ id }) => id) },
+        );
+      }
+      const sale = soldAtCounter(data, showtime, input, wanted);
+      data.sales.push(sale);
+      return { status: 201, data: sale };
     },
   ],
   [
