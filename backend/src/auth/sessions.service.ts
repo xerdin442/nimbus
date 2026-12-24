@@ -22,6 +22,11 @@ import type {
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/**
+ * A refresh token stays usable this long after its rotation. The browser may never store the new
+ * cookie (page reloaded mid-request), and two tabs may refresh at once; neither is theft.
+ */
+export const REFRESH_REUSE_GRACE_MS = 10 * 1000;
 const USER_AGENT_MAX = 512;
 export const MAX_SESSIONS_PER_USER = 2;
 
@@ -96,7 +101,7 @@ export class SessionsService {
       )
       .returning({ id: refreshTokens.id });
 
-    if (!rotated) {
+    if (!rotated && !(await this.rotatedJustNow(stored.id))) {
       await this.revoke(stored.sessionId);
       throw new CodedException(
         HttpStatus.UNAUTHORIZED,
@@ -192,6 +197,22 @@ export class SessionsService {
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     };
+  }
+
+  private async rotatedJustNow(tokenId: string): Promise<boolean> {
+    const [token] = await this.db.client
+      .select({ id: refreshTokens.id })
+      .from(refreshTokens)
+      .where(
+        and(
+          eq(refreshTokens.id, tokenId),
+          gt(
+            refreshTokens.revokedAt,
+            new Date(Date.now() - REFRESH_REUSE_GRACE_MS),
+          ),
+        ),
+      );
+    return Boolean(token);
   }
 
   private async revoke(sessionId: string): Promise<void> {

@@ -1,4 +1,6 @@
 import {
+  activityActionEnum,
+  activityEntityEnum,
   apiKeyTypeEnum,
   configStatusEnum,
   emailDeliveryStatusEnum,
@@ -29,6 +31,7 @@ import {
   sessions,
   users,
 } from './users';
+import { activityLogs } from './activity-logs';
 import { apiKeys } from './api-keys';
 import { mailConfigs, paymentConfigs } from './provider-configs';
 import { locations } from './locations';
@@ -116,6 +119,12 @@ export type PlanInterval = (typeof PLAN_INTERVALS)[number];
 export const SUBSCRIPTION_STATUSES = subscriptionStatusEnum.enumValues;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
+export const ACTIVITY_ACTIONS = activityActionEnum.enumValues;
+export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
+
+export const ACTIVITY_ENTITIES = activityEntityEnum.enumValues;
+export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
+
 /** Minor units per seat type. A showtime prices every seat type its layout uses. */
 export type SeatPrices = Partial<Record<SeatType, number>>;
 
@@ -186,3 +195,5 @@ export type EntitlementOverride = typeof entitlementOverrides.$inferSelect;
 export type UsageCounter = typeof usageCounters.$inferSelect;
 
 export type BillingEvent = typeof billingEvents.$inferSelect;
+
+export type ActivityLog = typeof activityLogs.$inferSelect;

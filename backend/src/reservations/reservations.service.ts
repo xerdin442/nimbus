@@ -44,6 +44,7 @@ import type {
   ExpireReservationJob,
   RefundReservationJob,
 } from '@src/common/types/job';
+import { ActivityService } from '@src/activity/activity.service';
 import { assertLocationAccess } from '@src/locations/location-access';
 import { OrgSettingsService } from '@src/organizations/org-settings.service';
 import { ShowtimesService } from '@src/showtimes/showtimes.service';
@@ -82,6 +83,7 @@ export class ReservationsService {
     private readonly payments: PaymentsService,
     private readonly settings: OrgSettingsService,
     private readonly usage: UsageService,
+    private readonly activity: ActivityService,
     private readonly events: EventEmitter2,
     @InjectQueue(RESERVATIONS_QUEUE) private readonly queue: Queue,
   ) {}
@@ -228,6 +230,20 @@ export class ReservationsService {
         .returning();
       const tickets = await this.tickets.issue(tx, ctx, confirmed.id, claimed);
       const usage = await this.usage.record(tx, ctx, claimed.length);
+      await this.activity.record(tx, ctx, {
+        userId,
+        action: 'reservation.sold',
+        entity: 'reservation',
+        entityId: confirmed.id,
+        locationId: showtime.locationId,
+        metadata: {
+          code: confirmed.code,
+          seats: claimed.length,
+          total: confirmed.total,
+          currency: confirmed.currency,
+          method: dto.method,
+        },
+      });
 
       return { view: this.toView(confirmed, seats, tickets, null), usage };
     });
@@ -379,6 +395,24 @@ export class ReservationsService {
             ? 'This reservation is already refunded'
             : `Only confirmed reservations can be refunded; this one is ${reservation.status}`,
         );
+      }
+
+      // Before the provider call: a log that can't be written must stop the refund, not follow it.
+      if (options.userId) {
+        await this.activity.record(tx, ctx, {
+          userId: options.userId,
+          action: 'reservation.refunded',
+          entity: 'reservation',
+          entityId: reservation.id,
+          locationId: row.locationId,
+          metadata: {
+            code: reservation.code,
+            amount: reservation.total,
+            currency: reservation.currency,
+            ...(options.note && { note: options.note }),
+            ...(retry && { retry }),
+          },
+        });
       }
 
       await this.payments.refund(

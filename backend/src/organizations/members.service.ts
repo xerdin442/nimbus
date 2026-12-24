@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, count, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { DbService } from '@src/db/db.service';
 import {
@@ -373,6 +373,14 @@ export class MembersService {
           })
           .returning({ id: users.id });
       }
+
+      // The invitation was emailed to this address, so accepting it proves ownership.
+      await tx
+        .update(users)
+        .set({
+          emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())`,
+        })
+        .where(eq(users.id, user.id));
 
       const [joined] = await tx
         .insert(memberships)

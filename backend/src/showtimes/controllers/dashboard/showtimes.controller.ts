@@ -14,8 +14,13 @@ import { Dashboard } from '@src/common/decorators/auth.decorators';
 import {
   CurrentMembership,
   CurrentTenant,
+  CurrentUser,
 } from '@src/common/decorators/request.decorators';
-import type { MembershipContext, TenantContext } from '@src/common/types';
+import type {
+  AuthenticatedUser,
+  MembershipContext,
+  TenantContext,
+} from '@src/common/types';
 import { ShowtimesService } from '../../showtimes.service';
 import {
   CreateShowtimeDto,
@@ -97,9 +102,10 @@ export class DashboardShowtimesController {
   cancel(
     @CurrentTenant() tenant: TenantContext,
     @CurrentMembership() membership: MembershipContext,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.showtimes.cancel(tenant, membership, id);
+    return this.showtimes.cancel(tenant, membership, user.id, id);
   }
 
   /** The box office's seat picker, in the dashboard's current mode. */

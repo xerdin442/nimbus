@@ -155,6 +155,20 @@
       "when": 1794731548388,
       "tag": "0021_org_branding",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798103480828,
+      "tag": "0022_activity_logs_email_verification",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798103481654,
+      "tag": "0023_activity_logs_rls",
+      "breakpoints": true
     }
   ]
 }

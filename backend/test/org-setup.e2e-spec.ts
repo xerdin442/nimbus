@@ -1,6 +1,11 @@
 import type { RedisClientType } from 'redis';
 import { REDIS_CLIENT } from '@src/common/cache';
-import { useE2eApp, type Session } from './utils/e2e-app';
+import {
+  useE2eApp,
+  type Session,
+  refreshCookie,
+  refreshTokenOf,
+} from './utils/e2e-app';
 
 /** Phase 1 over HTTP: auth, orgs, members, provider configs, API keys and the catalog. */
 describe('Org setup (e2e)', () => {
@@ -80,22 +85,83 @@ describe('Org setup (e2e)', () => {
 
       const first = await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: session.refreshToken })
+        .set('cookie', refreshCookie(session.refreshToken))
         .expect(200);
-      const rotated = first.body.data.refreshToken;
+      const rotated = refreshTokenOf(first);
       expect(rotated).not.toBe(session.refreshToken);
 
-      // Replaying the old token = theft signal: it fails, and so does the rotated one.
+      // Replaying the old token past the grace window = theft signal: it fails, and so does the
+      // rotated one.
+      await ctx.ownerPool.query(
+        `update refresh_tokens t set revoked_at = now() - interval '1 minute'
+           from sessions s join users u on u.id = s.user_id
+          where t.session_id = s.id and u.email = $1 and t.revoked_at is not null`,
+        [session.email],
+      );
       const replay = await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: session.refreshToken })
+        .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
       expect(replay.body.error.code).toBe('refresh_token_reused');
 
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: rotated })
+        .set('cookie', refreshCookie(rotated))
         .expect(401);
+    });
+
+    it('keeps the refresh token out of the body, in an httpOnly cookie', async () => {
+      const session = await signup();
+      const res = await http()
+        .post('/api/auth/login')
+        .send({ email: session.email, password: 'correct-horse-battery' })
+        .expect(200);
+
+      expect(Object.keys(res.body.data.tokens as object).sort()).toEqual([
+        'accessToken',
+        'expiresIn',
+      ]);
+      const [cookie] = res.headers['set-cookie'] as unknown as string[];
+      expect(cookie).toContain('HttpOnly');
+      expect(cookie).toContain('SameSite=Strict');
+      expect(cookie).toContain('Path=/api/auth');
+
+      // No cookie: refresh is refused, a token in the body is ignored, logout is harmless.
+      await http()
+        .post('/api/auth/refresh')
+        .send({ refreshToken: refreshTokenOf(res) })
+        .expect(401);
+      await http().post('/api/auth/logout').expect(204);
+
+      const loggedOut = await http()
+        .post('/api/auth/logout')
+        .set('cookie', refreshCookie(refreshTokenOf(res)))
+        .expect(204);
+      expect(loggedOut.headers['set-cookie'][0]).toContain(
+        'Expires=Thu, 01 Jan 1970',
+      );
+    });
+
+    it('accepts a just-rotated token: two tabs, or a reload that lost the new cookie', async () => {
+      const session = await signup();
+      const refresh = (token: string) =>
+        http().post('/api/auth/refresh').set('cookie', refreshCookie(token));
+
+      const [a, b] = await Promise.all([
+        refresh(session.refreshToken).expect(200),
+        refresh(session.refreshToken).expect(200),
+      ]);
+
+      // Both tabs stay signed in.
+      await refresh(refreshTokenOf(a)).expect(200);
+      await refresh(refreshTokenOf(b)).expect(200);
+
+      // The window never outlives the session.
+      await http()
+        .post('/api/auth/logout')
+        .set('cookie', refreshCookie(refreshTokenOf(a)))
+        .expect(204);
+      await refresh(refreshTokenOf(b)).expect(401);
     });
 
     it('lists sessions per device and signs one out remotely', async () => {
@@ -105,9 +171,9 @@ describe('Org setup (e2e)', () => {
         .set('user-agent', 'NimbusTest/Phone')
         .send({ email: laptop.email, password: 'correct-horse-battery' })
         .expect(200);
-      const phone = phoneLogin.body.data.tokens as {
-        accessToken: string;
-        refreshToken: string;
+      const phone = {
+        accessToken: phoneLogin.body.data.tokens.accessToken as string,
+        refreshToken: refreshTokenOf(phoneLogin),
       };
 
       const listed = await http()
@@ -134,7 +200,7 @@ describe('Org setup (e2e)', () => {
         .expect(204);
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: phone.refreshToken })
+        .set('cookie', refreshCookie(phone.refreshToken))
         .expect(401);
       const revoked = await http()
         .get('/api/auth/me')
@@ -145,7 +211,7 @@ describe('Org setup (e2e)', () => {
       // The laptop is unaffected.
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: laptop.refreshToken })
+        .set('cookie', refreshCookie(laptop.refreshToken))
         .expect(200);
 
       // A user can't revoke someone else's session.
@@ -165,12 +231,12 @@ describe('Org setup (e2e)', () => {
 
       await http()
         .post('/api/auth/logout')
-        .send({ refreshToken: session.refreshToken })
+        .set('cookie', refreshCookie(session.refreshToken))
         .expect(204);
 
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: session.refreshToken })
+        .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
       await http()
         .get('/api/auth/me')
@@ -178,7 +244,7 @@ describe('Org setup (e2e)', () => {
         .expect(401);
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: second.body.data.tokens.refreshToken as string })
+        .set('cookie', refreshCookie(refreshTokenOf(second)))
         .expect(200);
     });
 
@@ -191,15 +257,12 @@ describe('Org setup (e2e)', () => {
     it('allows 2 devices: a 3rd login signs out the least recently used session', async () => {
       const first = await signup(); // device 1 (signup counts as a login)
       const second = await login(first.email, 'Device 2').expect(200);
-      const secondTokens = second.body.data.tokens as {
-        accessToken: string;
-        refreshToken: string;
-      };
+      const secondTokens = { refreshToken: refreshTokenOf(second) };
 
       // Device 2 refreshes, so device 1 becomes the least recently used.
       const refreshed = await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: secondTokens.refreshToken })
+        .set('cookie', refreshCookie(secondTokens.refreshToken))
         .expect(200);
 
       const third = await login(first.email, 'Device 3').expect(200);
@@ -211,7 +274,7 @@ describe('Org setup (e2e)', () => {
         .expect(401);
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: first.refreshToken })
+        .set('cookie', refreshCookie(first.refreshToken))
         .expect(401);
 
       // Devices 2 and 3 remain.
@@ -1129,7 +1192,7 @@ describe('Org setup (e2e)', () => {
       expect(revoked.body.error.code).toBe('session_revoked');
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: session.refreshToken })
+        .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
 
       // The link is single-use.
@@ -1158,6 +1221,100 @@ describe('Org setup (e2e)', () => {
 
       await reset(first, 'from-the-old-link').expect(400);
       await reset(second, 'from-the-new-link').expect(204);
+    });
+  });
+
+  describe('email verification', () => {
+    const verifyToken = () => {
+      const [, sent] = ctx.platformMail.mock.lastCall as [
+        string,
+        { subject: string; text: string },
+      ];
+      expect(sent.subject).toBe('Verify your email for Nimbus');
+      return /verify-email\?token=([\w-]+)/.exec(sent.text)![1];
+    };
+    const verify = (token: string) =>
+      http().post('/api/auth/email/verify').send({ token });
+    const resend = (session: { accessToken: string }) =>
+      http()
+        .post('/api/auth/email/resend')
+        .set('authorization', `Bearer ${session.accessToken}`)
+        .expect(202);
+    const me = async (session: { accessToken: string }) =>
+      (
+        await http()
+          .get('/api/auth/me')
+          .set('authorization', `Bearer ${session.accessToken}`)
+          .expect(200)
+      ).body.data.user as { id: string; emailVerifiedAt: string | null };
+
+    it('emails a single-use link at signup', async () => {
+      ctx.platformMail.mockClear();
+      const session = await signup();
+      expect(ctx.platformMail).toHaveBeenCalledTimes(1);
+      const token = verifyToken();
+      expect((await me(session)).emailVerifiedAt).toBeNull();
+
+      await verify(token).expect(204);
+      expect((await me(session)).emailVerifiedAt).not.toBeNull();
+
+      const reused = await verify(token).expect(400);
+      expect(reused.body.error.code).toBe('invalid_verification_token');
+
+      // Already verified: nothing left to send.
+      ctx.platformMail.mockClear();
+      await resend(session);
+      expect(ctx.platformMail).not.toHaveBeenCalled();
+    });
+
+    it('resends at most once a minute, and the newer link replaces the older one', async () => {
+      const session = await signup();
+      const first = verifyToken();
+
+      ctx.platformMail.mockClear();
+      await resend(session);
+      expect(ctx.platformMail).not.toHaveBeenCalled();
+
+      const { id } = await me(session);
+      const redis = ctx.app.get<RedisClientType>(REDIS_CLIENT);
+      await redis.expire(`email-verification:user:${id}`, 23 * 60 * 60);
+      await resend(session);
+
+      await verify(first).expect(400);
+      await verify(verifyToken()).expect(204);
+    });
+
+    it('a reset token is not a verification token', async () => {
+      const session = await signup();
+      ctx.platformMail.mockClear();
+      await http()
+        .post('/api/auth/password/forgot')
+        .send({ email: session.email })
+        .expect(202);
+      const [, sent] = ctx.platformMail.mock.lastCall as [
+        string,
+        { text: string },
+      ];
+      const token = /token=([\w-]+)/.exec(sent.text)![1];
+
+      await verify(token).expect(400);
+
+      // Using the emailed reset link does prove ownership of the address.
+      await http()
+        .post('/api/auth/password/reset')
+        .send({ token, password: 'brand-new-password' })
+        .expect(204);
+      const login = await http()
+        .post('/api/auth/login')
+        .send({ email: session.email, password: 'brand-new-password' })
+        .expect(200);
+      expect(login.body.data.user.emailVerifiedAt).not.toBeNull();
+    });
+
+    it('accepting an emailed invitation verifies the address', async () => {
+      const owner = await signup();
+      const member = await joinAs(owner, `invited${seq()}@example.com`);
+      expect((await me(member)).emailVerifiedAt).not.toBeNull();
     });
   });
 });

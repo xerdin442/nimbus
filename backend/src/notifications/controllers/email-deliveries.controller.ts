@@ -8,8 +8,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { Dashboard } from '@src/common/decorators/auth.decorators';
-import { CurrentTenant } from '@src/common/decorators/request.decorators';
-import type { TenantContext } from '@src/common/types';
+import {
+  CurrentTenant,
+  CurrentUser,
+} from '@src/common/decorators/request.decorators';
+import type { AuthenticatedUser, TenantContext } from '@src/common/types';
 import { EmailsService } from '../emails.service';
 import {
   ListEmailDeliveriesQueryDto,
@@ -40,16 +43,18 @@ export class EmailDeliveriesController {
   @Post('retry')
   retryMany(
     @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() dto: RetryEmailDeliveriesDto,
   ) {
-    return this.emails.retry(tenant, dto);
+    return this.emails.retry(tenant, user.id, dto);
   }
 
   @Post(':id/retry')
   retryOne(
     @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.emails.retry(tenant, { ids: [id] }, { single: true });
+    return this.emails.retry(tenant, user.id, { ids: [id] }, { single: true });
   }
 }

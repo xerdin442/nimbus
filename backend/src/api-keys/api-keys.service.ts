@@ -6,6 +6,7 @@ import type { ApiKey, ApiKeyType } from '@src/db/schema/types';
 import type { ApiKeyView, TenantContext, Transaction } from '@src/common/types';
 import { EncryptionService } from '@src/common/helpers';
 import { randomAlphanumeric } from '@src/common/util';
+import { ActivityService } from '@src/activity/activity.service';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 
 export const generateApiKey = (type: ApiKeyType, livemode: boolean) =>
@@ -17,6 +18,7 @@ export class ApiKeysService {
     private readonly db: DbService,
     private readonly encryption: EncryptionService,
     private readonly entitlements: EntitlementsService,
+    private readonly activity: ActivityService,
   ) {}
 
   async list(ctx: TenantContext): Promise<ApiKeyView[]> {
@@ -43,7 +45,15 @@ export class ApiKeysService {
         (t) => this.countActive(t, ctx),
       );
 
-      return this.insertKey(tx, ctx, userId, type);
+      const created = await this.insertKey(tx, ctx, userId, type);
+      await this.activity.record(tx, ctx, {
+        userId,
+        action: 'api_key.created',
+        entity: 'api_key',
+        entityId: created.id,
+        metadata: { type, last4: created.last4 },
+      });
+      return created;
     });
   }
 
@@ -59,22 +69,47 @@ export class ApiKeysService {
         throw new NotFoundException('Active API key not found');
       }
 
-      return this.insertKey(tx, ctx, userId, old.type);
+      const created = await this.insertKey(tx, ctx, userId, old.type);
+      await this.activity.record(tx, ctx, {
+        userId,
+        action: 'api_key.rolled',
+        entity: 'api_key',
+        entityId: created.id,
+        metadata: {
+          type: old.type,
+          last4: created.last4,
+          replacedLast4: old.last4,
+        },
+      });
+      return created;
     });
   }
 
-  async revoke(ctx: TenantContext, id: string): Promise<ApiKeyView> {
-    const [revoked] = await this.db.client
-      .update(apiKeys)
-      .set({ revokedAt: new Date() })
-      .where(this.activeKey(ctx, id))
-      .returning();
+  async revoke(
+    ctx: TenantContext,
+    userId: string,
+    id: string,
+  ): Promise<ApiKeyView> {
+    return this.db.withTenant(ctx, async (tx) => {
+      const [revoked] = await tx
+        .update(apiKeys)
+        .set({ revokedAt: new Date() })
+        .where(this.activeKey(ctx, id))
+        .returning();
 
-    if (!revoked) {
-      throw new NotFoundException('Active API key not found');
-    }
+      if (!revoked) {
+        throw new NotFoundException('Active API key not found');
+      }
 
-    return this.toView(revoked);
+      await this.activity.record(tx, ctx, {
+        userId,
+        action: 'api_key.revoked',
+        entity: 'api_key',
+        entityId: revoked.id,
+        metadata: { type: revoked.type, last4: revoked.last4 },
+      });
+      return this.toView(revoked);
+    });
   }
 
   private async insertKey(

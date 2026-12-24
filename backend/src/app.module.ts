@@ -13,6 +13,7 @@ import { HelpersModule } from './common/helpers';
 import { UploadsModule } from './common/uploads/uploads.module';
 import { DbModule } from './db/db.module';
 import { EntitlementsModule } from './entitlements/entitlements.module';
+import { ActivityModule } from './activity/activity.module';
 import { BillingModule } from './billing/billing.module';
 import { AuthModule } from './auth/auth.module';
 import { OrganizationsModule } from './organizations/organizations.module';
@@ -43,6 +44,7 @@ import { ReportsModule } from './reports/reports.module';
     HelpersModule,
     UploadsModule,
     EntitlementsModule,
+    ActivityModule,
     BillingModule,
     AuthModule,
     OrganizationsModule,

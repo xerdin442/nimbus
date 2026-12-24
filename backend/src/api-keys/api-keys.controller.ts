@@ -56,8 +56,9 @@ export class ApiKeysController {
   @Delete(':id')
   revoke(
     @CurrentTenant() tenant: TenantContext,
+    @CurrentUser() user: { id: string },
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.apiKeys.revoke(tenant, id);
+    return this.apiKeys.revoke(tenant, user.id, id);
   }
 }

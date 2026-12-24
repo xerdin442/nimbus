@@ -8,6 +8,7 @@ import { AppModule } from '@src/app.module';
 import { configureApp } from '@src/app.setup';
 import { THROTTLER_MINUTES, THROTTLER_SECONDS } from '@src/common/util';
 import { AUTH_RATE_LIMITS } from '@src/common/decorators/auth-throttle.decorator';
+import { refreshCookie } from './utils/e2e-app';
 import { createOwnerPool, resetTestDatabase } from './utils/test-db';
 
 /**
@@ -80,7 +81,7 @@ describe('Auth rate limits (e2e)', () => {
     for (let i = 0; i < 15; i++) {
       await http()
         .post('/api/auth/refresh')
-        .send({ refreshToken: 'rt_unknown' })
+        .set('cookie', refreshCookie('rt_unknown'))
         .expect(401);
     }
   });
