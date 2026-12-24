@@ -1,11 +1,18 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Wordmark } from '@/components/shared/wordmark';
 import { navFor, type NavItem } from '@/lib/nav';
 import type { Membership } from '@/lib/types';
 import { cn } from '@/lib/utils';
+
+// The condition is spelled out so a normal build leaves the demo out entirely.
+const DemoNotice =
+  process.env.NEXT_PUBLIC_MOCK_API === 'true'
+    ? dynamic(() => import('./demo-notice'))
+    : null;
 
 const ROW = 'flex h-9 items-center gap-3 rounded-md px-3 text-sm';
 
@@ -78,6 +85,7 @@ export function SidebarContent({
           </div>
         ))}
       </nav>
+      {DemoNotice && <DemoNotice />}
     </div>
   );
 }

@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import { setAccessToken } from '@/lib/api-client';
+import { DEMO_USERS } from './data';
+import { resetMockData } from './server';
+
+const signIn = (role: keyof typeof DEMO_USERS) =>
+  api.auth.login({ email: DEMO_USERS[role], password: 'anything at all' });
+const newLocation = {
+  name: 'Lagoon Ikeja',
+  address: '1 Allen Avenue',
+  city: 'Lagos',
+  timezone: 'Africa/Lagos',
+};
+
+// Goes through the real client, so the mock has to answer in the API's own shape.
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('fetch', () => {
+    throw new Error('The mock must never use the network');
+  });
+  resetMockData();
+  setAccessToken(null);
+});
+
+describe('mock API', () => {
+  it('keeps people signed in until they sign out', async () => {
+    await expect(api.auth.session()).resolves.toBeNull();
+    await signIn('owner');
+    setAccessToken(null);
+
+    await expect(api.auth.session()).resolves.toMatchObject({
+      user: { name: 'Ada Obi' },
+      organization: { role: 'owner' },
+    });
+    await api.auth.logout();
+    await expect(api.auth.session()).resolves.toBeNull();
+  });
+
+  it('gives a new account an empty cinema of its own', async () => {
+    await api.auth.signup({
+      name: 'Kofi',
+      email: 'kofi@rex.example',
+      password: 'correct horse',
+      organization: { name: 'Rex', country: 'GH', currency: 'GHS' },
+    });
+    await expect(api.locations.list()).resolves.toEqual([]);
+    await expect(api.locations.get('loc-lekki')).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('enforces roles and assigned locations', async () => {
+    await signIn('manager');
+    await expect(api.locations.create(newLocation)).rejects.toMatchObject({
+      code: 'location_forbidden',
+    });
+    await expect(api.locations.get('loc-abuja')).rejects.toMatchObject({
+      code: 'location_forbidden',
+    });
+
+    await signIn('staff');
+    await expect(api.locations.list()).resolves.toHaveLength(1);
+    await expect(
+      api.screens.create('loc-lekki', { name: 'Screen 9' }),
+    ).rejects.toMatchObject({ code: 'insufficient_role' });
+  });
+
+  it('stops at the plan’s location limit, and counts archived ones out', async () => {
+    await signIn('owner');
+    const { id } = await api.locations.create(newLocation);
+    await expect(
+      api.locations.setArchived('loc-abuja', false),
+    ).rejects.toMatchObject({
+      code: 'plan_limit_reached',
+      details: { key: 'locations.max', limit: 3 },
+    });
+
+    await api.locations.setArchived(id, true);
+    await expect(
+      api.locations.setArchived('loc-abuja', false),
+    ).resolves.toMatchObject({ archivedAt: null });
+  });
+
+  it('saves layouts as new versions, labelled like the API does', async () => {
+    await signIn('owner');
+    await expect(api.screens.layout('scr-surulere-2')).resolves.toBeNull();
+    const save = () =>
+      api.screens.saveLayout('scr-surulere-2', {
+        rows: 2,
+        columns: 3,
+        seats: [
+          { row: 1, column: 0, type: 'standard' },
+          { row: 1, column: 2, type: 'vip' },
+        ],
+        skipRowLetters: ['A'],
+      });
+
+    await expect(save()).resolves.toMatchObject({
+      version: 1,
+      capacity: 2,
+      seats: [
+        { rowLabel: 'B', number: 1 },
+        { rowLabel: 'B', number: 2, type: 'vip' },
+      ],
+    });
+    await expect(save()).resolves.toMatchObject({ version: 2 });
+  });
+});

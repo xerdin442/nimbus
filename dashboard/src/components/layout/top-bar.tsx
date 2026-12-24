@@ -2,7 +2,7 @@
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LogOut, Menu, UserRound } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
@@ -59,7 +59,6 @@ function UserMenu({
   user: User;
   organization: Membership;
 }) {
-  const router = useRouter();
   const logout = useLogout();
 
   return (
@@ -79,7 +78,7 @@ function UserMenu({
           </p>
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => router.push('/account')}>
+        <DropdownMenuItem render={<Link href="/account" />}>
           <UserRound />
           Your account
         </DropdownMenuItem>

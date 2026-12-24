@@ -60,3 +60,18 @@ export const filledShare = (
   );
   return valid.length / fields.length;
 };
+
+export const locationSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name').max(100),
+  address: z.string().trim().min(1, 'Enter the street address').max(255),
+  city: z.string().trim().min(1, 'Enter the city').max(100),
+  timezone: z.string().min(1, 'Choose a time zone'),
+  phone: z.string().trim().max(30, 'Use at most 30 characters'),
+});
+export type LocationForm = z.infer<typeof locationSchema>;
+
+export const screenSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name').max(100),
+  format: z.string().trim().max(50, 'Use at most 50 characters'),
+});
+export type ScreenForm = z.infer<typeof screenSchema>;

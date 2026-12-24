@@ -11,19 +11,21 @@ export function ModeSwitch() {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={isTest}
       onClick={() => switchMode(isTest ? 'live' : 'test')}
       className="flex h-10 cursor-pointer items-center gap-3 rounded-lg px-2 text-sm font-semibold outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      Test data
+      {isTest ? 'Test mode' : 'Live mode'}
+      <span className="sr-only">
+        , switch to {isTest ? 'live mode' : 'test mode'}
+      </span>
       <span
+        aria-hidden
         className={cn(
           'relative h-6 w-11 rounded-full border transition-colors',
           isTest ? 'border-foreground bg-foreground' : 'border-input',
         )}
       >
-        {/* A lamp: lit while test data is showing. */}
+        {/* A lamp: lit in test mode. */}
         <span
           className={cn(
             'absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded-full transition-transform duration-300',
@@ -46,7 +48,7 @@ export function TestBanner() {
     <div role="status">
       <div aria-hidden className="clapper h-2.5" />
       <p className="bg-[#0d2b2f] px-4 py-1.5 text-center text-sm text-[#f5f9f7]">
-        You’re viewing test data. No real money moves here.
+        You’re in test mode. No real money moves here.
       </p>
     </div>
   );

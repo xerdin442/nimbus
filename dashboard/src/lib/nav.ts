@@ -50,7 +50,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         soon: true,
       },
       { label: 'Movies', href: '/movies', icon: Clapperboard, soon: true },
-      { label: 'Locations', href: '/locations', icon: MapPin, soon: true },
+      { label: 'Locations', href: '/locations', icon: MapPin },
     ],
   },
   {

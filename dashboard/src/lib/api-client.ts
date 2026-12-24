@@ -32,6 +32,11 @@ export const handleSignedOut = (handler: () => void) => {
 };
 
 const send = async (path: string, init: RequestInit): Promise<Response> => {
+  // The build drops this branch, and the sample data with it, unless the demo is switched on.
+  if (process.env.NEXT_PUBLIC_MOCK_API === 'true') {
+    const { handleMockRequest } = await import('@/mocks/server');
+    return handleMockRequest(path, init);
+  }
   try {
     return await fetch(`${API_URL}${path}`, {
       ...init,
