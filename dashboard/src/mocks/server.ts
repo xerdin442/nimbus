@@ -1,0 +1,591 @@
+import { emptyGrid } from '@/lib/seat-grid';
+import type {
+  ApiKeyType,
+  LocationInput,
+  Mode,
+  ScreenInput,
+  SeatLayoutInput,
+  SignupInput,
+} from '@/lib/types';
+import { buildLayout, type MockData, type MockUser, seedData } from './data';
+
+/**
+ * A stand-in for the API that runs in the browser, for trying the dashboard without a backend. It
+ * follows the API's rules closely enough for every screen to behave, and never sends or keeps
+ * anything secret that is typed into it.
+ */
+
+// Change the version when the shape of MockData changes, so old saved data is replaced.
+const STORAGE_KEY = 'nimbus-mock-1';
+const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
+const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
+
+const fallback = { value: null as string | null };
+const storage = () => (typeof window === 'undefined' ? null : localStorage);
+
+const load = (): MockData => {
+  const saved = storage()?.getItem(STORAGE_KEY) ?? fallback.value;
+  return saved ? (JSON.parse(saved) as MockData) : seedData();
+};
+
+const save = (data: MockData) => {
+  const value = JSON.stringify(data);
+  fallback.value = value;
+  storage()?.setItem(STORAGE_KEY, value);
+};
+
+/** Back to the sample data, signed out. */
+export const resetMockData = () => {
+  fallback.value = null;
+  storage()?.removeItem(STORAGE_KEY);
+};
+
+class MockError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+const notFound = (what: string) =>
+  new MockError(404, 'NotFound', `${what} not found`);
+
+interface Context {
+  data: MockData;
+  params: string[];
+  query: URLSearchParams;
+  body: unknown;
+  mode: Mode;
+}
+type SignedInContext = Context & { user: MockUser };
+
+/** `status` when it isn't 200. */
+interface Reply {
+  status?: number;
+  data?: unknown;
+}
+
+const now = () => new Date().toISOString();
+const id = () => crypto.randomUUID();
+const tokensFor = (user: MockUser) => ({
+  accessToken: `mock:${user.id}`,
+  expiresIn: 900,
+});
+
+const signIn = (data: MockData, user: MockUser): Reply => {
+  data.signedInAs = user.id;
+  return { data: { tokens: tokensFor(user) } };
+};
+
+const organizationOf = ({ data, user }: SignedInContext) =>
+  data.organizations.find(({ id }) => id === user.organizationId)!;
+
+const refreshVerification = (context: SignedInContext) => {
+  const { verification } = organizationOf(context);
+  if (
+    !verification.isVerified &&
+    verification.paymentConfig.live &&
+    verification.mailConfig
+  ) {
+    verification.isVerified = true;
+    verification.verifiedAt = now();
+  }
+  return { data: { isVerified: verification.isVerified } };
+};
+
+const requireManager = ({ user }: SignedInContext) => {
+  if (user.role === 'staff') {
+    throw new MockError(
+      403,
+      'insufficient_role',
+      'Your role can’t make this change',
+    );
+  }
+};
+
+const requireOwner = ({ user }: SignedInContext) => {
+  if (user.role !== 'owner') {
+    throw new MockError(403, 'insufficient_role', 'Only owners can do this');
+  }
+};
+
+const requireAllLocations = ({ user }: SignedInContext) => {
+  if (user.locationIds.length) {
+    throw new MockError(
+      403,
+      'location_forbidden',
+      'Only members with access to all locations can do this',
+    );
+  }
+};
+
+const findLocation = ({ data, user }: SignedInContext, locationId: string) => {
+  if (user.locationIds.length && !user.locationIds.includes(locationId)) {
+    throw new MockError(
+      403,
+      'location_forbidden',
+      'You do not have access to this location',
+    );
+  }
+  const location = data.locations.find(
+    (item) =>
+      item.id === locationId && item.organizationId === user.organizationId,
+  );
+  if (!location) throw notFound('Location');
+  return location;
+};
+
+const findScreen = (context: SignedInContext, screenId: string) => {
+  const screen = context.data.screens.find(
+    (item) =>
+      item.id === screenId &&
+      item.organizationId === context.user.organizationId,
+  );
+  if (!screen) throw notFound('Screen');
+  findLocation(context, screen.locationId);
+  return screen;
+};
+
+const requireRoom = (
+  { data, user }: SignedInContext,
+  key: keyof typeof PLAN_LIMITS,
+) => {
+  const items = key === 'locations.max' ? data.locations : data.screens;
+  const current = items.filter(
+    (item) => item.organizationId === user.organizationId && !item.archivedAt,
+  ).length;
+  const limit = PLAN_LIMITS[key];
+  if (current >= limit) {
+    throw new MockError(
+      403,
+      'plan_limit_reached',
+      `Your plan allows ${limit} for ${key}`,
+      { key, limit, current },
+    );
+  }
+};
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name);
+
+type Route<C> = [method: string, path: RegExp, handler: (context: C) => Reply];
+
+const publicRoutes: Route<Context>[] = [
+  [
+    'POST',
+    /^\/auth\/login$/,
+    ({ data, body }) => {
+      const { email } = body as { email: string };
+      const user = data.users.find(
+        (item) => item.email === email.trim().toLowerCase(),
+      );
+      if (!user) {
+        throw new MockError(
+          401,
+          'invalid_credentials',
+          'Invalid email or password',
+        );
+      }
+      return signIn(data, user);
+    },
+  ],
+  [
+    'POST',
+    /^\/auth\/signup$/,
+    ({ data, body }) => {
+      const { name, email, organization } = body as SignupInput;
+      const address = email.trim().toLowerCase();
+      if (data.users.some((user) => user.email === address)) {
+        throw new MockError(
+          409,
+          'email_already_exists',
+          'An account with this email already exists',
+        );
+      }
+      const organizationId = id();
+      const user: MockUser = {
+        id: id(),
+        organizationId,
+        name,
+        email: address,
+        emailVerifiedAt: null,
+        role: 'owner',
+        locationIds: [],
+      };
+      data.organizations.push({
+        ...organization,
+        id: organizationId,
+        slug: organizationId,
+        subscription: null,
+        verification: {
+          isVerified: false,
+          verifiedAt: null,
+          paymentConfig: { test: null, live: null },
+          mailConfig: null,
+        },
+      });
+      data.users.push(user);
+      return { ...signIn(data, user), status: 201 };
+    },
+  ],
+  [
+    'POST',
+    /^\/auth\/refresh$/,
+    ({ data }) => {
+      const user = data.users.find((item) => item.id === data.signedInAs);
+      return user ? { data: tokensFor(user) } : { status: 401 };
+    },
+  ],
+  [
+    'POST',
+    /^\/auth\/logout$/,
+    ({ data }) => {
+      data.signedInAs = null;
+      return { status: 204 };
+    },
+  ],
+  ['POST', /^\/auth\/password\/forgot$/, () => ({ status: 202 })],
+  // Links in emails can't be real here, so their tokens never are.
+  [
+    'POST',
+    /^\/auth\/(password\/reset|email\/verify|invitations\/accept)$/,
+    () => {
+      throw new MockError(
+        404,
+        'mock_unavailable',
+        'Email links don’t work in the demo.',
+      );
+    },
+  ],
+];
+
+const routes: Route<SignedInContext>[] = [
+  [
+    'GET',
+    /^\/auth\/me$/,
+    (context) => {
+      const { user } = context;
+      const { id, name, slug, verification } = organizationOf(context);
+      return {
+        data: {
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            emailVerifiedAt: user.emailVerifiedAt,
+          },
+          organization: {
+            id,
+            name,
+            slug,
+            isVerified: verification.isVerified,
+            role: user.role,
+            locationIds: user.locationIds,
+          },
+        },
+      };
+    },
+  ],
+  ['POST', /^\/auth\/email\/resend$/, () => ({ status: 202 })],
+  [
+    'GET',
+    /^\/auth\/sessions$/,
+    () => ({
+      data: [
+        {
+          id: 'this-device',
+          userAgent: navigator.userAgent,
+          ipAddress: null,
+          lastUsedAt: now(),
+          createdAt: now(),
+          current: true,
+        },
+      ],
+    }),
+  ],
+  [
+    'GET',
+    /^\/dashboard\/organization$/,
+    (context) => ({ data: organizationOf(context) }),
+  ],
+  [
+    'GET',
+    /^\/dashboard\/billing$/,
+    (context) => {
+      requireOwner(context);
+      const { subscription } = organizationOf(context);
+      return {
+        data: { subscription: subscription && { status: subscription } },
+      };
+    },
+  ],
+  [
+    'PUT',
+    /^\/dashboard\/payments\/config$/,
+    (context) => {
+      requireOwner(context);
+      organizationOf(context).verification.paymentConfig[context.mode] =
+        'verified';
+      return refreshVerification(context);
+    },
+  ],
+  [
+    'PUT',
+    /^\/dashboard\/emails\/config$/,
+    (context) => {
+      requireOwner(context);
+      organizationOf(context).verification.mailConfig = 'verified';
+      return refreshVerification(context);
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/api-keys$/,
+    (context) => {
+      requireOwner(context);
+      const { data, user, mode } = context;
+      return {
+        data: data.apiKeys.filter(
+          (key) =>
+            key.organizationId === user.organizationId &&
+            key.livemode === (mode === 'live'),
+        ),
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/api-keys$/,
+    (context) => {
+      requireOwner(context);
+      const { data, user, mode, body } = context;
+      const { type } = body as { type: ApiKeyType };
+      const prefix = `${type === 'secret' ? 'sk' : 'pk'}_${mode}_`;
+      const secret = `demo${id().replaceAll('-', '').slice(0, 28)}`;
+      const key = {
+        id: id(),
+        organizationId: user.organizationId,
+        type,
+        livemode: mode === 'live',
+        prefix,
+        last4: secret.slice(-4),
+        revokedAt: null,
+        createdAt: now(),
+      };
+      data.apiKeys.push(key);
+      return { status: 201, data: { ...key, key: prefix + secret } };
+    },
+  ],
+
+  [
+    'GET',
+    /^\/dashboard\/locations$/,
+    ({ data, user, query }) => ({
+      data: data.locations
+        .filter(
+          (item) =>
+            item.organizationId === user.organizationId &&
+            Boolean(item.archivedAt) === (query.get('archived') === 'true') &&
+            (!user.locationIds.length || user.locationIds.includes(item.id)),
+        )
+        .sort(byName),
+    }),
+  ],
+  [
+    'POST',
+    /^\/dashboard\/locations$/,
+    (context) => {
+      requireManager(context);
+      requireAllLocations(context);
+      requireRoom(context, 'locations.max');
+      const location = {
+        phone: null,
+        ...(context.body as LocationInput),
+        id: id(),
+        organizationId: context.user.organizationId,
+        archivedAt: null,
+      };
+      context.data.locations.push(location);
+      return { status: 201, data: location };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/locations\/([^/]+)$/,
+    (context) => ({ data: findLocation(context, context.params[0]) }),
+  ],
+  [
+    'PATCH',
+    /^\/dashboard\/locations\/([^/]+)$/,
+    (context) => {
+      requireManager(context);
+      const location = findLocation(context, context.params[0]);
+      return { data: Object.assign(location, context.body) };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/locations\/([^/]+)\/(archive|unarchive)$/,
+    (context) => {
+      const [locationId, action] = context.params;
+      requireManager(context);
+      requireAllLocations(context);
+      const location = findLocation(context, locationId);
+      if (action === 'unarchive') requireRoom(context, 'locations.max');
+      location.archivedAt = action === 'archive' ? now() : null;
+      return { data: location };
+    },
+  ],
+
+  [
+    'GET',
+    /^\/dashboard\/locations\/([^/]+)\/screens$/,
+    (context) => {
+      const { id } = findLocation(context, context.params[0]);
+      return {
+        data: context.data.screens
+          .filter(({ locationId }) => locationId === id)
+          .sort(byName),
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/locations\/([^/]+)\/screens$/,
+    (context) => {
+      requireManager(context);
+      const location = findLocation(context, context.params[0]);
+      if (location.archivedAt) {
+        throw new MockError(
+          409,
+          'location_archived',
+          'Unarchive the location before adding screens',
+        );
+      }
+      requireRoom(context, 'screens.max');
+      const screen = {
+        format: null,
+        ...(context.body as ScreenInput),
+        id: id(),
+        organizationId: context.user.organizationId,
+        locationId: location.id,
+        archivedAt: null,
+      };
+      context.data.screens.push(screen);
+      return { status: 201, data: screen };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/screens\/([^/]+)$/,
+    (context) => ({ data: findScreen(context, context.params[0]) }),
+  ],
+  [
+    'PATCH',
+    /^\/dashboard\/screens\/([^/]+)$/,
+    (context) => {
+      requireManager(context);
+      const screen = findScreen(context, context.params[0]);
+      return { data: Object.assign(screen, context.body) };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/screens\/([^/]+)\/(archive|unarchive)$/,
+    (context) => {
+      const [screenId, action] = context.params;
+      requireManager(context);
+      const screen = findScreen(context, screenId);
+      if (action === 'unarchive') requireRoom(context, 'screens.max');
+      screen.archivedAt = action === 'archive' ? now() : null;
+      return { data: screen };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/screens\/([^/]+)\/layout$/,
+    (context) => {
+      const { id } = findScreen(context, context.params[0]);
+      return { data: context.data.layouts[id] ?? null };
+    },
+  ],
+  [
+    'PUT',
+    /^\/dashboard\/screens\/([^/]+)\/layout$/,
+    (context) => {
+      requireManager(context);
+      const { data, params, body } = context;
+      const screen = findScreen(context, params[0]);
+      const { rows, columns, seats, skipRowLetters } = body as SeatLayoutInput;
+      const grid = emptyGrid(rows, columns);
+      for (const { row, column, type } of seats) grid[row][column] = type;
+
+      const layout = buildLayout(
+        id(),
+        (data.layouts[screen.id]?.version ?? 0) + 1,
+        grid,
+        skipRowLetters,
+      );
+      data.layouts[screen.id] = layout;
+      return { data: layout };
+    },
+  ],
+];
+
+const match = <C>(table: Route<C>[], method: string, path: string) => {
+  for (const [routeMethod, pattern, handler] of table) {
+    const found = routeMethod === method ? pattern.exec(path) : null;
+    if (found) return { handler, params: found.slice(1) };
+  }
+  return null;
+};
+
+const respond = (method: string, url: URL, init: RequestInit): Reply => {
+  const data = load();
+  const headers = new Headers(init.headers);
+  const context = {
+    data,
+    query: url.searchParams,
+    body: init.body ? (JSON.parse(init.body as string) as unknown) : undefined,
+    mode: headers.get('X-Nimbus-Mode') === 'test' ? 'test' : 'live',
+  } as const;
+
+  const open = match(publicRoutes, method, url.pathname);
+  let reply: Reply;
+  if (open) {
+    reply = open.handler({ ...context, params: open.params });
+  } else {
+    const token = headers.get('Authorization')?.replace('Bearer mock:', '');
+    const user = data.users.find((item) => item.id === token);
+    if (!user || user.id !== data.signedInAs) {
+      throw new MockError(401, 'Unauthorized', 'Sign in to continue');
+    }
+    const route = match(routes, method, url.pathname);
+    if (!route) throw notFound('Route');
+    reply = route.handler({ ...context, params: route.params, user });
+  }
+
+  if (method !== 'GET') save(data);
+  return reply;
+};
+
+export const handleMockRequest = async (
+  path: string,
+  init: RequestInit,
+): Promise<Response> => {
+  await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
+  try {
+    const url = new URL(path, 'http://mock.invalid');
+    const { status = 200, data } = respond(init.method ?? 'GET', url, init);
+    return data === undefined
+      ? new Response(null, { status })
+      : Response.json({ data }, { status });
+  } catch (error) {
+    if (!(error instanceof MockError)) throw error;
+    const { status, code, message, details } = error;
+    return Response.json({ error: { code, message, details } }, { status });
+  }
+};

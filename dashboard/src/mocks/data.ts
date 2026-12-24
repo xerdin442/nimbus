@@ -1,0 +1,254 @@
+import { rowLabels, seatNumber } from '@/lib/seat-grid';
+import type {
+  ApiKey,
+  CinemaScreen,
+  Location,
+  MailProvider,
+  Membership,
+  Organization,
+  SeatLayout,
+  SeatType,
+  SubscriptionStatus,
+  User,
+} from '@/lib/types';
+
+export interface MockOrganization extends Organization {
+  slug: string;
+  subscription: SubscriptionStatus | null;
+  mailProvider?: MailProvider;
+}
+
+export interface MockUser extends User {
+  organizationId: string;
+  role: Membership['role'];
+  locationIds: string[];
+}
+
+type Owned<T> = T & { organizationId: string };
+
+/** Everything the mock API knows. Kept in the browser's storage. */
+export interface MockData {
+  signedInAs: string | null;
+  users: MockUser[];
+  organizations: MockOrganization[];
+  locations: Owned<Location>[];
+  screens: Owned<CinemaScreen>[];
+  /** Current layout by screen id. */
+  layouts: Record<string, SeatLayout>;
+  apiKeys: Owned<ApiKey>[];
+}
+
+export const DEMO_USERS = {
+  owner: 'ada@lagoon.example',
+  manager: 'tunde@lagoon.example',
+  staff: 'efua@lagoon.example',
+} as const;
+
+const ORG = 'org-lagoon';
+const LEKKI = 'loc-lekki';
+const SURULERE = 'loc-surulere';
+const ABUJA = 'loc-abuja';
+const JOINED = '2026-10-05T09:00:00.000Z';
+
+/** Labels a grid the way the API does when a layout is saved. */
+export const buildLayout = (
+  id: string,
+  version: number,
+  grid: (SeatType | null)[][],
+  skipped?: string[],
+): SeatLayout => {
+  const labels = rowLabels(grid, skipped);
+  const seats = grid.flatMap((cells, gridRow) =>
+    cells.flatMap((type, gridColumn) =>
+      type
+        ? [
+            {
+              gridRow,
+              gridColumn,
+              rowLabel: labels[gridRow]!,
+              number: seatNumber(cells, gridColumn),
+              type,
+            },
+          ]
+        : [],
+    ),
+  );
+  return {
+    id,
+    version,
+    rows: grid.length,
+    columns: grid[0].length,
+    capacity: seats.length,
+    seats,
+  };
+};
+
+const SEATS: Record<string, SeatType | null> = {
+  s: 'standard',
+  v: 'vip',
+  c: 'couple',
+  w: 'wheelchair',
+  '.': null,
+};
+
+/** Rows drawn as text, screen side first. */
+const draw = (id: string, rows: string[]): SeatLayout =>
+  buildLayout(
+    id,
+    1,
+    rows.map((row) => [...row].map((seat) => SEATS[seat])),
+  );
+
+const PREMIERE = [
+  '....ssssssssss....',
+  '..ssssssssssssss..',
+  'ww.ssssssssssss.ww',
+  'sss.ssssssssss.sss',
+  'sss.ssssssssss.sss',
+  'sss.ssssssssss.sss',
+  'sss.ssssssssss.sss',
+  '..................',
+  'vvv.vvvvvvvvvv.vvv',
+  'vvv.vvvvvvvvvv.vvv',
+  'cccc.cccccccc.cccc',
+];
+const STANDARD = [
+  '.ssssss.ssssss.',
+  'sssssss.sssssss',
+  'sssssss.sssssss',
+  'sssssss.sssssss',
+  'sssssss.sssssss',
+  'sssssss.sssssss',
+  'vvvvvvv.vvvvvvv',
+  'ww.ssss.ssss.ww',
+];
+const LOUNGE = [
+  '..vv.vv.vv..',
+  'vv.vv..vv.vv',
+  '............',
+  'cc.cc..cc.cc',
+  'cc.cc..cc.cc',
+  'w..cc..cc..w',
+];
+
+const location = (
+  id: string,
+  name: string,
+  address: string,
+  city: string,
+  phone: string | null,
+  archivedAt: string | null = null,
+) => ({
+  id,
+  organizationId: ORG,
+  name,
+  address,
+  city,
+  phone,
+  archivedAt,
+  timezone: 'Africa/Lagos',
+});
+
+const screen = (
+  id: string,
+  locationId: string,
+  name: string,
+  format: string | null,
+  archivedAt: string | null = null,
+) => ({ id, organizationId: ORG, locationId, name, format, archivedAt });
+
+const apiKey = (type: ApiKey['type'], last4: string) => ({
+  id: `key-${type}`,
+  organizationId: ORG,
+  type,
+  livemode: false,
+  prefix: type === 'secret' ? 'sk_test_' : 'pk_test_',
+  last4,
+  revokedAt: null,
+  createdAt: JOINED,
+});
+
+const user = (
+  role: keyof typeof DEMO_USERS,
+  name: string,
+  locationIds: string[] = [],
+): MockUser => ({
+  id: `user-${role}`,
+  organizationId: ORG,
+  email: DEMO_USERS[role],
+  name,
+  emailVerifiedAt: JOINED,
+  role,
+  locationIds,
+});
+
+export const seedData = (): MockData => ({
+  signedInAs: null,
+  users: [
+    user('owner', 'Ada Obi'),
+    user('manager', 'Tunde Bello', [LEKKI, SURULERE]),
+    user('staff', 'Efua Mensah', [LEKKI]),
+  ],
+  organizations: [
+    {
+      id: ORG,
+      name: 'Lagoon Pictures',
+      slug: 'lagoon-pictures',
+      country: 'NG',
+      currency: 'NGN',
+      subscription: null,
+      verification: {
+        isVerified: false,
+        verifiedAt: null,
+        paymentConfig: { test: 'verified', live: null },
+        mailConfig: 'verified',
+      },
+    },
+  ],
+  locations: [
+    location(
+      LEKKI,
+      'Lagoon Lekki',
+      '14 Admiralty Way, Lekki Phase 1',
+      'Lagos',
+      '+234 800 000 0001',
+    ),
+    location(
+      SURULERE,
+      'Lagoon Surulere',
+      '62 Adeniran Ogunsanya Street',
+      'Lagos',
+      '+234 800 000 0002',
+    ),
+    location(
+      ABUJA,
+      'Lagoon Abuja',
+      '9 Aminu Kano Crescent, Wuse 2',
+      'Abuja',
+      null,
+      '2026-11-20T10:00:00.000Z',
+    ),
+  ],
+  screens: [
+    screen('scr-lekki-1', LEKKI, 'Screen 1', 'IMAX'),
+    screen('scr-lekki-2', LEKKI, 'Screen 2', '3D'),
+    screen('scr-lekki-3', LEKKI, 'The Lounge', 'VIP'),
+    screen('scr-surulere-1', SURULERE, 'Screen 1', null),
+    screen('scr-surulere-2', SURULERE, 'Screen 2', null),
+    screen(
+      'scr-surulere-3',
+      SURULERE,
+      'Screen 3',
+      null,
+      '2026-12-01T10:00:00.000Z',
+    ),
+  ],
+  layouts: {
+    'scr-lekki-1': draw('lay-lekki-1', PREMIERE),
+    'scr-lekki-2': draw('lay-lekki-2', STANDARD),
+    'scr-lekki-3': draw('lay-lekki-3', LOUNGE),
+    'scr-surulere-1': draw('lay-surulere-1', STANDARD),
+    'scr-surulere-3': draw('lay-surulere-3', LOUNGE),
+  },
+  apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
+});
