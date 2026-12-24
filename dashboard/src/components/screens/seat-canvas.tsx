@@ -12,13 +12,13 @@ import type { SeatType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { SEAT_FILL, waveAt, waveStep } from './seat-map';
 
-/** One cell is one unit wide in the drawing. */
-const LABEL = 1.4;
-const TOP = 3;
+/** One cell is one unit wide in the drawing. Rows are labelled at both sides, below the screen. */
+export const LABEL = 1.4;
+export const TOP = 3;
 const MIN_CELL_PX = 24;
 const MAX_CELL_PX = 40;
 /** Past the end of the first wave. After it, painted seats pop in without waiting. */
-const SETTLED_MS = 1100;
+export const SETTLED_MS = 1100;
 
 export const SEAT_NAMES: Record<SeatType, string> = {
   standard: 'Standard',
@@ -75,6 +75,43 @@ export function SeatShape({ type }: { type: SeatType }) {
           fill="#ffffff"
         />
       )}
+    </>
+  );
+}
+
+/** The cinema screen, and its light falling on the front rows. */
+export function ScreenLight({
+  width,
+  rows,
+  color = 'var(--foreground)',
+  strength = 0.22,
+}: {
+  width: number;
+  rows: number;
+  color?: string;
+  strength?: number;
+}) {
+  const edge = `M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1`;
+  return (
+    <>
+      <defs>
+        <linearGradient id="screen-light" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity={strength} />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        d={`${edge} L${width * 0.93} ${TOP + Math.min(rows, 4)} H${width * 0.07} Z`}
+        fill="url(#screen-light)"
+        className="screen-light"
+      />
+      <path
+        d={edge}
+        fill="none"
+        stroke="var(--foreground)"
+        strokeWidth={0.16}
+        strokeLinecap="round"
+      />
     </>
   );
 }
@@ -270,25 +307,7 @@ export function SeatCanvas({ grid, skipped, onPaint, tool }: SeatCanvasProps) {
         }
         onBlur={() => setShowCursor(false)}
       >
-        <defs>
-          <linearGradient id="screen-light" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--foreground)" stopOpacity="0.22" />
-            <stop offset="1" stopColor="var(--foreground)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {/* The cinema screen, and its light falling on the front rows. */}
-        <path
-          d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1 L${width * 0.93} ${TOP + Math.min(rows, 4)} H${width * 0.07} Z`}
-          fill="url(#screen-light)"
-          className="screen-light"
-        />
-        <path
-          d={`M${width * 0.16} 1 Q${width / 2} 0.1 ${width * 0.84} 1`}
-          fill="none"
-          stroke="var(--foreground)"
-          strokeWidth={0.16}
-          strokeLinecap="round"
-        />
+        <ScreenLight width={width} rows={rows} />
 
         {onPaint &&
           grid[0].map((_, column) => (

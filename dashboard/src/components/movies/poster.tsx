@@ -4,14 +4,50 @@ import { useState } from 'react';
 import { hash } from '@/lib/movies';
 import { cn } from '@/lib/utils';
 
-/** Paper, two inks, and the colour of the title. */
+/** Paper, two inks, the title's colour, and the light it throws, which shows on dark and pale alike. */
 const PALETTES = [
-  { paper: '#f4b942', shape: '#b8325a', accent: '#0d2b2f', title: '#0d2b2f' },
-  { paper: '#8c2246', shape: '#f4b942', accent: '#e58aa0', title: '#fdf1e0' },
-  { paper: '#12444a', shape: '#e9f1ec', accent: '#f4b942', title: '#e9f1ec' },
-  { paper: '#cfe0f2', shape: '#2f6fb0', accent: '#b8325a', title: '#122c47' },
-  { paper: '#1d2a4a', shape: '#e8734a', accent: '#8fc1f0', title: '#f4ecdf' },
-  { paper: '#e3e0c6', shape: '#4d7f7d', accent: '#e8734a', title: '#1d3a39' },
+  {
+    paper: '#f4b942',
+    shape: '#b8325a',
+    accent: '#0d2b2f',
+    title: '#0d2b2f',
+    glow: '#b8325a',
+  },
+  {
+    paper: '#8c2246',
+    shape: '#f4b942',
+    accent: '#e58aa0',
+    title: '#fdf1e0',
+    glow: '#e58aa0',
+  },
+  {
+    paper: '#12444a',
+    shape: '#e9f1ec',
+    accent: '#f4b942',
+    title: '#e9f1ec',
+    glow: '#f4b942',
+  },
+  {
+    paper: '#cfe0f2',
+    shape: '#2f6fb0',
+    accent: '#b8325a',
+    title: '#122c47',
+    glow: '#2f6fb0',
+  },
+  {
+    paper: '#1d2a4a',
+    shape: '#e8734a',
+    accent: '#8fc1f0',
+    title: '#f4ecdf',
+    glow: '#e8734a',
+  },
+  {
+    paper: '#e3e0c6',
+    shape: '#4d7f7d',
+    accent: '#e8734a',
+    title: '#1d3a39',
+    glow: '#e8734a',
+  },
 ];
 type Palette = (typeof PALETTES)[number];
 
