@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 import type { Request, Response } from 'express';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -23,6 +24,7 @@ export function configureApp(app: INestApplication): INestApplication {
     ) => callback(null, corsFor(req)),
   );
   app.use(helmet());
+  app.use(cookieParser());
   app.setGlobalPrefix('/api');
   app.enableShutdownHooks();
 

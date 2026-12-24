@@ -38,6 +38,19 @@ export const mailConnectionTestEmail = (input: {
   text: `This is a test email from Nimbus. ${input.provider} is now connected for ${input.orgName}, and booking emails will be sent through it.`,
 });
 
+export const emailVerificationEmail = (input: {
+  name: string;
+  verifyUrl: string;
+}): RenderedEmail => ({
+  subject: 'Verify your email for Nimbus',
+  html: layout(
+    `<p>Hi ${escapeHtml(input.name)},</p>
+     <p>Confirm this is your email address to finish setting up your Nimbus account: <a href="${escapeHtml(input.verifyUrl)}">verify my email</a>.</p>
+     <p>This link expires in 24 hours and works once. If you didn't sign up for Nimbus, ignore this email.</p>`,
+  ),
+  text: `Hi ${input.name},\n\nConfirm this is your email address to finish setting up your Nimbus account: ${input.verifyUrl}\n\nThis link expires in 24 hours and works once. If you didn't sign up for Nimbus, ignore this email.`,
+});
+
 export const passwordResetEmail = (input: {
   name: string;
   resetUrl: string;

@@ -1,3 +1,5 @@
+import { MINUTE_MS } from '@src/common/util';
+
 import { useE2eApp } from './utils/e2e-app';
 
 /** Phase 5: live-only reports per location, with CSV export behind `reports.export`. */
@@ -45,7 +47,7 @@ describe('Reports (e2e)', () => {
         .send({ title: 'Anikulapo', runtimeMinutes: 100 })
         .expect(201)
     ).body.data.id as string;
-    const startsAt = new Date(Date.now() + 30 * 60_000);
+    const startsAt = new Date(Date.now() + 30 * MINUTE_MS);
     const showtimeId = (
       await dash('post', '/showtimes', owner, 'live')
         .send({

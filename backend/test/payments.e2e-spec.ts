@@ -3,6 +3,7 @@ import { ReservationsProcessor } from '@src/reservations/reservations.processor'
 import type { ExpireReservationJob } from '@src/common/types/job';
 import { eventually, useE2eApp, type Session } from './utils/e2e-app';
 import { EXPIRE_JOB } from '@src/common/types/constants';
+import { MINUTE_MS } from '@src/common/util';
 
 /**
  * Phase 3a over HTTP: checkout with the org's Paystack key, signed Paystack webhooks, late and
@@ -31,8 +32,6 @@ describe('Payments (e2e)', () => {
     number: number;
     available: boolean;
   }
-
-  const MINUTE = 60_000;
 
   /**
    * A verified org with a published TEST-mode showtime in 30 minutes (5 seats: A1–A3 standard at
@@ -78,7 +77,7 @@ describe('Payments (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + 30 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + 30 * MINUTE_MS).toISOString(),
           prices: { standard: 300000, vip: 500000 },
         })
         .expect(201)
@@ -473,6 +472,13 @@ describe('Payments (e2e)', () => {
         status: 'confirmed',
         refund: null,
       });
+
+      // The activity log rolled back with it.
+      const logged = await ctx.ownerPool.query(
+        'select 1 from activity_logs where entity_id = $1',
+        [id],
+      );
+      expect(logged.rowCount).toBe(0);
     });
 
     it('records box-office refunds as handed back, without Paystack', async () => {

@@ -25,6 +25,7 @@ import {
   ticketUsageOverEmail,
   ticketUsageWarningEmail,
 } from '@src/notifications/templates';
+import { DAY_SECONDS } from '@src/common/util';
 import { USAGE_KEY, USAGE_WARNING_RATIO } from './billing.constants';
 
 /**
@@ -229,7 +230,7 @@ export class UsageService {
     const key = `billing:tickets:${ctx.orgId}:${period}:${kind}`;
     const claimed = await this.redis.set(key, '1', {
       condition: 'NX',
-      expiration: { type: 'EX', value: 32 * 24 * 60 * 60 },
+      expiration: { type: 'EX', value: 32 * DAY_SECONDS },
     });
     if (claimed === null) return;
 

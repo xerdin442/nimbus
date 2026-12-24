@@ -2,6 +2,7 @@ import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { SubscriptionsService } from '@src/billing/subscriptions.service';
 import { BillingWebhooksService } from '@src/billing/billing-webhooks.service';
 import { BASIC_ENTITLEMENTS } from '@src/entitlements/entitlements.constants';
+import { DAY_MS } from '@src/common/util';
 import { eventually, useE2eApp } from './utils/e2e-app';
 
 describe('Billing (e2e)', () => {
@@ -59,7 +60,7 @@ describe('Billing (e2e)', () => {
   };
 
   const billingEmail = () => `billing${seq()}@example.com`;
-  const futureDate = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const futureDate = () => new Date(Date.now() + 30 * DAY_MS);
 
   const startCheckout = async (
     session: { accessToken: string },
@@ -586,10 +587,12 @@ describe('Billing (e2e)', () => {
       const overview = await dash('get', '/billing', session).expect(200);
       expect(overview.body.data.subscription.plan.key).toBe('pro_monthly');
       expect(overview.body.data.entitlements['locations.max']).toBe(10);
+      // charge.success already switches the plan; the old subscription is only disabled by the
+      // later subscription.create job.
+      expect(paystack.disabledSubscriptions.map((s) => s.code)).toContain(
+        active.provider.subscriptionCode,
+      );
     });
-    expect(paystack.disabledSubscriptions.map((s) => s.code)).toContain(
-      active.provider.subscriptionCode,
-    );
   });
 
   it('blocks a downgrade until usage fits, then schedules it at period end', async () => {

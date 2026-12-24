@@ -10,6 +10,7 @@ import { REDIS_CLIENT } from '@src/common/cache';
 import { CodedException } from '@src/common/errors';
 import type { ApiKeyRequest } from '@src/common/types';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
+import { pluralize } from '@src/common/util';
 
 @Injectable()
 export class ApiKeyRateLimitGuard implements CanActivate {
@@ -37,7 +38,7 @@ export class ApiKeyRateLimitGuard implements CanActivate {
       throw new CodedException(
         HttpStatus.TOO_MANY_REQUESTS,
         'rate_limit_exceeded',
-        `Your plan allows ${limit} requests per second`,
+        `Your plan allows ${limit} ${pluralize('request', limit)} per second`,
         { limit },
       );
     }

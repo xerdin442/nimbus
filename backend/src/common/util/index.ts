@@ -3,7 +3,17 @@ import { ThrottlerModuleOptions, ThrottlerOptions } from '@nestjs/throttler';
 import { Secrets } from '@src/common/secrets';
 import type { Currency } from '@src/common/types';
 
-export const REQUEST_TIMEOUT_MS = 10_000;
+export const SECOND_MS = 1000;
+export const MINUTE_MS = 60 * SECOND_MS;
+export const HOUR_MS = 60 * MINUTE_MS;
+export const DAY_MS = 24 * HOUR_MS;
+
+/** For APIs that take whole seconds, such as Redis expiry and JWT lifetimes. */
+export const MINUTE_SECONDS = 60;
+export const HOUR_SECONDS = 60 * MINUTE_SECONDS;
+export const DAY_SECONDS = 24 * HOUR_SECONDS;
+
+export const REQUEST_TIMEOUT_MS = 10 * SECOND_MS;
 
 export const randomAlphanumeric = (length: number): string => {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -43,15 +53,19 @@ export const applyThrottlerConfig = (): ThrottlerModuleOptions => {
   const throttles: ThrottlerOptions[] = [
     {
       name: THROTTLER_SECONDS,
-      ttl: 1000,
+      ttl: SECOND_MS,
       limit: Secrets.RATE_LIMITING_PER_SECOND,
     },
     {
       name: THROTTLER_MINUTES,
-      ttl: 60000,
+      ttl: MINUTE_MS,
       limit: Secrets.RATE_LIMITING_PER_MINUTE,
     },
   ];
 
   return Secrets.NODE_ENV !== 'test' ? throttles : [];
 };
+
+/** The noun for `count` of something: pluralize('session', 2) is "sessions". */
+export const pluralize = (noun: string, count: number): string =>
+  count === 1 ? noun : `${noun}s`;

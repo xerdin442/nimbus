@@ -9,6 +9,7 @@ import {
   type Session,
 } from './utils/e2e-app';
 import { EXPIRE_JOB, RESERVATIONS_QUEUE } from '@src/common/types/constants';
+import { DAY_MS, MINUTE_MS } from '@src/common/util';
 
 /**
  * Phase 2 over HTTP: scheduling, seat holds, box office and ticket scanning, against the real
@@ -50,7 +51,6 @@ describe('Booking (e2e)', () => {
   const joinAsStaff = (owner: Session, locationIds: string[]) =>
     joinAs(owner, `staff${seq()}@example.com`, { locationIds });
 
-  const MINUTE = 60_000;
   const lagosDate = (date: Date) =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(date);
 
@@ -139,7 +139,7 @@ describe('Booking (e2e)', () => {
     minutesAhead = 30,
     mode: Mode = 'live',
   ) => {
-    const startsAt = new Date(Date.now() + minutesAhead * MINUTE);
+    const startsAt = new Date(Date.now() + minutesAhead * MINUTE_MS);
     const id = (await createShowtime(cinema, startsAt, mode).expect(201)).body
       .data.id as string;
     await dash('post', `/showtimes/${id}/publish`, cinema.owner, mode).expect(
@@ -211,7 +211,7 @@ describe('Booking (e2e)', () => {
     it('needs a price for every seat type in the layout', async () => {
       const res = await createShowtime(
         cinema,
-        new Date(Date.now() + 24 * 60 * MINUTE),
+        new Date(Date.now() + DAY_MS),
         'live',
         { standard: 300000 },
       ).expect(400);
@@ -223,21 +223,21 @@ describe('Booking (e2e)', () => {
 
     it('rejects overlaps on a screen, cleanup included, and allows back-to-back showtimes', async () => {
       // 10 ads + 100 runtime + 10 cleanup: the screen is busy for 120 minutes.
-      const start = new Date(Date.now() + 48 * 60 * MINUTE);
+      const start = new Date(Date.now() + 48 * 60 * MINUTE_MS);
       const first = await createShowtime(cinema, start).expect(201);
       expect(
         new Date(first.body.data.endsAt as string).getTime() - start.getTime(),
-      ).toBe(110 * MINUTE);
+      ).toBe(110 * MINUTE_MS);
 
       const overlapping = await createShowtime(
         cinema,
-        new Date(start.getTime() + 119 * MINUTE),
+        new Date(start.getTime() + 119 * MINUTE_MS),
       ).expect(409);
       expect(overlapping.body.error.code).toBe('showtime_overlap');
 
       const next = await createShowtime(
         cinema,
-        new Date(start.getTime() + 120 * MINUTE),
+        new Date(start.getTime() + 120 * MINUTE_MS),
       ).expect(201);
 
       // Moving a draft into another showtime's slot is refused too.
@@ -247,14 +247,14 @@ describe('Booking (e2e)', () => {
         cinema.owner,
       )
         .send({
-          startsAt: new Date(start.getTime() + 60 * MINUTE).toISOString(),
+          startsAt: new Date(start.getTime() + 60 * MINUTE_MS).toISOString(),
         })
         .expect(409);
       expect(moved.body.error.code).toBe('showtime_overlap');
     });
 
     it('frees the slot when a showtime is cancelled', async () => {
-      const start = new Date(Date.now() + 72 * 60 * MINUTE);
+      const start = new Date(Date.now() + 72 * 60 * MINUTE_MS);
       const first = await createShowtime(cinema, start).expect(201);
       await dash(
         'post',
@@ -267,7 +267,7 @@ describe('Booking (e2e)', () => {
     it('publishes to the public API with seat inventory', async () => {
       const draft = await createShowtime(
         cinema,
-        new Date(Date.now() + 96 * 60 * MINUTE),
+        new Date(Date.now() + 96 * 60 * MINUTE_MS),
       ).expect(201);
       const id = draft.body.data.id as string;
       expect(draft.body.data.livemode).toBe(true);
@@ -365,7 +365,7 @@ describe('Booking (e2e)', () => {
         .send({
           screenId: cinema.screenId,
           movieId: cinema.movieIds.live,
-          startsAt: new Date(Date.now() + 24 * 60 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + DAY_MS).toISOString(),
           prices: { standard: 300000, vip: 500000 },
         })
         .expect(404);
@@ -597,7 +597,7 @@ describe('Booking (e2e)', () => {
       expect(job).toBeDefined();
       expect(await job!.isDelayed()).toBe(true);
       // Due at expiresAt: the default 10-minute hold.
-      expect(job!.opts.delay).toBeGreaterThan(9 * MINUTE);
+      expect(job!.opts.delay).toBeGreaterThan(9 * MINUTE_MS);
 
       // Time's up: make it due and run it now instead of waiting ten minutes.
       await ctx.ownerPool.query(

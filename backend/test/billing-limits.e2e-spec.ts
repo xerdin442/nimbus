@@ -1,4 +1,5 @@
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
+import { MINUTE_MS } from '@src/common/util';
 import { eventually, useE2eApp, type Session } from './utils/e2e-app';
 
 /**
@@ -108,7 +109,7 @@ describe('Billing limits (e2e)', () => {
     await clearCaches(owner.orgId);
 
     const key = await createApiKey(owner, 'secret', 'live');
-    const startsAt = new Date(Date.now() + 30 * 60_000);
+    const startsAt = new Date(Date.now() + 30 * MINUTE_MS);
     const showtimeId = (
       await dash('post', '/showtimes', owner, 'live')
         .send({

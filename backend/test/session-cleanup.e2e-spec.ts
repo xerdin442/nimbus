@@ -1,11 +1,11 @@
 import { Pool } from 'pg';
 import { DbService } from '@src/db/db.service';
 import { SessionCleanupProcessor } from '@src/auth/session-cleanup.processor';
+import { DAY_MS } from '@src/common/util';
 import { createOwnerPool, resetTestDatabase } from './utils/test-db';
 
-const DAY = 24 * 60 * 60 * 1000;
-const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
-const daysFromNow = (n: number) => new Date(Date.now() + n * DAY);
+const daysAgo = (n: number) => new Date(Date.now() - n * DAY_MS);
+const daysFromNow = (n: number) => new Date(Date.now() + n * DAY_MS);
 
 /** The daily prune, run directly against the test database (no queue timing involved). */
 describe('Session cleanup (e2e)', () => {

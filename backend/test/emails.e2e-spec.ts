@@ -1,3 +1,5 @@
+import { MINUTE_MS } from '@src/common/util';
+
 import {
   eventually,
   useE2eApp,
@@ -28,8 +30,6 @@ describe('Customer emails (e2e)', () => {
     createApiKey,
     location,
   } = useE2eApp();
-
-  const MINUTE = 60_000;
 
   const connectMail = (owner: Session) =>
     dash('put', '/emails/config', owner)
@@ -84,7 +84,7 @@ describe('Customer emails (e2e)', () => {
         .send({
           screenId,
           movieId,
-          startsAt: new Date(Date.now() + 30 * MINUTE).toISOString(),
+          startsAt: new Date(Date.now() + 30 * MINUTE_MS).toISOString(),
           prices: { standard: 300000, vip: 500000 },
         })
         .expect(201)
@@ -435,6 +435,17 @@ describe('Customer emails (e2e)', () => {
         (row) => row.status === 'failed',
       );
       expect(stillFailed).toHaveLength(0);
+
+      const log = await dash(
+        'get',
+        '/activity?action=email.retried',
+        cinema.owner,
+        'test',
+      ).expect(200);
+      expect(log.body.data).toEqual([
+        expect.objectContaining({ metadata: { count: 1 } }),
+        expect.objectContaining({ entityId: rows2[0].id }),
+      ]);
     });
 
     it('refuses to retry a rejected recipient', async () => {

@@ -4,9 +4,10 @@ import { DbService } from '@src/db/db.service';
 import { refreshTokens, sessions } from '@src/db/schema';
 import { Logger } from '@src/common/logger';
 import { AUTH_QUEUE } from '@src/common/types/constants';
+import { DAY_MS, pluralize } from '@src/common/util';
 import { REFRESH_TOKEN_TTL_MS } from './sessions.service';
 
-const REVOKED_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const REVOKED_SESSION_RETENTION_MS = 7 * DAY_MS;
 const BATCH_SIZE = 1000;
 
 @Processor(AUTH_QUEUE)
@@ -64,7 +65,7 @@ export class SessionCleanupProcessor extends WorkerHost {
 
     if (deletedSessions || deletedTokens) {
       this.logger.info(
-        `Pruned ${deletedSessions} session(s) and ${deletedTokens} expired refresh token(s)`,
+        `Pruned ${deletedSessions} ${pluralize('session', deletedSessions)} and ${deletedTokens} expired ${pluralize('refresh token', deletedTokens)}`,
       );
     }
   }

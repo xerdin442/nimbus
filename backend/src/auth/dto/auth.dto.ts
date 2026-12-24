@@ -42,10 +42,10 @@ export class LoginDto {
   password: string;
 }
 
-export class RefreshTokenDto {
+export class VerifyEmailDto {
   @IsString()
   @IsNotEmpty()
-  refreshToken: string;
+  token: string;
 }
 
 export class AcceptInvitationDto {

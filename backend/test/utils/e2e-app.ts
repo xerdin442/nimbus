@@ -6,6 +6,7 @@ import type { App } from 'supertest/types';
 import { Pool } from 'pg';
 import { AppModule } from '@src/app.module';
 import { configureApp } from '@src/app.setup';
+import { REFRESH_COOKIE } from '@src/auth/refresh-cookie';
 import { SubscriptionsService } from '@src/billing/subscriptions.service';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { CloudinaryService } from '@src/common/uploads/cloudinary.service';
@@ -26,6 +27,17 @@ export interface InviteOptions {
   role?: 'manager' | 'staff';
   locationIds?: string[];
 }
+
+/** The refresh token from a response's httpOnly cookie. */
+export const refreshTokenOf = (res: request.Response): string => {
+  const cookies = (res.headers['set-cookie'] ?? []) as unknown as string[];
+  const cookie = cookies.find((c) => c.startsWith(`${REFRESH_COOKIE}=`));
+  return /^[^=]+=([^;]*)/.exec(cookie ?? '')?.[1] ?? '';
+};
+
+/** `Cookie` header value a browser would send for `refreshToken`. */
+export const refreshCookie = (refreshToken: string) =>
+  `${REFRESH_COOKIE}=${refreshToken}`;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -421,7 +433,7 @@ export function useE2eApp() {
 
     return {
       accessToken: res.body.data.tokens.accessToken,
-      refreshToken: res.body.data.tokens.refreshToken,
+      refreshToken: refreshTokenOf(res),
       orgId: res.body.data.organization.id,
       email,
     };
@@ -460,7 +472,7 @@ export function useE2eApp() {
       ...inviter,
       email,
       accessToken: accepted.body.data.tokens.accessToken as string,
-      refreshToken: accepted.body.data.tokens.refreshToken as string,
+      refreshToken: refreshTokenOf(accepted),
       userId: accepted.body.data.user.id as string,
     };
   };

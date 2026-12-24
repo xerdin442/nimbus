@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 import { BILLING_QUEUE, SYNC_PLANS_JOB } from '@src/common/types/constants';
 import { NotificationsModule } from '@src/notifications/notifications.module';
 import { OrganizationsModule } from '@src/organizations/organizations.module';
+import { DAY_MS } from '@src/common/util';
 import { BillingController } from './controllers/dashboard/billing.controller';
 import { BillingWebhookController } from './controllers/webhooks/billing-webhook.controller';
 import { BillingOverviewService } from './billing-overview.service';
@@ -41,7 +42,7 @@ export class BillingModule implements OnModuleInit {
   async onModuleInit() {
     await this.queue.upsertJobScheduler(
       SYNC_PLANS_JOB,
-      { every: 24 * 60 * 60 * 1000 },
+      { every: DAY_MS },
       {
         name: SYNC_PLANS_JOB,
         data: {},

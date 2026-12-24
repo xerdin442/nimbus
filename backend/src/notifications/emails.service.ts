@@ -83,6 +83,7 @@ import {
 } from './templates';
 import { Secrets } from '@src/common/secrets';
 import { CloudinaryService } from '@src/common/uploads/cloudinary.service';
+import { ActivityService } from '@src/activity/activity.service';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 
 type BrandingSource = {
@@ -138,6 +139,7 @@ export class EmailsService {
     private readonly platformMail: PlatformMailService,
     private readonly entitlements: EntitlementsService,
     private readonly cloudinary: CloudinaryService,
+    private readonly activity: ActivityService,
     @Inject(REDIS_CLIENT) private readonly redis: RedisClientType,
     @InjectQueue(EMAILS_QUEUE) private readonly queue: Queue,
   ) {}
@@ -341,6 +343,7 @@ export class EmailsService {
 
   async retry(
     ctx: TenantContext,
+    userId: string,
     dto: RetryEmailDeliveriesDto,
     options: { single?: boolean } = {},
   ): Promise<{ retried: number }> {
@@ -362,7 +365,7 @@ export class EmailsService {
       );
     }
 
-    const claimed = await this.db.withTenant(ctx, (tx) => {
+    const claimed = await this.db.withTenant(ctx, async (tx) => {
       const filters: (SQL | undefined)[] = [
         eq(emailDeliveries.status, 'failed'),
         inArray(emailDeliveries.failureReason, RETRYABLE_REASONS),
@@ -370,11 +373,22 @@ export class EmailsService {
         dto.since ? gte(emailDeliveries.createdAt, dto.since) : undefined,
       ];
 
-      return tx
+      const rows = await tx
         .update(emailDeliveries)
         .set({ status: 'queued' })
         .where(and(...filters))
         .returning({ id: emailDeliveries.id });
+
+      if (rows.length) {
+        await this.activity.record(tx, ctx, {
+          userId,
+          action: 'email.retried',
+          entity: 'email_delivery',
+          entityId: rows.length === 1 ? rows[0].id : undefined,
+          metadata: { count: rows.length },
+        });
+      }
+      return rows;
     });
 
     if (!claimed.length && options.single) {

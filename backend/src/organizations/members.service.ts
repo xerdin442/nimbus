@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, count, eq, gt, inArray, isNull, lte } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { DbService } from '@src/db/db.service';
 import {
@@ -27,10 +27,11 @@ import { Logger } from '@src/common/logger';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import { invitationEmail } from '@src/notifications/templates';
+import { DAY_MS } from '@src/common/util';
 import { InviteMemberDto, UpdateMemberDto } from './dto/member.dto';
 import { assertCanManage, isWithinLocationScope } from './member-access';
 
-const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const INVITATION_TTL_MS = 7 * DAY_MS;
 
 const openInvitation = (now: Date) =>
   and(
@@ -373,6 +374,14 @@ export class MembersService {
           })
           .returning({ id: users.id });
       }
+
+      // The invitation was emailed to this address, so accepting it proves ownership.
+      await tx
+        .update(users)
+        .set({
+          emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())`,
+        })
+        .where(eq(users.id, user.id));
 
       const [joined] = await tx
         .insert(memberships)

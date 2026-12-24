@@ -41,6 +41,7 @@ import type {
   Transaction,
 } from '@src/common/types';
 import type { ShowtimeCancelledEvent } from '@src/common/types/events';
+import { ActivityService } from '@src/activity/activity.service';
 import { assertLocationAccess } from '@src/locations/location-access';
 import { OrgSettingsService } from '@src/organizations/org-settings.service';
 import { inventorySeatColumns, isClaimable } from './seat-inventory.service';
@@ -51,8 +52,7 @@ import {
   UpdateShowtimeDto,
 } from './dto/showtime.dto';
 import { SHOWTIME_CANCELLED } from '@src/common/types/constants';
-
-const MINUTE_MS = 60_000;
+import { MINUTE_MS } from '@src/common/util';
 
 const showtimeColumns = {
   id: showtimes.id,
@@ -112,6 +112,7 @@ export class ShowtimesService {
   constructor(
     private readonly db: DbService,
     private readonly settings: OrgSettingsService,
+    private readonly activity: ActivityService,
     private readonly events: EventEmitter2,
   ) {}
 
@@ -333,6 +334,7 @@ export class ShowtimesService {
   async cancel(
     ctx: TenantContext,
     membership: MembershipContext,
+    userId: string,
     id: string,
   ): Promise<Showtime> {
     const cancelled = await this.db.withTenant(ctx, async (tx) => {
@@ -350,6 +352,22 @@ export class ShowtimesService {
         .set({ status: 'cancelled', cancelledAt: new Date() })
         .where(eq(showtimes.id, id))
         .returning();
+
+      const [movie] = await tx
+        .select({ title: movies.title })
+        .from(movies)
+        .where(eq(movies.id, showtime.movieId));
+      await this.activity.record(tx, ctx, {
+        userId,
+        action: 'showtime.cancelled',
+        entity: 'showtime',
+        entityId: id,
+        locationId: showtime.locationId,
+        metadata: {
+          movieTitle: movie.title,
+          startsAt: showtime.startsAt.toISOString(),
+        },
+      });
       return updated;
     });
 
