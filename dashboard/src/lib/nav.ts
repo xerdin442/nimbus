@@ -63,7 +63,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         href: '/reservations',
         icon: Armchair,
         motion: 'rock',
-        soon: true,
       },
     ],
   },

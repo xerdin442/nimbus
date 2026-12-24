@@ -368,6 +368,53 @@
   }
 }
 
+/* Tickets: two pieces that meet at a perforation, with a half circle punched at each end of it. */
+@utility tear-right {
+  mask:
+    radial-gradient(circle var(--notch, 9px) at 100% 0, #0000 96%, #000),
+    radial-gradient(circle var(--notch, 9px) at 100% 100%, #0000 96%, #000);
+  mask-composite: intersect;
+}
+@utility tear-left {
+  mask:
+    radial-gradient(circle var(--notch, 9px) at 0 0, #0000 96%, #000),
+    radial-gradient(circle var(--notch, 9px) at 0 100%, #0000 96%, #000);
+  mask-composite: intersect;
+}
+@utility tear-bottom {
+  mask:
+    radial-gradient(circle var(--notch, 9px) at 0 100%, #0000 96%, #000),
+    radial-gradient(circle var(--notch, 9px) at 100% 100%, #0000 96%, #000);
+  mask-composite: intersect;
+}
+@utility tear-top {
+  mask:
+    radial-gradient(circle var(--notch, 9px) at 0 0, #0000 96%, #000),
+    radial-gradient(circle var(--notch, 9px) at 100% 0, #0000 96%, #000);
+  mask-composite: intersect;
+}
+.stub {
+  transition:
+    transform 320ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    opacity 320ms;
+}
+.group:is(:hover, :focus-visible) > .stub {
+  transform: translateX(-5px) rotate(-1.5deg);
+}
+.stamp {
+  animation: stamp 420ms cubic-bezier(0.3, 0, 0.3, 1) 260ms backwards;
+}
+@keyframes stamp {
+  0% {
+    transform: rotate(6deg) scale(2.4);
+    opacity: 0;
+  }
+  55% {
+    transform: rotate(-10deg) scale(0.92);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
