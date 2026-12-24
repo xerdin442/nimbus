@@ -271,14 +271,14 @@ function SeatTickets({ reservation, showtime, location }: Props) {
   );
 }
 
-function WhereTheySit({ reservation, showtime }: Omit<Props, 'location'>) {
+function TheirSeats({ reservation, showtime }: Omit<Props, 'location'>) {
   const { data } = useShowtimeSeats(showtime.id, true);
   const theirs = new Set(reservation.seats.map(({ id }) => id));
 
   return (
     <section className="grid gap-6 rounded-xl bg-card p-5 sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 className="type-heading text-3xl">Where they sit</h2>
+        <h2 className="type-heading text-3xl">See their seats</h2>
         <p className="text-muted-foreground">Highlighted seats are theirs.</p>
       </div>
       {data ? (
@@ -385,7 +385,7 @@ function Details(props: Props) {
       </div>
       {reservation.tickets.length > 0 && <SeatTickets {...props} />}
       {reservation.seats.length > 0 && showtime.status === 'published' && (
-        <WhereTheySit reservation={reservation} showtime={showtime} />
+        <TheirSeats reservation={reservation} showtime={showtime} />
       )}
     </div>
   );
