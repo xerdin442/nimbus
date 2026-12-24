@@ -9,11 +9,13 @@ export const SEAT_FILL: Record<SeatType, string> = {
 };
 
 /** A small picture of a layout, with the cinema screen at the top. */
-export function SeatMap({
+export function SeatMap<Seat extends SeatLayout['seats'][number]>({
   layout,
+  isFaded,
   className,
 }: {
-  layout: SeatLayout;
+  layout: Pick<SeatLayout, 'rows' | 'columns'> & { seats: Seat[] };
+  isFaded?: (seat: Seat) => boolean;
   className?: string;
 }) {
   const { rows, columns, seats } = layout;
@@ -30,17 +32,21 @@ export function SeatMap({
         strokeWidth={0.28}
         strokeLinecap="round"
       />
-      {seats.map(({ gridRow, gridColumn, type }) => (
-        <rect
-          key={`${gridRow}:${gridColumn}`}
-          x={gridColumn + 0.12}
-          y={gridRow + 0.12}
-          width={0.76}
-          height={0.76}
-          rx={type === 'wheelchair' ? 0.38 : 0.22}
-          fill={SEAT_FILL[type]}
-        />
-      ))}
+      {seats.map((seat) => {
+        const { gridRow, gridColumn, type } = seat;
+        return (
+          <rect
+            key={`${gridRow}:${gridColumn}`}
+            x={gridColumn + 0.12}
+            y={gridRow + 0.12}
+            width={0.76}
+            height={0.76}
+            rx={type === 'wheelchair' ? 0.38 : 0.22}
+            fill={SEAT_FILL[type]}
+            opacity={isFaded?.(seat) ? 0.28 : 1}
+          />
+        );
+      })}
     </svg>
   );
 }

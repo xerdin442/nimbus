@@ -32,8 +32,10 @@ export const useScreens = (locationId: string) =>
 export const useScreen = (id: string) =>
   useQuery({ queryKey: screenKey(id), queryFn: () => api.screens.get(id) });
 
+/** Waits while the id is empty. */
 export const useSeatLayout = (screenId: string) =>
   useQuery({
     queryKey: layoutKey(screenId),
     queryFn: () => api.screens.layout(screenId),
+    enabled: screenId !== '',
   });
