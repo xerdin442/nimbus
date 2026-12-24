@@ -1,10 +1,9 @@
 'use client';
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { posterPalette } from '@/components/movies/poster';
 import {
   LABEL,
-  ScreenLight,
+  ScreenEdge,
   SEAT_NAMES,
   SeatShape,
   SETTLED_MS,
@@ -143,14 +142,12 @@ export function SeatPicker({
   layout,
   picked,
   party,
-  movieTitle,
   currency,
   onPick,
 }: {
   layout: ShowtimeSeats;
   picked: PickableSeat[];
   party: number;
-  movieTitle: string;
   currency: Currency;
   onPick: (seats: PickableSeat[]) => void;
 }) {
@@ -284,12 +281,7 @@ export function SeatPicker({
         }
         onBlur={() => setShowCursor(false)}
       >
-        <ScreenLight
-          width={width}
-          rows={rows}
-          color={posterPalette(movieTitle).glow}
-          strength={0.36}
-        />
+        <ScreenEdge width={width} />
         {seats.map((seat) => (
           <PickerSeat
             key={seat.id}

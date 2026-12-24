@@ -211,7 +211,6 @@ function Selling({
                 layout={seats.data}
                 picked={picked}
                 party={party}
-                movieTitle={movie.title}
                 currency={currency}
                 onPick={pick}
               />
