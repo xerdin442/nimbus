@@ -3,19 +3,22 @@ import type {
   ApiKey,
   CinemaScreen,
   Location,
-  MailProvider,
   Membership,
+  Mode,
+  Movie,
   Organization,
   SeatLayout,
   SeatType,
   SubscriptionStatus,
   User,
 } from '@/lib/types';
+import { seedMovies } from './movies';
 
 export interface MockOrganization extends Organization {
   slug: string;
   subscription: SubscriptionStatus | null;
-  mailProvider?: MailProvider;
+  /** Pro features switched on for this cinema. */
+  features: string[];
 }
 
 export interface MockUser extends User {
@@ -25,6 +28,7 @@ export interface MockUser extends User {
 }
 
 type Owned<T> = T & { organizationId: string };
+export type MockMovie = Owned<Movie> & { mode: Mode };
 
 /** Everything the mock API knows. Kept in the browser's storage. */
 export interface MockData {
@@ -36,6 +40,8 @@ export interface MockData {
   /** Current layout by screen id. */
   layouts: Record<string, SeatLayout>;
   apiKeys: Owned<ApiKey>[];
+  /** Oldest first. */
+  movies: MockMovie[];
 }
 
 export const DEMO_USERS = {
@@ -197,6 +203,7 @@ export const seedData = (): MockData => ({
       country: 'NG',
       currency: 'NGN',
       subscription: null,
+      features: ['tmdb_import'],
       verification: {
         isVerified: false,
         verifiedAt: null,
@@ -250,5 +257,6 @@ export const seedData = (): MockData => ({
     'scr-surulere-1': draw('lay-surulere-1', STANDARD),
     'scr-surulere-3': draw('lay-surulere-3', LOUNGE),
   },
+  movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });

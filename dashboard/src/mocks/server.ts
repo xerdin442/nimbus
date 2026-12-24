@@ -3,10 +3,12 @@ import type {
   ApiKeyType,
   LocationInput,
   Mode,
+  MovieInput,
   ScreenInput,
   SeatLayoutInput,
   SignupInput,
 } from '@/lib/types';
+import { TMDB_MOVIES } from './movies';
 import { buildLayout, type MockData, type MockUser, seedData } from './data';
 
 /**
@@ -16,7 +18,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-1';
+const STORAGE_KEY = 'nimbus-mock-2';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -66,6 +68,7 @@ type SignedInContext = Context & { user: MockUser };
 interface Reply {
   status?: number;
   data?: unknown;
+  meta?: unknown;
 }
 
 const now = () => new Date().toISOString();
@@ -168,6 +171,45 @@ const requireRoom = (
   }
 };
 
+const findMovie = ({ data, user, mode }: SignedInContext, movieId: string) => {
+  const movie = data.movies.find(
+    (item) =>
+      item.id === movieId &&
+      item.organizationId === user.organizationId &&
+      item.mode === mode,
+  );
+  if (!movie) throw notFound('Movie');
+  return movie;
+};
+
+const addMovie = (
+  { data, user, mode }: SignedInContext,
+  input: MovieInput & { tmdbId: number | null },
+): Reply => {
+  const movie = {
+    ...input,
+    id: id(),
+    organizationId: user.organizationId,
+    mode,
+    archivedAt: null,
+  };
+  data.movies.push(movie);
+  return { status: 201, data: movie };
+};
+
+const requireTmdb = (context: SignedInContext) => {
+  requireManager(context);
+  const key = 'tmdb_import';
+  if (!organizationOf(context).features.includes(key)) {
+    throw new MockError(
+      403,
+      'feature_not_in_plan',
+      `Your plan does not include ${key}`,
+      { key },
+    );
+  }
+};
+
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name);
 
@@ -220,6 +262,7 @@ const publicRoutes: Route<Context>[] = [
         id: organizationId,
         slug: organizationId,
         subscription: null,
+        features: [],
         verification: {
           isVerified: false,
           verifiedAt: null,
@@ -533,6 +576,113 @@ const routes: Route<SignedInContext>[] = [
       return { data: layout };
     },
   ],
+
+  [
+    'GET',
+    /^\/dashboard\/movies$/,
+    ({ data, user, mode, query }) => {
+      const page = Number(query.get('page') ?? 1);
+      const limit = Number(query.get('limit') ?? 20);
+      const movies = data.movies
+        .filter(
+          (item) =>
+            item.organizationId === user.organizationId &&
+            item.mode === mode &&
+            Boolean(item.archivedAt) === (query.get('archived') === 'true'),
+        )
+        .reverse();
+      return {
+        data: movies.slice((page - 1) * limit, page * limit),
+        meta: {
+          total: movies.length,
+          page,
+          hasNextPage: page * limit < movies.length,
+        },
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/movies$/,
+    (context) => {
+      requireManager(context);
+      return addMovie(context, {
+        ...(context.body as MovieInput),
+        tmdbId: null,
+      });
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/movies\/import\/tmdb$/,
+    (context) => {
+      requireTmdb(context);
+      const words = context.query.get('query')!.trim().toLowerCase();
+      return {
+        data: TMDB_MOVIES.filter(({ movie }) =>
+          movie.title.toLowerCase().includes(words),
+        ).map(({ tmdbId, releaseDate, movie }) => ({
+          tmdbId,
+          releaseDate,
+          title: movie.title,
+          overview: movie.synopsis,
+          posterUrl: movie.posterUrl,
+        })),
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/movies\/import\/tmdb$/,
+    (context) => {
+      requireTmdb(context);
+      const { tmdbId } = context.body as { tmdbId: number };
+      const { data, user, mode } = context;
+      const existing = data.movies.find(
+        (item) =>
+          item.tmdbId === tmdbId &&
+          item.organizationId === user.organizationId &&
+          item.mode === mode,
+      );
+      if (existing) {
+        throw new MockError(
+          409,
+          'movie_already_imported',
+          'This movie was already imported',
+          { movieId: existing.id },
+        );
+      }
+      const found = TMDB_MOVIES.find((item) => item.tmdbId === tmdbId);
+      if (!found) throw notFound('Movie');
+      return addMovie(context, { ...found.movie, tmdbId });
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/movies\/([^/]+)$/,
+    (context) => ({ data: findMovie(context, context.params[0]) }),
+  ],
+  [
+    'PATCH',
+    /^\/dashboard\/movies\/([^/]+)$/,
+    (context) => {
+      requireManager(context);
+      const movie = findMovie(context, context.params[0]);
+      return { data: Object.assign(movie, context.body) };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/movies\/([^/]+)\/(archive|unarchive)$/,
+    (context) => {
+      const [movieId, action] = context.params;
+      requireManager(context);
+      requireAllLocations(context);
+      const movie = findMovie(context, movieId);
+      movie.archivedAt = action === 'archive' ? now() : null;
+      return { data: movie };
+    },
+  ],
 ];
 
 const match = <C>(table: Route<C>[], method: string, path: string) => {
@@ -579,10 +729,14 @@ export const handleMockRequest = async (
   await new Promise((resolve) => setTimeout(resolve, LATENCY_MS));
   try {
     const url = new URL(path, 'http://mock.invalid');
-    const { status = 200, data } = respond(init.method ?? 'GET', url, init);
+    const {
+      status = 200,
+      data,
+      meta,
+    } = respond(init.method ?? 'GET', url, init);
     return data === undefined
       ? new Response(null, { status })
-      : Response.json({ data }, { status });
+      : Response.json({ data, meta }, { status });
   } catch (error) {
     if (!(error instanceof MockError)) throw error;
     const { status, code, message, details } = error;
