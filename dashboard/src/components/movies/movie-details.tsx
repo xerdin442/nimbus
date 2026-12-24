@@ -76,6 +76,14 @@ function Details({
               Watch trailer
             </a>
           )}
+          {canEdit && !movie.archivedAt && (
+            <Link
+              href={`/showtimes/new?movie=${id}`}
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              Add showtime
+            </Link>
+          )}
           {canEdit && (
             <Link
               href={`/movies/${id}/edit`}
