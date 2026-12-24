@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import dynamic from 'next/dynamic';
 import { useForm, useWatch } from 'react-hook-form';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
@@ -12,6 +13,12 @@ import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { filledShare, loginSchema } from '@/lib/schema';
 import { Screen, useAudience } from './screen';
+
+// The condition is spelled out so a normal build leaves the demo out entirely.
+const DemoSignIn =
+  process.env.NEXT_PUBLIC_MOCK_API === 'true'
+    ? dynamic(() => import('./demo-sign-in'))
+    : null;
 
 export function LoginForm() {
   useRedirectSignedIn();
@@ -44,6 +51,7 @@ export function LoginForm() {
         </>
       }
     >
+      {DemoSignIn && <DemoSignIn />}
       <form onSubmit={submit} noValidate className="grid gap-5">
         <Field label="Email" error={errors.email?.message}>
           <Input
