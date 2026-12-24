@@ -9,11 +9,17 @@ import type {
   ApiKey,
   ApiKeyType,
   BillingOverview,
+  CinemaScreen,
   CreatedApiKey,
   DeviceSession,
+  Location,
+  LocationInput,
   MailConfigInput,
   Mode,
   Organization,
+  ScreenInput,
+  SeatLayout,
+  SeatLayoutInput,
   Session,
   SignupInput,
 } from './types';
@@ -65,6 +71,58 @@ export const api = {
 
   organization: {
     get: () => request<Organization>('/dashboard/organization'),
+  },
+
+  locations: {
+    list: (archived = false) =>
+      request<Location[]>(`/dashboard/locations?archived=${archived}`),
+    get: (id: string) => request<Location>(`/dashboard/locations/${id}`),
+    create: (input: LocationInput) =>
+      request<Location>('/dashboard/locations', {
+        method: 'POST',
+        body: input,
+      }),
+    update: (id: string, input: LocationInput) =>
+      request<Location>(`/dashboard/locations/${id}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    setArchived: (id: string, archived: boolean) =>
+      request<Location>(
+        `/dashboard/locations/${id}/${archived ? 'archive' : 'unarchive'}`,
+        { method: 'POST' },
+      ),
+  },
+
+  screens: {
+    /** Archived ones too. */
+    list: (locationId: string) =>
+      request<CinemaScreen[]>(`/dashboard/locations/${locationId}/screens`),
+    get: (id: string) => request<CinemaScreen>(`/dashboard/screens/${id}`),
+    create: (locationId: string, input: ScreenInput) =>
+      request<CinemaScreen>(`/dashboard/locations/${locationId}/screens`, {
+        method: 'POST',
+        body: input,
+      }),
+    update: (id: string, input: ScreenInput) =>
+      request<CinemaScreen>(`/dashboard/screens/${id}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    setArchived: (id: string, archived: boolean) =>
+      request<CinemaScreen>(
+        `/dashboard/screens/${id}/${archived ? 'archive' : 'unarchive'}`,
+        { method: 'POST' },
+      ),
+    /** Null until a layout is saved. */
+    layout: (id: string) =>
+      request<SeatLayout | null>(`/dashboard/screens/${id}/layout`),
+    /** Saves a new version. Showtimes already published keep the one they have. */
+    saveLayout: (id: string, input: SeatLayoutInput) =>
+      request<SeatLayout>(`/dashboard/screens/${id}/layout`, {
+        method: 'PUT',
+        body: input,
+      }),
   },
 
   payments: {
