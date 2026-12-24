@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import { Wordmark } from '@/components/shared/wordmark';
+import { cn } from '@/lib/utils';
 import { Auditorium } from './auditorium';
 
 const SeatedContext = createContext<(filled: number) => void>(() => {});
@@ -38,20 +39,31 @@ export function ScreeningRoom({ children }: { children: React.ReactNode }) {
 
 interface ScreenProps {
   title: string;
+  /** For short titles: a little smaller on wide screens, so they fit on one line. */
+  oneLine?: boolean;
   children: React.ReactNode;
   description?: React.ReactNode;
   footer?: React.ReactNode;
 }
 
 /** What is showing: a title on the left, the form on the right. */
-export function Screen({ title, description, footer, children }: ScreenProps) {
+export function Screen({
+  title,
+  oneLine,
+  description,
+  footer,
+  children,
+}: ScreenProps) {
   return (
     <div className="grid gap-8 p-6 sm:p-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="flex flex-col gap-4">
         <Wordmark className="mb-4 text-3xl md:mb-auto md:pb-10" />
         <h1
           key={title}
-          className="unsqueeze type-heading text-4xl sm:text-5xl lg:text-6xl"
+          className={cn(
+            'unsqueeze type-heading text-4xl sm:text-5xl',
+            oneLine ? 'lg:text-[3.25rem] lg:whitespace-nowrap' : 'lg:text-6xl',
+          )}
         >
           {title}
         </h1>

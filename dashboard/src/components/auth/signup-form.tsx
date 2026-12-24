@@ -93,7 +93,8 @@ export function SignupForm() {
 
   return (
     <Screen
-      title={step === 'account' ? 'Open your cinema' : 'Name the house'}
+      oneLine={step === 'account'}
+      title={step === 'account' ? 'Open your cinema.' : 'Name the house'}
       description={
         step === 'account'
           ? 'Set up your screens, then try the whole ticket sale with test data before you go live.'

@@ -106,4 +106,42 @@ describe('mock API', () => {
     });
     await expect(save()).resolves.toMatchObject({ version: 2 });
   });
+
+  it('keeps test and live movies apart, newest first', async () => {
+    await signIn('manager');
+    const input = {
+      title: 'New one',
+      runtimeMinutes: 90,
+      synopsis: null,
+      rating: null,
+      language: null,
+      genres: [],
+      posterUrl: null,
+      trailerUrl: null,
+    };
+    const { id } = await api.movies.create('test', input);
+    const { data, meta } = await api.movies.list('test', false, 1);
+
+    expect(data[0]).toMatchObject({ id, title: 'New one' });
+    expect(meta).toMatchObject({ total: data.length, hasNextPage: false });
+    await expect(api.movies.get('live', id)).rejects.toMatchObject({
+      status: 404,
+    });
+    // Movies belong to every location, and this manager only has two.
+    await expect(
+      api.movies.setArchived('test', id, true),
+    ).rejects.toMatchObject({ code: 'location_forbidden' });
+  });
+
+  it('imports a TMDB movie once', async () => {
+    await signIn('owner');
+    const [{ tmdbId }] = await api.movies.searchTmdb('test', 'NIGHT');
+    const { id } = await api.movies.importFromTmdb('test', tmdbId);
+    await expect(
+      api.movies.importFromTmdb('test', tmdbId),
+    ).rejects.toMatchObject({
+      code: 'movie_already_imported',
+      details: { movieId: id },
+    });
+  });
 });

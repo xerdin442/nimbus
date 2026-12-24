@@ -2,8 +2,7 @@
 
 import { useEffect } from 'react';
 
-const MESSAGE =
-  'Leave without saving? Your changes to this layout will be lost.';
+const MESSAGE = 'Leave without saving? Your changes will be lost.';
 
 /** Asks before a link, reload or closed tab throws away unsaved work. */
 export const useLeaveGuard = (active: boolean) => {

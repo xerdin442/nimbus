@@ -4,6 +4,12 @@ import { ApiError } from './api-client';
 const MESSAGES: Record<string, string> = {
   payment_provider_unavailable:
     'Paystack isn’t answering right now. Try again in a minute.',
+  tmdb_unavailable: 'TMDB isn’t answering right now. Try again in a minute.',
+  tmdb_not_configured:
+    'Importing from TMDB isn’t set up yet. You can still add movies by hand.',
+  tmdb_rejected: 'TMDB turned the request down. Add the movie by hand for now.',
+  tmdb_movie_incomplete:
+    'TMDB has no running time for this movie, so add it by hand.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
@@ -12,9 +18,18 @@ const LIMITED: Record<string, string> = {
   'screens.max': 'screens',
 };
 
+const PRO_FEATURES: Record<string, string> = {
+  tmdb_import:
+    'Importing from TMDB is part of the Pro plan. You can still add movies by hand.',
+};
+
 export const errorMessage = (error: unknown): string => {
   if (error instanceof ApiError && error.code in MESSAGES) {
     return MESSAGES[error.code];
+  }
+  if (error instanceof ApiError && error.code === 'feature_not_in_plan') {
+    const { key } = error.details as { key: string };
+    if (key in PRO_FEATURES) return PRO_FEATURES[key];
   }
   if (error instanceof ApiError && error.code === 'plan_limit_reached') {
     const { key, limit } = error.details as { key: string; limit: number };
