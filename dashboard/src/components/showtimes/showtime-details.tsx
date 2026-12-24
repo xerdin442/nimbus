@@ -129,7 +129,7 @@ function Seats({ showtime }: { showtime: ShowtimeView }) {
         </h2>
         <p className="text-muted-foreground">
           {held > 0 && `${held} on hold while people pay. `}
-          Bright seats are taken.
+          Highlighted seats are taken.
         </p>
       </div>
       {data ? (
