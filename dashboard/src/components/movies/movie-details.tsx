@@ -38,7 +38,7 @@ function Details({
       <Poster
         title={title}
         url={movie.posterUrl}
-        className="w-48 shadow-[0_0_70px_-12px_var(--tungsten)] md:w-full"
+        className="w-48 shadow-[0_0_32px_-14px_var(--tungsten)] md:w-full"
       />
       <div className="grid gap-8">
         <h1 className="unsqueeze type-heading text-4xl wrap-anywhere sm:text-6xl">
