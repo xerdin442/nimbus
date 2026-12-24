@@ -43,7 +43,8 @@ export function LoginForm() {
 
   return (
     <Screen
-      title="The house is open"
+      title="The house is open."
+      oneLine
       description="Sign in to schedule showtimes, sell tickets and scan them at the door."
       footer={
         <>
