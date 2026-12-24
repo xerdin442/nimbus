@@ -48,7 +48,7 @@ export function Screen({ title, description, footer, children }: ScreenProps) {
   return (
     <div className="grid gap-8 p-6 sm:p-10 md:grid-cols-[1.1fr_1fr] md:gap-14">
       <div className="flex flex-col gap-4">
-        <Wordmark className="mb-4 md:mb-auto md:pb-10" />
+        <Wordmark className="mb-4 text-3xl md:mb-auto md:pb-10" />
         <h1
           key={title}
           className="unsqueeze type-heading text-4xl sm:text-5xl lg:text-6xl"

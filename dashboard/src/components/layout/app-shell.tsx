@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       role="status"
       className="flex min-h-dvh items-center justify-center text-foreground"
     >
-      <Wordmark className="animate-pulse text-3xl" />
+      <Wordmark className="animate-pulse text-4xl" />
       <span className="sr-only">Loading</span>
     </div>
   );

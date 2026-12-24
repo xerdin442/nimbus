@@ -7,6 +7,13 @@ import {
 import { Providers } from '@/components/providers';
 import './globals.css';
 
+// Only for the Nimbus name.
+const limelight = Limelight({
+  variable: '--font-limelight',
+  subsets: ['latin'],
+  weight: '400',
+});
+
 const bricolageGrotesque = Bricolage_Grotesque({
   variable: '--font-bricolage-grotesque',
   subsets: ['latin'],
@@ -29,7 +36,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bricolageGrotesque.variable} ${instrumentSans.variable}`}
+      className={`${limelight.variable} ${bricolageGrotesque.variable} ${instrumentSans.variable}`}
       // Signed-in pages change it to the chosen mode.
       data-mode="live"
       suppressHydrationWarning

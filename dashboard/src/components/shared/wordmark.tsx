@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span className={cn('type-heading text-xl tracking-tight', className)}>
+    <span className={cn('font-wordmark text-2xl leading-none', className)}>
       Nimbus
     </span>
   );
