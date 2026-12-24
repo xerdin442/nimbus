@@ -21,7 +21,7 @@ const tokenKey = (purpose: TokenPurpose, tokenHash: string) =>
 const userKey = (purpose: TokenPurpose, userId: string) =>
   `${purpose}:user:${userId}`;
 
-/** Single-use tokens for emailed links. They live only in Redis, hashed. */
+/** Single-use tokens for emailed links. The tokens live only in Redis, hashed. */
 @Injectable()
 export class OneTimeTokensService {
   constructor(
