@@ -23,6 +23,7 @@ import type {
   SeatType,
   Session,
   Showtime,
+  ShowtimeStatus,
   Subscription,
   Ticket,
   User,
@@ -518,6 +519,7 @@ export interface SyncedPlan {
 export type ReportTotals = {
   reservations: number;
   ticketsSold: number;
+  /** Everything paid, including what was later refunded. */
   revenue: number;
   refunds: number;
   netRevenue: number;
@@ -541,6 +543,7 @@ export type TopMovieReport = {
   title: string;
   ticketsSold: number;
   revenue: number;
+  netRevenue: number;
 };
 
 export type ShowtimeReport = {
@@ -549,6 +552,7 @@ export type ShowtimeReport = {
   movieId: string;
   movieTitle: string;
   screenName: string;
+  status: ShowtimeStatus;
   capacity: number;
   seatsSold: number;
   occupancyPct: number;
