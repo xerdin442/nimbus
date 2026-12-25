@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -15,6 +16,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PaginationDto } from '@src/common/dto/pagination.dto';
+import { CUSTOMER, SAMPLE_IDS } from '@src/docs/models';
 import { RESERVATION_STATUSES } from '@src/db/schema/types';
 import type { ReservationStatus } from '@src/db/schema/types';
 
@@ -26,17 +28,26 @@ const trimLower = ({ value }: { value: unknown }) =>
 const trimUpper = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toUpperCase() : value;
 
+@ApiSchema({ name: 'Customer' })
 export class CustomerDto {
+  @ApiProperty({ maxLength: 100, example: CUSTOMER.name })
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   name: string;
 
+  @ApiProperty({
+    format: 'email',
+    maxLength: 254,
+    example: CUSTOMER.email,
+    description: 'The tickets are emailed here.',
+  })
   @Transform(trimLower)
   @IsEmail()
   @MaxLength(254)
   email: string;
 
+  @ApiPropertyOptional({ maxLength: 30, example: CUSTOMER.phone })
   @IsOptional()
   @IsString()
   @MaxLength(30)
@@ -64,10 +75,19 @@ export class BoxOfficeCustomerDto {
 }
 
 class SeatSelectionDto {
+  @ApiProperty({ format: 'uuid', example: SAMPLE_IDS.showtime })
   @IsUUID()
   showtimeId: string;
 
-  /** Showtime seat ids from the seat map. */
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'string', format: 'uuid' },
+    minItems: 1,
+    maxItems: MAX_SEATS_PER_RESERVATION,
+    uniqueItems: true,
+    example: [SAMPLE_IDS.seat],
+    description: `Seat ids from the seat map, up to ${MAX_SEATS_PER_RESERVATION}.`,
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(MAX_SEATS_PER_RESERVATION)
@@ -76,12 +96,19 @@ class SeatSelectionDto {
   seatIds: string[];
 }
 
+@ApiSchema({ name: 'NewReservation' })
 export class CreateReservationDto extends SeatSelectionDto {
+  @ApiProperty({ type: CustomerDto })
   @ValidateNested()
   @Type(() => CustomerDto)
   customer: CustomerDto;
 
-  /** The org's own id for this customer, stored and returned untouched. */
+  @ApiPropertyOptional({
+    maxLength: 100,
+    example: 'user_1042',
+    description:
+      'Your own id for the customer. Nimbus sends it back untouched.',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -98,7 +125,15 @@ export class BoxOfficeSaleDto extends SeatSelectionDto {
   customer?: BoxOfficeCustomerDto;
 }
 
+@ApiSchema({ name: 'NewCheckout' })
 export class CheckoutDto {
+  @ApiProperty({
+    format: 'uri',
+    maxLength: 2000,
+    example: `https://example.com/bookings/${SAMPLE_IDS.reservation}`,
+    description:
+      'The page on your site that Paystack sends the customer back to.',
+  })
   @IsUrl({
     protocols: ['http', 'https'],
     require_protocol: true,
