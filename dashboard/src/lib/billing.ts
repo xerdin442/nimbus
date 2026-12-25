@@ -1,4 +1,5 @@
 import { countOf, LIMITED } from './errors';
+import { formatMoney } from './money';
 import { formatDay } from './schedule';
 import type {
   BillingOverview,
@@ -73,6 +74,18 @@ export const TIER_NAMES: Record<Plan['tier'], string> = {
   enterprise: 'Enterprise',
 };
 
+/** "Pro yearly", for telling a tier's two plans apart. */
+export const planName = ({ tier, interval }: Plan) =>
+  `${TIER_NAMES[tier]} ${interval === 'annually' ? 'yearly' : 'monthly'}`;
+
+export const EVERY: Record<Plan['interval'], string> = {
+  monthly: 'a month',
+  annually: 'a year',
+};
+
+export const priceOf = ({ amount, currency }: Plan) =>
+  amount !== null && currency ? formatMoney(amount, currency) : null;
+
 const TIERS = Object.keys(TIER_NAMES);
 /** The API ranks plans the same way: by tier, then yearly over monthly. */
 const rankOf = ({ tier, interval }: Plan) =>
@@ -111,15 +124,19 @@ export const blockedMove = (
 
 /** What a year costs less than twelve months, or null when it doesn't. */
 export const yearlySaving = (plans: Plan[], tier: Plan['tier']) => {
-  const priceOf = (interval: Plan['interval']) =>
+  const amountOf = (interval: Plan['interval']) =>
     plans.find((plan) => plan.tier === tier && plan.interval === interval)
       ?.amount;
-  const monthly = priceOf('monthly');
-  const yearly = priceOf('annually');
+  const monthly = amountOf('monthly');
+  const yearly = amountOf('annually');
   if (!monthly || !yearly) return null;
   const saving = monthly * 12 - yearly;
   return saving > 0 ? saving : null;
 };
+
+/** Whole days from now, counting the last one. */
+export const daysUntil = (at: string, now: number) =>
+  Math.max(0, Math.ceil((Date.parse(at) - now) / DAY_MS));
 
 /** The paid period as holes in a card: one a day, or one a month for a year. */
 export const punchCard = (
@@ -137,7 +154,7 @@ export const punchCard = (
   return {
     holes,
     punched: Math.min(holes, Math.max(0, Math.floor(share * holes))),
-    daysLeft: Math.max(0, Math.ceil((end - now.getTime()) / DAY_MS)),
+    daysLeft: daysUntil(currentPeriodEnd, now.getTime()),
   };
 };
 
@@ -201,7 +218,7 @@ export const billingAlert = ({
   if (used >= hardStop) {
     return {
       title: 'Live sales have stopped for the month',
-      body: `You’ve sold ${number(used)} live tickets, the most your plan allows. Upgrade to keep selling, or wait until ${reset}.`,
+      body: `You’ve sold ${number(used)} live tickets, the most your plan allows. ${subscription.plan.tier === 'basic' ? `Upgrade to keep selling, or wait until ${reset}.` : `They open again on ${reset}.`}`,
       isUrgent: true,
     };
   }

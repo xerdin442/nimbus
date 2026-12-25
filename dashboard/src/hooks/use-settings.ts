@@ -25,8 +25,13 @@ export const useTeam = () =>
   useQuery({ queryKey: TEAM_KEY, queryFn: api.team.get });
 
 /** Owners only. */
-export const useBilling = (enabled = true) =>
-  useQuery({ queryKey: BILLING_KEY, queryFn: api.billing.get, enabled });
+export const useBilling = (enabled = true, refreshMs?: number) =>
+  useQuery({
+    queryKey: BILLING_KEY,
+    queryFn: api.billing.get,
+    refetchInterval: refreshMs,
+    enabled,
+  });
 
 export const usePaymentConfig = (refreshMs?: number, enabled = true) => {
   const mode = useCurrentMode();

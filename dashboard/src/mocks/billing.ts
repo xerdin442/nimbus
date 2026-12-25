@@ -177,7 +177,7 @@ export const requireLivePlan = (context: SignedInContext) => {
   }
 };
 
-/** The plan's, or Basic's without one. A move to a smaller plan lowers the limits right away. */
+/** The plan's, or Basic's without one. Before a move to a smaller plan, it can't grow past that one. */
 export const entitlementsOf = (
   organization: MockOrganization,
 ): Entitlements => {
@@ -189,8 +189,8 @@ export const entitlementsOf = (
   return Object.fromEntries(
     Object.entries(plan.entitlements).map(([key, value]) => [
       key,
-      typeof value === 'number'
-        ? Math.min(value, next[key as keyof Entitlements] as number)
+      key.endsWith('.max')
+        ? Math.min(value as number, next[key as keyof Entitlements] as number)
         : value,
     ]),
   ) as unknown as Entitlements;

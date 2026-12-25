@@ -129,6 +129,8 @@ export const movieSchema = z.object({
 });
 export type MovieForm = z.infer<typeof movieSchema>;
 
+export const billingEmailSchema = z.object({ billingEmail: email });
+
 export const cinemaSchema = z.object({
   name: z.string().trim().min(1, 'Enter your cinema’s name').max(100),
   notificationEmail: email,

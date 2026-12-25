@@ -62,8 +62,11 @@ describe('mock billing', () => {
     const { startsAt } = await api.billing.downgrade('plan-basic-monthly');
     const before = await api.billing.get();
     expect(before.subscription?.plan.tier).toBe('pro');
-    expect(before.entitlements['locations.max']).toBe(3);
-    expect(before.entitlements['reports.export']).toBe(true);
+    expect(before.entitlements).toMatchObject({
+      'locations.max': 3,
+      'tickets.monthly': 50_000,
+      'reports.export': true,
+    });
 
     vi.setSystemTime(Date.parse(startsAt) + 1000);
     const after = await api.billing.get();

@@ -33,8 +33,6 @@ export interface NavItem {
   motion: IconMotion;
   /** Omitted when every role can open it. */
   roles?: Role[];
-  /** Not built yet: listed, but can't be opened. */
-  soon?: boolean;
 }
 
 const MANAGERS: Role[] = ['owner', 'manager'];
@@ -100,7 +98,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         icon: CreditCard,
         motion: 'swipe',
         roles: ['owner'],
-        soon: true,
       },
     ],
   },
