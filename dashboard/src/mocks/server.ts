@@ -1,9 +1,7 @@
 import { addDays, findClash, localDate, scheduleFor } from '@/lib/schedule';
 import { emptyGrid } from '@/lib/seat-grid';
 import type {
-  ApiKeyType,
   LocationInput,
-  Mode,
   MovieInput,
   SaleInput,
   ScanInput,
@@ -27,11 +25,33 @@ import {
   pricesFor,
   recentShowtimes,
   seatKey,
-  SETTINGS,
 } from './showtimes';
 import { reportCsv, reportFor } from './reports';
 import { sampleTickets, scanTicket } from './tickets';
-import { buildLayout, type MockData, type MockUser, seedData } from './data';
+import {
+  type Context,
+  MockError,
+  notFound,
+  now,
+  id,
+  organizationOf,
+  pageOf,
+  type Reply,
+  requireAllLocations,
+  requireFeature,
+  requireManager,
+  type Route,
+  type SignedInContext,
+} from './context';
+import {
+  buildLayout,
+  DEFAULT_SETTINGS,
+  type MockData,
+  type MockUser,
+  seedData,
+} from './data';
+import { shrinkImage } from './images';
+import { settingsRoutes } from './settings';
 
 /**
  * A stand-in for the API that runs in the browser, for trying the dashboard without a backend. It
@@ -40,7 +60,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-7';
+const STORAGE_KEY = 'nimbus-mock-8';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -66,38 +86,6 @@ export const resetMockData = () => {
   storage()?.removeItem(STORAGE_KEY);
 };
 
-class MockError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-    readonly details?: Record<string, unknown>,
-  ) {
-    super(message);
-  }
-}
-const notFound = (what: string) =>
-  new MockError(404, 'NotFound', `${what} not found`);
-
-interface Context {
-  data: MockData;
-  params: string[];
-  query: URLSearchParams;
-  body: unknown;
-  mode: Mode;
-}
-type SignedInContext = Context & { user: MockUser };
-
-/** `status` when it isn't 200. */
-interface Reply {
-  status?: number;
-  data?: unknown;
-  meta?: unknown;
-  csv?: string;
-}
-
-const now = () => new Date().toISOString();
-const id = () => crypto.randomUUID();
 const tokensFor = (user: MockUser) => ({
   accessToken: `mock:${user.id}`,
   expiresIn: 900,
@@ -106,48 +94,6 @@ const tokensFor = (user: MockUser) => ({
 const signIn = (data: MockData, user: MockUser): Reply => {
   data.signedInAs = user.id;
   return { data: { tokens: tokensFor(user) } };
-};
-
-const organizationOf = ({ data, user }: SignedInContext) =>
-  data.organizations.find(({ id }) => id === user.organizationId)!;
-
-const refreshVerification = (context: SignedInContext) => {
-  const { verification } = organizationOf(context);
-  if (
-    !verification.isVerified &&
-    verification.paymentConfig.live &&
-    verification.mailConfig
-  ) {
-    verification.isVerified = true;
-    verification.verifiedAt = now();
-  }
-  return { data: { isVerified: verification.isVerified } };
-};
-
-const requireManager = ({ user }: SignedInContext) => {
-  if (user.role === 'staff') {
-    throw new MockError(
-      403,
-      'insufficient_role',
-      'Your role can’t make this change',
-    );
-  }
-};
-
-const requireOwner = ({ user }: SignedInContext) => {
-  if (user.role !== 'owner') {
-    throw new MockError(403, 'insufficient_role', 'Only owners can do this');
-  }
-};
-
-const requireAllLocations = ({ user }: SignedInContext) => {
-  if (user.locationIds.length) {
-    throw new MockError(
-      403,
-      'location_forbidden',
-      'Only members with access to all locations can do this',
-    );
-  }
 };
 
 const findLocation = ({ data, user }: SignedInContext, locationId: string) => {
@@ -296,18 +242,6 @@ const requireFreeScreen = (
   }
 };
 
-const requireFeature = (context: SignedInContext, key: string) => {
-  requireManager(context);
-  if (!organizationOf(context).features.includes(key)) {
-    throw new MockError(
-      403,
-      'feature_not_in_plan',
-      `Your plan does not include ${key}`,
-      { key },
-    );
-  }
-};
-
 const seatsOf = ({ data }: SignedInContext, showtime: MockShowtime) => {
   const { rows, columns, seats } = layoutFor(data, showtime);
   const { sold, held } = takenSeats(data, showtime);
@@ -339,8 +273,6 @@ const findReservation = (context: SignedInContext, reservationId: string) => {
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name);
-
-type Route<C> = [method: string, path: RegExp, handler: (context: C) => Reply];
 
 const publicRoutes: Route<Context>[] = [
   [
@@ -383,6 +315,7 @@ const publicRoutes: Route<Context>[] = [
         emailVerifiedAt: null,
         role: 'owner',
         locationIds: [],
+        joinedAt: now(),
       };
       data.organizations.push({
         ...organization,
@@ -390,6 +323,11 @@ const publicRoutes: Route<Context>[] = [
         slug: organizationId,
         subscription: null,
         features: [],
+        notificationEmail: address,
+        settings: DEFAULT_SETTINGS,
+        testEmailsSince: null,
+        payments: {},
+        mail: null,
         verification: {
           isVerified: false,
           verifiedAt: null,
@@ -433,6 +371,7 @@ const publicRoutes: Route<Context>[] = [
 ];
 
 const routes: Route<SignedInContext>[] = [
+  ...settingsRoutes,
   [
     'GET',
     /^\/auth\/me$/,
@@ -475,79 +414,6 @@ const routes: Route<SignedInContext>[] = [
         },
       ],
     }),
-  ],
-  [
-    'GET',
-    /^\/dashboard\/organization$/,
-    (context) => ({ data: organizationOf(context) }),
-  ],
-  [
-    'GET',
-    /^\/dashboard\/billing$/,
-    (context) => {
-      requireOwner(context);
-      const { subscription } = organizationOf(context);
-      return {
-        data: { subscription: subscription && { status: subscription } },
-      };
-    },
-  ],
-  [
-    'PUT',
-    /^\/dashboard\/payments\/config$/,
-    (context) => {
-      requireOwner(context);
-      organizationOf(context).verification.paymentConfig[context.mode] =
-        'verified';
-      return refreshVerification(context);
-    },
-  ],
-  [
-    'PUT',
-    /^\/dashboard\/emails\/config$/,
-    (context) => {
-      requireOwner(context);
-      organizationOf(context).verification.mailConfig = 'verified';
-      return refreshVerification(context);
-    },
-  ],
-  [
-    'GET',
-    /^\/dashboard\/api-keys$/,
-    (context) => {
-      requireOwner(context);
-      const { data, user, mode } = context;
-      return {
-        data: data.apiKeys.filter(
-          (key) =>
-            key.organizationId === user.organizationId &&
-            key.livemode === (mode === 'live'),
-        ),
-      };
-    },
-  ],
-  [
-    'POST',
-    /^\/dashboard\/api-keys$/,
-    (context) => {
-      requireOwner(context);
-      const { data, user, mode, body } = context;
-      const { type } = body as { type: ApiKeyType };
-      const prefix = `${type === 'secret' ? 'sk' : 'pk'}_${mode}_`;
-      const secret = `demo${id().replaceAll('-', '').slice(0, 28)}`;
-      const key = {
-        id: id(),
-        organizationId: user.organizationId,
-        type,
-        livemode: mode === 'live',
-        prefix,
-        last4: secret.slice(-4),
-        revokedAt: null,
-        createdAt: now(),
-      };
-      data.apiKeys.push(key);
-      return { status: 201, data: { ...key, key: prefix + secret } };
-    },
   ],
 
   [
@@ -813,7 +679,6 @@ const routes: Route<SignedInContext>[] = [
     },
   ],
 
-  ['GET', /^\/dashboard\/organization\/settings$/, () => ({ data: SETTINGS })],
   [
     'GET',
     /^\/dashboard\/showtimes$/,
@@ -861,7 +726,11 @@ const routes: Route<SignedInContext>[] = [
         screenId,
         movieId,
         layoutId: layout.id,
-        ...scheduleFor(new Date(startsAt), movie.runtimeMinutes, SETTINGS),
+        ...scheduleFor(
+          new Date(startsAt),
+          movie.runtimeMinutes,
+          organizationOf(context).settings,
+        ),
         status: 'draft',
         prices: pricesFor(layout, prices),
         booked: null,
@@ -1112,16 +981,7 @@ const routes: Route<SignedInContext>[] = [
       );
       if (kind === 'export') return { csv: reportCsv(report, location) };
       if (kind === 'summary') return { data: report.summary };
-      const page = Number(query.get('page') ?? 1);
-      const limit = Number(query.get('limit') ?? 20);
-      return {
-        data: report.rows.slice((page - 1) * limit, page * limit),
-        meta: {
-          total: report.rows.length,
-          page,
-          hasNextPage: page * limit < report.rows.length,
-        },
-      };
+      return pageOf(report.rows, query);
     },
   ],
   // Not in the API: something to scan while trying the demo.
@@ -1144,13 +1004,24 @@ const match = <C>(table: Route<C>[], method: string, path: string) => {
   return null;
 };
 
-const respond = (method: string, url: URL, init: RequestInit): Reply => {
+/** An uploaded picture becomes small enough to keep with the rest of the demo's data. */
+const readBody = async (body: RequestInit['body']): Promise<unknown> => {
+  if (body instanceof FormData) return shrinkImage(body.get('file') as File);
+  return body ? (JSON.parse(body as string) as unknown) : undefined;
+};
+
+const respond = (
+  method: string,
+  url: URL,
+  init: RequestInit,
+  body: unknown,
+): Reply => {
   const data = load();
   const headers = new Headers(init.headers);
   const context = {
     data,
     query: url.searchParams,
-    body: init.body ? (JSON.parse(init.body as string) as unknown) : undefined,
+    body,
     mode: headers.get('X-Nimbus-Mode') === 'test' ? 'test' : 'live',
   } as const;
 
@@ -1185,7 +1056,7 @@ export const handleMockRequest = async (
       data,
       meta,
       csv,
-    } = respond(init.method ?? 'GET', url, init);
+    } = respond(init.method ?? 'GET', url, init, await readBody(init.body));
     if (csv !== undefined) {
       return new Response(csv, { headers: { 'Content-Type': 'text/csv' } });
     }

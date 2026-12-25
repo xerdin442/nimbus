@@ -1,7 +1,10 @@
 import type { AccessToken, Mode, Page } from './types';
 
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api';
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NEXT_PUBLIC_MOCK_API === 'true'
+    ? 'https://api.nimbus.example/api'
+    : 'http://localhost:3000/api');
 
 const REFRESH_LOCK = 'nimbus-refresh';
 
@@ -123,11 +126,17 @@ const fetchOk = async (
     send(path, {
       method,
       headers: {
-        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        // The browser writes a form's own type, with its boundary.
+        ...(body === undefined || body instanceof FormData
+          ? {}
+          : { 'Content-Type': 'application/json' }),
         ...(mode ? { 'X-Nimbus-Mode': mode } : {}),
         ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body === undefined || body instanceof FormData
+          ? body
+          : JSON.stringify(body),
     });
 
   const used = accessToken;

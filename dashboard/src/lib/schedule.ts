@@ -1,4 +1,4 @@
-import type { OrganizationSettings, ShowtimeView } from './types';
+import type { ShowtimeView, Timings } from './types';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -70,7 +70,7 @@ export const zonedTime = (
 export const scheduleFor = (
   startsAt: Date,
   runtimeMinutes: number,
-  { adsMinutes, cleanupMinutes }: OrganizationSettings,
+  { adsMinutes, cleanupMinutes }: Timings,
 ) => {
   const endsAt = startsAt.getTime() + (adsMinutes + runtimeMinutes) * MINUTE_MS;
   return {
@@ -133,3 +133,7 @@ export const boardFor = (timeZone: string, date: string, showings: Times[]) => {
       (100 / (to - from)),
   };
 };
+
+/** "16 December 2026" by the reader's own calendar. */
+export const formatDay = (at: string): string =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(at));

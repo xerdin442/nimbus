@@ -18,6 +18,22 @@ export const useModeStore = create<ModeState>()(
   ),
 );
 
+interface SidebarState {
+  isCollapsed: boolean;
+  toggle: () => void;
+}
+
+/** Whether the sidebar is down to its icons. Only wide screens have one to collapse. */
+export const useSidebarStore = create<SidebarState>()(
+  persist(
+    (set) => ({
+      isCollapsed: false,
+      toggle: () => set(({ isCollapsed }) => ({ isCollapsed: !isCollapsed })),
+    }),
+    { name: 'nimbus-sidebar' },
+  ),
+);
+
 interface CounterState {
   locationId: string | null;
   setLocationId: (locationId: string) => void;

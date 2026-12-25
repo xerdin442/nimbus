@@ -52,9 +52,11 @@ export const useShowtimeSeats = (
   });
 };
 
+export const ORGANIZATION_SETTINGS_KEY = ['organization-settings'];
+
 /** Ads and cleanup times, which decide how long a showing keeps its screen. */
 export const useOrganizationSettings = () =>
   useQuery({
-    queryKey: ['organization-settings'],
+    queryKey: ORGANIZATION_SETTINGS_KEY,
     queryFn: api.organization.settings,
   });

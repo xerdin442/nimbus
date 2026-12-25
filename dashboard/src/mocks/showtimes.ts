@@ -7,7 +7,7 @@ import {
   zonedTime,
 } from '@/lib/schedule';
 import type { Mode, SeatLayout, SeatPrices, Showtime } from '@/lib/types';
-import type { MockData } from './data';
+import { DEFAULT_SETTINGS, type MockData } from './data';
 
 export type MockShowtime = Showtime & {
   organizationId: string;
@@ -17,8 +17,6 @@ export type MockShowtime = Showtime & {
   booked: { share: number; at: string } | null;
   cancelledAt: string | null;
 };
-
-export const SETTINGS = { adsMinutes: 15, cleanupMinutes: 15 };
 
 const DAYS_AHEAD = 6;
 /** Live sales go back as far as the plan keeps reports. */
@@ -153,7 +151,7 @@ const fillIn = (
         const times = scheduleFor(
           zonedTime('Africa/Lagos', date, time),
           movie.runtimeMinutes,
-          SETTINGS,
+          DEFAULT_SETTINGS,
         );
         const busy = data.showtimes.filter(
           (item) =>

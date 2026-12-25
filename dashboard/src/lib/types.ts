@@ -12,14 +12,17 @@ export interface User {
   emailVerifiedAt: string | null;
 }
 
-export interface Membership {
+export interface Access {
+  role: Role;
+  /** Empty means every location. */
+  locationIds: string[];
+}
+
+export interface Membership extends Access {
   id: string;
   name: string;
   slug: string;
   isVerified: boolean;
-  role: Role;
-  /** Empty means every location. */
-  locationIds: string[];
 }
 
 export interface Session {
@@ -37,6 +40,8 @@ export interface Organization {
   name: string;
   country: string;
   currency: Currency;
+  /** Where Nimbus sends its warnings, such as a key that stopped working. */
+  notificationEmail: string;
   verification: {
     isVerified: boolean;
     verifiedAt: string | null;
@@ -60,7 +65,37 @@ export interface ApiKey {
 /** The full key is only ever returned once, when it is created. */
 export type CreatedApiKey = ApiKey & { key: string };
 
+interface ProviderConfig {
+  status: ConfigStatus;
+  /** What the provider said when it turned the key down. */
+  lastError: string | null;
+  verifiedAt: string;
+}
+
+export interface PaymentConfig extends ProviderConfig {
+  last4: string;
+  /** Online payments stay closed until Paystack has reached Nimbus once. */
+  isWebhookVerified: boolean;
+  webhookVerifiedAt: string | null;
+}
+
+/** The payment that proves Paystack can reach Nimbus. The rest is null when that's already known. */
+export interface WebhookVerification {
+  status: 'started' | 'already_verified';
+  reference: string | null;
+  authorizationUrl: string | null;
+  amount: number | null;
+  currency: Currency | null;
+}
+
 export type MailProvider = 'resend' | 'brevo';
+
+export interface MailConfig extends ProviderConfig {
+  provider: MailProvider;
+  fromEmail: string;
+  fromName: string;
+  replyTo: string | null;
+}
 
 export interface MailConfigInput {
   provider: MailProvider;
@@ -91,6 +126,113 @@ export type SubscriptionStatus =
 
 export interface BillingOverview {
   subscription: { status: SubscriptionStatus } | null;
+  /** What the plan includes. */
+  entitlements: { 'members.max': number; 'email.branding': boolean };
+}
+
+export interface Member extends Access {
+  userId: string;
+  email: string;
+  name: string;
+  joinedAt: string;
+}
+
+export interface Invitation extends Access {
+  id: string;
+  email: string;
+  expiresAt: string;
+}
+
+export interface Team {
+  members: Member[];
+  /** Waiting for an answer. */
+  invitations: Invitation[];
+}
+
+/** `emailSent` is false when the invitation was saved but its email didn't go out. */
+export interface InvitationSent {
+  invitation: Invitation;
+  emailSent: boolean;
+}
+
+export const EMAIL_TYPES = ['confirmation', 'cancellation', 'refund'] as const;
+export type EmailType = (typeof EMAIL_TYPES)[number];
+export const EMAIL_STATUSES = ['sent', 'queued', 'failed', 'skipped'] as const;
+export type EmailStatus = (typeof EMAIL_STATUSES)[number];
+
+export type EmailFailure =
+  | 'provider_auth'
+  | 'provider_broken'
+  | 'provider_unavailable'
+  | 'invalid_recipient'
+  | 'test_mode'
+  | 'no_longer_relevant';
+
+export interface EmailDelivery {
+  id: string;
+  reservationId: string;
+  type: EmailType;
+  to: string;
+  status: EmailStatus;
+  /** Why it failed or was skipped. */
+  failureReason: EmailFailure | null;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface EmailFilters {
+  status?: EmailStatus;
+  type?: EmailType;
+}
+
+export interface EmailPreview {
+  subject: string;
+  html: string;
+}
+
+export const WEBHOOK_EVENTS = [
+  'reservation.confirmed',
+  'reservation.cancelled',
+  'reservation.expired',
+  'reservation.refunded',
+  'ticket.checked_in',
+] as const;
+export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+
+export interface WebhookEndpointInput {
+  url: string;
+  events: WebhookEvent[];
+}
+
+export interface WebhookEndpoint extends WebhookEndpointInput {
+  id: string;
+  enabled: boolean;
+  createdAt: string;
+}
+
+/** The signing secret is only ever returned once, when it is made. */
+export type EndpointWithSecret = WebhookEndpoint & { secret: string };
+
+export const DELIVERY_STATUSES = ['success', 'pending', 'failed'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+
+export interface WebhookDelivery {
+  id: string;
+  endpointId: string;
+  event: WebhookEvent;
+  status: DeliveryStatus;
+  attempts: number;
+  /** Null when the site couldn't be reached at all. */
+  responseCode: number | null;
+  lastError: string | null;
+  payload: unknown;
+  createdAt: string;
+}
+
+export interface WebhookFilters {
+  endpointId?: string;
+  event?: WebhookEvent;
+  status?: DeliveryStatus;
 }
 
 /** One page of a longer list. */
@@ -278,10 +420,24 @@ export interface ShowtimeSeats {
   seats: (ShowtimeSeat & { available: boolean })[];
 }
 
-export interface OrganizationSettings {
+export interface Timings {
   adsMinutes: number;
   cleanupMinutes: number;
 }
+
+export const SOCIALS = ['instagram', 'facebook', 'tiktok', 'twitter'] as const;
+export type Social = (typeof SOCIALS)[number];
+export type SocialLinks = Record<Social, string | null>;
+
+export interface OrganizationSettings extends Timings, SocialLinks {
+  /** How long an online booking keeps its seats while the customer pays. */
+  holdMinutes: number;
+  sendTestEmailsToMe: boolean;
+  companyLogo: string | null;
+  emailHeaderImage: string | null;
+}
+
+export type BrandImage = 'logo' | 'image';
 
 export interface TmdbResult {
   tmdbId: number;

@@ -20,18 +20,33 @@ const MESSAGES: Record<string, string> = {
   org_not_verified:
     'Live sales open once your live Paystack key and email provider are connected.',
   subscription_inactive: 'Live sales need an active subscription.',
+  payment_config_not_verified: 'Connect a working Paystack key first.',
+  email_provider_broken:
+    'Email isn’t working right now. Ask an owner to reconnect it in Settings, then try again.',
+  email_not_retryable: 'Trying again won’t fix this one.',
+  invalid_image: 'Use a PNG, JPEG, WebP or HEIC image.',
+  image_upload_failed: 'The image didn’t upload. Try again.',
+  last_owner: 'A cinema needs at least one owner. Make someone else one first.',
+  invitation_exists: 'They already have an invitation. Send it again instead.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
-const LIMITED: Record<string, string> = {
-  'locations.max': 'locations',
-  'screens.max': 'screens',
+/** Test mode has its own fixed limits, which no plan changes. */
+const LIMITED: Record<string, { items: string; room: string }> = {
+  'locations.max': { items: 'locations', room: 'Archive' },
+  'screens.max': { items: 'screens', room: 'Archive' },
+  'members.max': { items: 'people', room: 'Remove' },
+  'api_keys.live.max': { items: 'live keys', room: 'Revoke' },
+  'api_keys.test.max': { items: 'test keys', room: 'Revoke' },
+  'webhook_endpoints.live.max': { items: 'live webhooks', room: 'Delete' },
+  'webhook_endpoints.test.max': { items: 'test webhooks', room: 'Delete' },
 };
 
 const PRO_FEATURES: Record<string, string> = {
   tmdb_import:
     'Importing from TMDB is part of the Pro plan. You can still add movies by hand.',
   'reports.export': 'Downloading reports is part of the Pro plan.',
+  'email.branding': 'Styling your emails is part of the Pro plan.',
 };
 
 export const errorMessage = (error: unknown): string => {
@@ -45,7 +60,11 @@ export const errorMessage = (error: unknown): string => {
   if (error instanceof ApiError && error.code === 'plan_limit_reached') {
     const { key, limit } = error.details as { key: string; limit: number };
     if (key in LIMITED) {
-      return `Your plan includes ${limit} ${LIMITED[key]}. Archive one to make room, or upgrade your plan.`;
+      const { items, room } = LIMITED[key];
+      const count = `${limit} ${limit === 1 ? items.replace(/s$/, '') : items}`;
+      return key.includes('.test.')
+        ? `You can have ${count} at a time. ${room} one to make room.`
+        : `Your plan includes ${count}. ${room} one to make room, or upgrade your plan.`;
     }
   }
   return error instanceof Error

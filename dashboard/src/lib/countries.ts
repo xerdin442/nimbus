@@ -14,9 +14,10 @@ export const CURRENCY_BY_COUNTRY: Record<string, Currency> = {
 };
 
 const names = new Intl.DisplayNames('en', { type: 'region' });
+export const countryName = (code: string) => names.of(code) ?? code;
 const byName = CODES.map((code) => ({
   code,
-  name: names.of(code) ?? code,
+  name: countryName(code),
 })).sort((a, b) => a.name.localeCompare(b.name, 'en'));
 
 /** Countries whose own currency Nimbus supports, then everywhere else. */

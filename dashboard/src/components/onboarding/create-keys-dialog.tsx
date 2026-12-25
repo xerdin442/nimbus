@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { CopyButton } from '@/components/shared/copy-button';
+import { CopyValue } from '@/components/shared/copy-value';
 import { FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { Button } from '@/components/ui/button';
@@ -14,20 +14,9 @@ import {
 } from '@/components/ui/dialog';
 import { apiKeysKey } from '@/hooks/use-setup';
 import { api } from '@/lib/api';
-import type { ApiKeyType, CreatedApiKey, Mode } from '@/lib/types';
-
-const KEYS: { type: ApiKeyType; label: string; hint: string }[] = [
-  {
-    type: 'publishable',
-    label: 'Publishable key',
-    hint: 'Safe in your website’s pages. Reads movies, showtimes and seats.',
-  },
-  {
-    type: 'secret',
-    label: 'Secret key',
-    hint: 'Keep it on your server. Anyone who has it can make reservations.',
-  },
-];
+import { KEY_KINDS } from '@/lib/api-keys';
+import { errorMessage } from '@/lib/errors';
+import type { CreatedApiKey, Mode } from '@/lib/types';
 
 export function CreateKeysDialog({
   mode,
@@ -48,7 +37,7 @@ export function CreateKeysDialog({
       onHold(true);
       try {
         // One at a time, and only what's missing: a retry must not make a second copy.
-        for (const { type } of KEYS) {
+        for (const { type } of KEY_KINDS) {
           if (created.some((key) => key.type === type)) continue;
           const key = await api.apiKeys.create(mode, type);
           holdsKeys = true;
@@ -61,7 +50,7 @@ export function CreateKeysDialog({
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: apiKeysKey(mode) }),
   });
-  const isComplete = created.length === KEYS.length;
+  const isComplete = created.length === KEY_KINDS.length;
 
   return (
     <DialogContent showCloseButton={!create.isPending && created.length === 0}>
@@ -76,25 +65,20 @@ export function CreateKeysDialog({
         </DialogDescription>
       </DialogHeader>
       <ul className="grid gap-5">
-        {KEYS.map(({ type, label, hint }) => {
+        {KEY_KINDS.map(({ type, label, hint }) => {
           const key = created.find((item) => item.type === type)?.key;
           return (
             <li key={type} className="grid gap-1.5">
               <p className="font-semibold">{label}</p>
-              {key && (
-                <div className="flex gap-2">
-                  <code className="min-w-0 flex-1 rounded-lg bg-secondary px-3 py-2.5 text-[0.8125rem] break-all select-all">
-                    {key}
-                  </code>
-                  <CopyButton value={key} label={label.toLowerCase()} />
-                </div>
-              )}
+              {key && <CopyValue value={key} label={label.toLowerCase()} />}
               <p className="text-muted-foreground">{hint}</p>
             </li>
           );
         })}
       </ul>
-      <FormError message={create.error?.message} />
+      <FormError
+        message={create.error ? errorMessage(create.error) : undefined}
+      />
       <div className="grid gap-2">
         {!isComplete && (
           <LoadingButton

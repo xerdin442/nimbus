@@ -90,6 +90,71 @@
   }
 }
 
+/*
+ * Scrollbars, for a mouse. Touch screens keep their own.
+ * The page runs beside a strip of film; anything that scrolls inside it gets a plain, slimmer bar.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    /* Short pages show the strip too, so nothing jumps sideways between pages. */
+    overflow-y: scroll;
+    background: var(--background);
+    transition: background-color 150ms;
+  }
+  /* An open dialog takes the bar away but leaves its space, which the backdrop can't reach. */
+  html:has([data-slot='dialog-overlay'][data-open]) {
+    background: color-mix(in srgb, #071c1f 60%, var(--background));
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    margin: 6px;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    min-width: 40px;
+    min-height: 40px;
+    border: 2px solid transparent;
+    border-radius: 99px;
+    background: var(--input) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background-color: var(--primary);
+  }
+  /* Chrome reads the page's own bar from body, Safari from html. */
+  :is(html, body)::-webkit-scrollbar {
+    width: 16px;
+  }
+  :is(html, body)::-webkit-scrollbar-track {
+    margin: 0;
+    background: repeating-linear-gradient(
+        var(--border) 0 6px,
+        transparent 6px 14px
+      )
+      center / 5px 100% no-repeat var(--background);
+  }
+  :is(html, body)::-webkit-scrollbar-thumb {
+    min-height: 56px;
+    border-width: 3px;
+  }
+
+  /* Firefox only takes colors. Set anywhere else, these would switch off all of the above. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--input) transparent;
+    }
+    html {
+      scrollbar-width: auto;
+    }
+  }
+}
+
 @utility type-heading {
   font-family: var(--font-heading);
   font-weight: 700;
@@ -501,6 +566,46 @@
 @keyframes seats-fill {
   from {
     clip-path: inset(0 100% 0 0);
+  }
+}
+
+/* Settings: a pilot light catches as it comes on, and the wire to the next one fills. */
+.lamp-on {
+  animation: strike 700ms linear;
+}
+@keyframes strike {
+  0%,
+  22% {
+    opacity: 0.15;
+  }
+  12%,
+  40% {
+    opacity: 1;
+  }
+  52% {
+    opacity: 0.4;
+  }
+}
+.wire {
+  transform-origin: left;
+  animation: wire 600ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--turn) * 450ms)
+    backwards;
+}
+@keyframes wire {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A row of seats comes up one at a time, each tipping up on its base. */
+.seat-up {
+  transform-origin: bottom;
+  animation: seat-up 380ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+@keyframes seat-up {
+  from {
+    transform: translateY(35%) scaleY(0);
+    opacity: 0;
   }
 }
 

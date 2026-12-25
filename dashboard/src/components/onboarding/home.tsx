@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Seat } from '@/components/shared/seat';
+import { SeatRow } from '@/components/shared/seat-row';
 import { buttonVariants } from '@/components/ui/button';
 import { useSession } from '@/hooks/use-session';
 import { useSetup } from '@/hooks/use-setup';
@@ -21,17 +21,22 @@ function OwnerHome({ organization }: { organization: Membership }) {
       <header className="grid gap-6">
         <h1 className="unsqueeze type-heading text-4xl wrap-anywhere sm:text-6xl sm:font-extrabold xl:text-8xl">
           {isReady
-            ? `${organization.name} is open`
-            : `Get ${organization.name} ready to open`}
+            ? `${organization.name} is open.`
+            : `Get ${organization.name} ready to open.`}
         </h1>
         <div
           role="img"
           aria-label={`${all.filter(({ status }) => status === 'done').length} of ${all.length} setup steps done`}
-          className="-ml-1 flex h-10 gap-2"
+          className="h-10"
         >
-          {all.map(({ id, status }) => (
-            <Seat key={id} taken={status === 'done'} className="size-10" />
-          ))}
+          <SeatRow
+            seats={all.map(({ id, status }) => ({
+              id,
+              taken: status === 'done',
+            }))}
+            className="gap-2"
+            seatClassName="size-10"
+          />
         </div>
       </header>
       <SetupGuide organizationName={organization.name} />
@@ -46,7 +51,7 @@ function TeamHome({ organization }: { organization: Membership }) {
   return (
     <header className="grid gap-4">
       <h1 className="unsqueeze type-heading text-4xl wrap-anywhere sm:text-6xl sm:font-extrabold xl:text-8xl">
-        Welcome to {organization.name}
+        Welcome to {organization.name}.
       </h1>
       <p className="max-w-[60ch] text-lg text-muted-foreground">
         {count
