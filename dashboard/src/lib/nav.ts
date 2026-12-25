@@ -86,7 +86,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         icon: ChartNoAxesColumn,
         motion: 'grow',
         roles: MANAGERS,
-        soon: true,
       },
       {
         label: 'Settings',
