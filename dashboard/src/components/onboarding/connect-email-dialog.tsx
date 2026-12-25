@@ -14,34 +14,47 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
+import { MAIL_KEY } from '@/hooks/use-settings';
 import { ORGANIZATION_KEY } from '@/hooks/use-setup';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { mailConfigSchema, type MailConfigForm } from '@/lib/schema';
+import type { MailConfig } from '@/lib/types';
 
 export function ConnectEmailDialog({
   organizationName,
+  current,
   onDone,
 }: {
   organizationName: string;
+  /** What's connected now, to start from. Its key is never shown, so it's typed again. */
+  current?: MailConfig | null;
   onDone: () => void;
 }) {
   const queryClient = useQueryClient();
   const form = useForm<MailConfigForm>({
     resolver: zodResolver(mailConfigSchema),
     defaultValues: {
-      provider: 'resend',
+      provider: current?.provider ?? 'resend',
       apiKey: '',
-      fromName: organizationName,
-      fromEmail: '',
+      fromName: current?.fromName ?? organizationName,
+      fromEmail: current?.fromEmail ?? '',
+      replyTo: current?.replyTo ?? '',
     },
   });
   const { errors, isSubmitting } = form.formState;
 
-  const submit = form.handleSubmit(async (values) => {
+  const submit = form.handleSubmit(async ({ replyTo, ...values }) => {
     try {
-      await api.emails.connect(values);
-      await queryClient.invalidateQueries({ queryKey: ORGANIZATION_KEY });
+      await api.emails.connect({
+        ...values,
+        ...(replyTo && { replyTo }),
+      });
+      await Promise.all(
+        [ORGANIZATION_KEY, MAIL_KEY].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
       toast.success('Email connected', {
         description: 'We sent you a test email.',
       });
@@ -52,7 +65,7 @@ export function ConnectEmailDialog({
   });
 
   return (
-    <DialogContent>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
       <DialogHeader>
         <DialogTitle>Connect email</DialogTitle>
         <DialogDescription>
@@ -90,6 +103,17 @@ export function ConnectEmailDialog({
             type="email"
             autoComplete="off"
             {...form.register('fromEmail')}
+          />
+        </Field>
+        <Field
+          label="Replies go to (optional)"
+          hint="Otherwise they go to the sender."
+          error={errors.replyTo?.message}
+        >
+          <Input
+            type="email"
+            autoComplete="off"
+            {...form.register('replyTo')}
           />
         </Field>
         <FormError message={errors.root?.message} />
