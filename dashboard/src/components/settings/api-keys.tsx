@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { TextLink } from '@/components/shared/text-link';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -191,7 +192,14 @@ export function ApiKeys() {
   return (
     <SettingsPage
       title="API keys"
-      intro={`Your website uses these to talk to Nimbus.${mode === 'test' ? ' These are for test mode, and live mode has its own.' : ''}`}
+      intro={
+        <>
+          Your website uses these to talk to Nimbus.
+          {mode === 'test' &&
+            ' These are for test mode, and live mode has its own.'}{' '}
+          <TextLink href="/docs">Read the API docs</TextLink>
+        </>
+      }
       action={<CreateKey mode={mode} onCreated={setCreated} />}
     >
       <Loaded query={keys} what="Your keys">
