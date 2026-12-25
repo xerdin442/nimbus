@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { paymentsKey } from '@/hooks/use-settings';
 import { ORGANIZATION_KEY } from '@/hooks/use-setup';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -36,7 +37,11 @@ export function ConnectPaystackDialog({
   const submit = form.handleSubmit(async ({ secretKey }) => {
     try {
       await api.payments.connect(mode, secretKey);
-      await queryClient.invalidateQueries({ queryKey: ORGANIZATION_KEY });
+      await Promise.all(
+        [ORGANIZATION_KEY, paymentsKey(mode)].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
+      );
       toast.success(`Paystack ${mode} key connected`);
       onDone();
     } catch (error) {
