@@ -12,6 +12,16 @@ export const formatMoney = (minor: number, currency: Currency): string =>
     trailingZeroDisplay: 'stripIfInteger',
   }).format(minor / 100);
 
+/** For chart axes: 1250000000 kobo is "₦12.5M". */
+export const formatShortMoney = (minor: number, currency: Currency): string =>
+  new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(minor / 100);
+
 /** What someone typed as minor units, or null when it isn't a price. */
 export const parsePrice = (text: string): number | null => {
   const plain = text.replaceAll(',', '').trim();

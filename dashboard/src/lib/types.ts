@@ -343,3 +343,61 @@ export interface SeatLayoutInput {
   seats: { row: number; column: number; type: SeatType }[];
   skipRowLetters: string[];
 }
+
+/** Days run from midnight to midnight where the cinema is. Both ends are included. */
+export interface DateRange {
+  startDate: string;
+  endDate: string;
+}
+
+export interface ReportQuery extends DateRange {
+  locationId: string;
+}
+
+/** Money is in minor units. */
+interface Sales {
+  reservations: number;
+  /** Refunded ones aren't counted. */
+  ticketsSold: number;
+  /** Everything paid, including what was later refunded. */
+  revenue: number;
+  refunds: number;
+  netRevenue: number;
+}
+
+export type ReportDay = Sales & { date: string };
+
+export interface TopMovie {
+  movieId: string;
+  title: string;
+  posterUrl: string | null;
+  ticketsSold: number;
+  revenue: number;
+  netRevenue: number;
+}
+
+export interface ReportSummary {
+  totals: Sales & {
+    seatsSold: number;
+    capacity: number;
+    occupancyPct: number;
+    currency: Currency;
+  };
+  /** Only days with showings, earliest first. */
+  byDay: ReportDay[];
+  /** Up to ten, the best earners first. */
+  topMovies: TopMovie[];
+}
+
+export type ReportShowtime = Sales & {
+  showtimeId: string;
+  startsAt: string;
+  movieId: string;
+  movieTitle: string;
+  posterUrl: string | null;
+  screenName: string;
+  status: 'published' | 'cancelled';
+  capacity: number;
+  seatsSold: number;
+  occupancyPct: number;
+};
