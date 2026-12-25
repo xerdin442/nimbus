@@ -1,5 +1,6 @@
 import { hash } from '@/lib/movies';
 import type {
+  Mode,
   Refund,
   Reservation,
   SaleInput,
@@ -110,6 +111,7 @@ export const refunded = (
 });
 
 const ticketFor = (
+  mode: Mode,
   reservationId: string,
   seat: ShowtimeSeat,
 ): Reservation['tickets'][number] => {
@@ -118,7 +120,7 @@ const ticketFor = (
     id,
     code: codeFor(id, 10),
     // Shaped like the API's, but signed by nobody.
-    qrToken: `tk1.test.${codeFor(`qr ${id}`, 22)}.demo`,
+    qrToken: `tk1.${mode}.${codeFor(`qr ${id}`, 22)}.demo`,
     checkedInAt: null,
     showtimeSeatId: seat.id,
     seat: { rowLabel: seat.rowLabel, number: seat.number, type: seat.type },
@@ -152,7 +154,7 @@ export const soldAtCounter = (
     expiredAt: null,
     refundedAt: null,
     seats,
-    tickets: seats.map((seat) => ticketFor(id, seat)),
+    tickets: seats.map((seat) => ticketFor(showtime.mode, id, seat)),
     refund: null,
   };
 };
@@ -224,7 +226,7 @@ const sampleReservation = (
     tickets: isHold
       ? []
       : seats.map((seat) => {
-          const ticket = ticketFor(id, seat);
+          const ticket = ticketFor(showtime.mode, id, seat);
           const hasArrived =
             isConfirmed && starts < now && hash(ticket.id) % 12 > 0;
           return hasArrived
@@ -300,7 +302,16 @@ export const reservationsFor = (
     ...data.sales.filter(({ showtimeId }) => showtimeId === showtime.id),
   ].map((item) => {
     const change = data.reservationChanges[item.id];
-    const reservation = afterCancelling(item, showtime);
+    const reservation = afterCancelling(
+      {
+        ...item,
+        tickets: item.tickets.map((ticket) => ({
+          ...ticket,
+          checkedInAt: data.checkIns[ticket.id] ?? ticket.checkedInAt,
+        })),
+      },
+      showtime,
+    );
     return change ? { ...reservation, ...change, seats: [] } : reservation;
   });
 

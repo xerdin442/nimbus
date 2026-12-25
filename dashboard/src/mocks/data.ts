@@ -52,6 +52,8 @@ export interface MockData {
   reservationChanges: Record<string, ReservationChange>;
   /** Sold at the counter by whoever is trying the demo. */
   sales: Reservation[];
+  /** When tickets were scanned in the demo, by ticket id. */
+  checkIns: Record<string, string>;
   /** The last day the sample programme covers. */
   programmedUntil?: string;
 }
@@ -273,6 +275,7 @@ export const seedData = (): MockData => ({
   showtimes: [],
   reservationChanges: {},
   sales: [],
+  checkIns: {},
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });

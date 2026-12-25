@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import { setAccessToken } from '@/lib/api-client';
+import { request, setAccessToken } from '@/lib/api-client';
 import { addDays, localDate } from '@/lib/schedule';
 import { DEMO_USERS } from './data';
 import { resetMockData } from './server';
+import type { SampleTicket } from './tickets';
 
 const signIn = (role: keyof typeof DEMO_USERS) =>
   api.auth.login({ email: DEMO_USERS[role], password: 'anything at all' });
@@ -275,5 +276,41 @@ describe('mock API', () => {
       code: 'seats_unavailable',
       details: { seatIds: [input.seatIds[0]] },
     });
+  });
+
+  it('lets each ticket in once, and gives the right answer for the rest', async () => {
+    await signIn('staff');
+    const samples = () =>
+      request<SampleTicket[]>('/demo/tickets?locationId=loc-lekki', {
+        mode: 'test',
+      });
+    const scan = (token: string) =>
+      api.tickets.scan('test', { locationId: 'loc-lekki', token });
+    const tickets = await samples();
+    expect(tickets.map(({ result }) => result)).toEqual(
+      expect.arrayContaining(['valid', 'not_today', 'wrong_location', 'void']),
+    );
+    for (const { result, qrToken } of tickets) {
+      expect((await scan(qrToken)).result).toBe(result);
+    }
+
+    const { qrToken } = tickets.find(({ result }) => result === 'valid')!;
+    const again = await scan(qrToken);
+    expect(again.result).toBe('already_used');
+    expect(again.ticket!.checkedInAt).not.toBeNull();
+    const typed = { locationId: 'loc-lekki', code: again.ticket!.code };
+    expect(await api.tickets.scan('test', typed)).toEqual(again);
+    expect((await api.tickets.scan('live', typed)).result).toBe('wrong_mode');
+    expect((await scan('tk1.test.made.up')).result).toBe('invalid');
+
+    const { data } = await api.reservations.list(
+      'test',
+      { code: again.ticket!.reservationCode },
+      1,
+    );
+    const { tickets: kept } = await api.reservations.get('test', data[0].id);
+    expect(kept.find(({ id }) => id === again.ticket!.id)!.checkedInAt).toBe(
+      again.ticket!.checkedInAt,
+    );
   });
 });
