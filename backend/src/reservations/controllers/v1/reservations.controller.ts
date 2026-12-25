@@ -24,13 +24,13 @@ import { ApiData } from '@src/docs/responses';
 import { ReservationsService } from '../../reservations.service';
 import { CheckoutDto, CreateReservationDto } from '../../dto/reservation.dto';
 
-const ApiIdempotencyKey = () =>
+const ApiIdempotencyKey = (example: string) =>
   ApiHeader({
     name: 'Idempotency-Key',
     required: false,
     description:
       'Any text up to 255 characters, new for each booking step. Send the same one when you retry.',
-    schema: { type: 'string', maxLength: 255, example: 'booking-1042-hold' },
+    schema: { type: 'string', maxLength: 255, example },
   });
 
 /** Storefront booking: secret key only, called from the org's server. */
@@ -47,7 +47,7 @@ export class V1ReservationsController {
     description:
       'Holds the seats while the customer pays. You get all of them or none. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.',
   })
-  @ApiIdempotencyKey()
+  @ApiIdempotencyKey('booking-1042-hold')
   @ApiData(ReservationModel, {
     status: HttpStatus.CREATED,
     description: 'The reservation, waiting to be paid for.',
@@ -107,7 +107,7 @@ export class V1ReservationsController {
       'Opens a Paystack payment for the total. Send the customer to `authorizationUrl`. If they come back without paying, call this again while the seats are still held.',
   })
   @ApiParam({ name: 'id', format: 'uuid', example: SAMPLE_IDS.reservation })
-  @ApiIdempotencyKey()
+  @ApiIdempotencyKey('booking-1042-pay')
   @ApiData(CheckoutModel, { description: 'Where to send the customer.' })
   @ApiErrors(
     'Bad Request',

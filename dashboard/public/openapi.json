@@ -1510,7 +1510,7 @@
             "schema": {
               "type": "string",
               "maxLength": 255,
-              "example": "booking-1042-hold"
+              "example": "booking-1042-pay"
             }
           }
         ],
