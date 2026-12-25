@@ -187,13 +187,13 @@ export const emailHtml = (content: EmailContent): EmailPreview => {
     const url = branding?.[social];
     return url
       ? [
-          `<a href="${escape(url)}" style="color:${INK}">${SOCIAL_NAMES[social]}</a>`,
+          `<a href="${escape(url)}" style="flex:none"><img src="/email/${social}.png" alt="${SOCIAL_NAMES[social]}" width="28" height="28" style="display:block"></a>`,
         ]
       : [];
-  }).join('&nbsp;&nbsp; ');
+  }).join('');
 
   return {
     subject: `${content.cinema}: ${subject}`,
-    html: `<!doctype html><html lang="en"><body style="margin:0;padding:28px 12px 36px;background:${PAGE};color:${INK};font:16px/1.45 'Instrument Sans',Arial,sans-serif"><div style="max-width:480px;margin:0 auto">${header}<div style="padding:0 4px">${logo}<div style="${HEADING};font-size:30px;padding-top:22px">${title}</div><p style="margin:10px 0 20px">${intro}</p></div>${receipt(parts())}<p style="margin:22px 4px 0;font-size:14px;color:${SOFT}">${cinema}${links && `<br>${links}`}</p></div></body></html>`,
+    html: `<!doctype html><html lang="en"><body style="margin:0;padding:28px 12px 36px;background:${PAGE};color:${INK};font:16px/1.45 'Instrument Sans',Arial,sans-serif"><div style="max-width:480px;margin:0 auto">${header}<div style="padding:0 4px">${logo}<div style="${HEADING};font-size:30px;padding-top:22px">${title}</div><p style="margin:10px 0 20px">${intro}</p></div>${receipt(parts())}<div style="display:flex;align-items:center;gap:10px;margin:22px 4px 0"><span style="flex:1;font-size:14px;color:${SOFT}">${cinema}</span>${links}</div></div></body></html>`,
   };
 };
