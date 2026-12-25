@@ -10,9 +10,9 @@ interface NimbusEmail {
   /** The yellow pass: one big thing, what it's about, and a number on the stub. */
   pass?: {
     label?: string;
-    /** Puts the label on the same line as the value. */
-    isInline?: boolean;
     value: string;
+    /** Finishes the sentence the value starts. */
+    ending?: string;
     note?: string;
     stub?: { value: string; label: string };
   };
@@ -22,8 +22,8 @@ interface NimbusEmail {
 
 function Pass({
   label,
-  isInline,
   value,
+  ending,
   note,
   stub,
 }: NonNullable<NimbusEmail['pass']>) {
@@ -38,28 +38,29 @@ function Pass({
       }}
     >
       <Column style={{ padding: '26px 24px', color: NIGHT.passInk }}>
-        {label && !isInline && (
-          <Block style={{ ...line, fontWeight: 600 }}>{label}</Block>
-        )}
+        {label && <Block style={{ ...line, fontWeight: 600 }}>{label}</Block>}
         <Block
           style={{
             ...heading(value.length > 10 ? 30 : 42),
             color: NIGHT.passInk,
           }}
         >
-          {label && isInline && (
+          {value}{' '}
+          {ending && (
             <span
               style={{
-                ...line,
                 fontFamily: BODY_FONT,
+                // Wraps below the value as one piece on phones.
+                display: 'inline-block',
+                fontSize: 18,
+                lineHeight: 1.4,
                 fontWeight: 600,
                 letterSpacing: 'normal',
               }}
             >
-              {label}{' '}
+              {ending}
             </span>
           )}
-          {value}
         </Block>
         {note && <Block style={{ ...line, paddingTop: 8 }}>{note}</Block>}
       </Column>
@@ -159,7 +160,9 @@ export const nimbusEmail = (email: NimbusEmail): RenderedEmail => {
   const passText =
     pass &&
     [
-      [pass.label, pass.value].filter(Boolean).join(': '),
+      [pass.label, [pass.value, pass.ending].filter(Boolean).join(' ')]
+        .filter(Boolean)
+        .join(': '),
       pass.note,
       pass.stub && `${pass.stub.value} ${pass.stub.label}`,
     ]
