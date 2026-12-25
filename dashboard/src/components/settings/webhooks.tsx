@@ -221,13 +221,20 @@ function EndpointRow({
   };
 
   return (
-    <li className="grid gap-3 py-4">
+    <li className="grid gap-4 py-4">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
           <p className="font-semibold break-all">{url}</p>
-          <p className="text-sm text-muted-foreground">
-            {events.map((event) => EVENT_LABELS[event]).join(', ')}
-          </p>
+          <ul aria-label="Events" className="mt-3 flex flex-wrap gap-1.5">
+            {events.map((event) => (
+              <li
+                key={event}
+                className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+              >
+                {EVENT_LABELS[event]}
+              </li>
+            ))}
+          </ul>
         </div>
         <label className="flex items-center gap-2.5 text-sm font-semibold">
           {enabled ? 'On' : 'Off'}
@@ -406,7 +413,7 @@ export function Webhooks() {
   return (
     <SettingsPage
       title="Webhooks"
-      intro={`Nimbus can tell your site when something happens, such as a ticket being scanned. These are for ${mode} mode.`}
+      intro={`Nimbus can tell your site when something happens, such as a ticket being scanned.${mode === 'test' ? ' These are for test mode.' : ''}`}
       action={
         <EndpointDialog trigger={<Button />} mode={mode} onSecret={setSecret}>
           Add a webhook
