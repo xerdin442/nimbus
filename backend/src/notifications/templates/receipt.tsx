@@ -2,7 +2,7 @@ import { Children, Fragment, type CSSProperties, type ReactNode } from 'react';
 import { Column, Img, Link, Row } from 'react-email';
 import type { EmailBranding } from '@src/common/types';
 import { Block, EmailPage } from './layout';
-import { heading, PAPER } from './theme';
+import { heading, imageUrl, PAPER } from './theme';
 
 const SOCIAL_LABELS = {
   instagram: 'Instagram',
@@ -11,11 +11,13 @@ const SOCIAL_LABELS = {
   tiktok: 'TikTok',
 } as const;
 
+const ICON_SIZE = 28;
+
 const socialLinks = (branding?: EmailBranding | null) =>
   (Object.keys(SOCIAL_LABELS) as (keyof typeof SOCIAL_LABELS)[]).flatMap(
     (key) => {
       const url = branding?.socials[key];
-      return url ? [{ label: SOCIAL_LABELS[key], url }] : [];
+      return url ? [{ key, label: SOCIAL_LABELS[key], url }] : [];
     },
   );
 
@@ -70,21 +72,33 @@ export function CinemaEmail({
       <Block style={{ padding: '22px 4px 0', ...heading(30) }}>{title}</Block>
       <Block style={{ padding: '10px 4px 20px' }}>{intro}</Block>
       {children}
-      <Block style={{ padding: '22px 4px 0', fontSize: 14, color: PAPER.soft }}>
-        {orgName}
-        {links.length > 0 && <br />}
-        {links.map(({ label, url }) => (
-          <Fragment key={label}>
-            <Link
-              href={url}
-              style={{ color: PAPER.ink, textDecoration: 'underline' }}
-            >
-              {label}
+      <Row style={{ marginTop: 22 }}>
+        <Column
+          style={{
+            padding: '0 12px 0 4px',
+            fontSize: 14,
+            color: PAPER.soft,
+          }}
+        >
+          {orgName}
+        </Column>
+        {links.map(({ key, label, url }) => (
+          <Column
+            key={key}
+            align="right"
+            style={{ width: ICON_SIZE + 10, paddingRight: 4 }}
+          >
+            <Link href={url}>
+              <Img
+                src={imageUrl(key)}
+                alt={label}
+                width={ICON_SIZE}
+                height={ICON_SIZE}
+              />
             </Link>
-            {'\u00a0\u00a0 '}
-          </Fragment>
+          </Column>
         ))}
-      </Block>
+      </Row>
     </EmailPage>
   );
 }

@@ -1,3 +1,4 @@
+import { Secrets } from '@src/common/secrets';
 import type { CSSProperties } from 'react';
 
 /** Receipts: a paper ticket on a pale page. */
@@ -26,10 +27,17 @@ export const FONTS_URL =
 export const BODY_FONT = "'Instrument Sans',Arial,Helvetica,sans-serif";
 export const WORDMARK_FONT = 'Limelight,Georgia,serif';
 
-export const heading = (size: number, lineHeight = 1.1): CSSProperties => ({
+export const heading = (
+  size: number,
+  lineHeight: CSSProperties['lineHeight'] = 1.1,
+): CSSProperties => ({
   fontFamily: "'Bricolage Grotesque',Arial,Helvetica,sans-serif",
   fontWeight: 800,
   letterSpacing: '-0.02em',
   fontSize: size,
   lineHeight,
 });
+
+/** Pictures in emails live in the dashboard's `public/email`. */
+export const imageUrl = (name: string): string =>
+  `${Secrets.DASHBOARD_URL}/email/${name}.png`;
