@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { Seat } from '@/components/shared/seat';
+import { SeatRow } from '@/components/shared/seat-row';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -280,8 +280,9 @@ function RemoveButton({ member }: { member: Member }) {
   );
 }
 
-/** "Manager, Lagoon Lekki and Lagoon Surulere" */
+/** "Owner, full access" or "Manager, Lagoon Lekki and Lagoon Surulere" */
 const accessLabel = ({ role, locationIds }: Access, locations: Location[]) => {
+  if (role === 'owner') return 'Owner, full access';
   const names = locations
     .filter(({ id }) => locationIds.includes(id))
     .map(({ name }) => name);
@@ -385,24 +386,18 @@ function Places({
   return (
     <div className="grid gap-3">
       {limit <= MAX_SEATS && (
-        <div aria-hidden className="-ml-1 flex flex-wrap gap-1.5">
-          {Array.from({ length: limit }, (_, i) => (
-            <span
-              key={i}
-              className="pop [animation-delay:calc(var(--turn)*45ms)] [animation-fill-mode:backwards]"
-              style={{ '--turn': i } as React.CSSProperties}
-            >
-              <Seat
-                taken={i < members}
-                className={
-                  i >= members && i < members + invitations
-                    ? 'size-8 text-tungsten'
-                    : 'size-8'
-                }
-              />
-            </span>
-          ))}
-        </div>
+        <SeatRow
+          seats={Array.from({ length: limit }, (_, i) => ({
+            id: i,
+            taken: i < members,
+            className:
+              i >= members && i < members + invitations
+                ? 'text-tungsten'
+                : undefined,
+          }))}
+          className="gap-1.5"
+          seatClassName="size-8"
+        />
       )}
       <p className="text-muted-foreground">
         {members + invitations} of the {limit} places on your plan are taken

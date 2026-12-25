@@ -597,6 +597,18 @@
   }
 }
 
+/* A row of seats comes up one at a time, each tipping up on its base. */
+.seat-up {
+  transform-origin: bottom;
+  animation: seat-up 380ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+@keyframes seat-up {
+  from {
+    transform: translateY(35%) scaleY(0);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
