@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "dashboard/public/openapi.json"
       - ".github/workflows/backend-ci.yml"
   push:
     branches: [main]
     paths:
       - "backend/**"
+      - "dashboard/public/openapi.json"
       - ".github/workflows/backend-ci.yml"
 
 permissions:
