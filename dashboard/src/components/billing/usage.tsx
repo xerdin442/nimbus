@@ -66,9 +66,9 @@ export function Usage({
           />
           <p className="max-w-[64ch] text-sm text-muted-foreground">
             The count starts again{' '}
-            {formatDay(ticketsResetOn(tickets, subscription.startedAt))}. Go
-            over and sales carry on up to {number(tickets.hardStop)}, so nobody
-            is turned away without warning.
+            {formatDay(ticketsResetOn(tickets, subscription.startedAt))}. If you
+            exceed your limit, sales continue until you reach{' '}
+            {number(tickets.hardStop)} tickets.
           </p>
         </div>
       )}

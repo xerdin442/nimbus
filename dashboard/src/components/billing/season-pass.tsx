@@ -36,7 +36,7 @@ const statusOf = (
   switch (status) {
     case 'past_due':
       return graceEndsAt
-        ? `Payment missed. Everything works until ${formatDay(graceEndsAt)}.`
+        ? `Payment missed. Everything keeps working until ${formatDay(graceEndsAt)}.`
         : 'Payment missed.';
     case 'suspended':
       return 'Not paid for, so live sales are off.';

@@ -69,7 +69,7 @@ function CancelPlan({
     <ConfirmDialog
       trigger={<Button variant="ghost">Cancel plan</Button>}
       title={`Cancel ${planName(plan)}?`}
-      description={`It keeps working ${until}. After that, live sales stop and tickets you’ve sold still work at the door. This can’t be undone, but you can choose a plan again at any time after it ends.`}
+      description={`It keeps working ${until}. After that, live sales stop but tickets you’ve sold still work at the door. This can’t be undone, but you can choose a plan again at any time after it ends.`}
       action="Cancel plan"
       dismiss="Keep it"
       error={cancel.error ? errorMessage(cancel.error) : undefined}

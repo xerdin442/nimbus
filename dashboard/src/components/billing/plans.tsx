@@ -41,8 +41,8 @@ const ACTIONS: Record<Exclude<PlanMove, 'current'>, string> = {
 
 const historyOf = (days: number) =>
   days >= 365
-    ? `${Math.round(days / 365)} years of reports`
-    : `${days} days of reports`;
+    ? `Up to ${Math.round(days / 365)} years of reports`
+    : `Up to ${days} days of reports`;
 
 const included = (limits: Entitlements): string[] => [
   `${limits['tickets.monthly'].toLocaleString('en')} live tickets a month`,
@@ -51,8 +51,8 @@ const included = (limits: Entitlements): string[] => [
   historyOf(limits['reports.history_days']),
   `${countOf('api_keys.live.max', limits['api_keys.live.max'])} and ${countOf('webhook_endpoints.live.max', limits['webhook_endpoints.live.max'])}`,
   ...(limits['reports.export'] ? ['Reports to download'] : []),
-  ...(limits['email.branding'] ? ['Your logo and links in emails'] : []),
-  ...(limits.tmdb_import ? ['Movies imported from TMDB'] : []),
+  ...(limits['email.branding'] ? ['Email branding and social links'] : []),
+  ...(limits.tmdb_import ? ['Movie imports from TMDB'] : []),
 ];
 
 function PlanTicket({
@@ -179,7 +179,7 @@ export function Plans({ overview }: { overview: BillingOverview }) {
       </ul>
       {CONTACT_EMAIL && (
         <p>
-          More than Pro allows?{' '}
+          Need more than Pro allows?{' '}
           <TextLink href={`mailto:${CONTACT_EMAIL}`}>Contact us</TextLink> about
           an Enterprise plan.
         </p>
