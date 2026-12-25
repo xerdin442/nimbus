@@ -6,6 +6,7 @@ import { setupSteps } from '@/lib/setup-steps';
 import type { Mode } from '@/lib/types';
 
 export const ORGANIZATION_KEY = ['organization'];
+export const BILLING_KEY = ['billing'];
 export const apiKeysKey = (mode: Mode) => ['api-keys', mode];
 
 /** An owner's setup progress. Covers both modes at once, whichever one is showing. */
@@ -21,7 +22,7 @@ export const useSetup = () =>
         queryKey: apiKeysKey('live'),
         queryFn: () => api.apiKeys.list('live'),
       },
-      { queryKey: ['billing'], queryFn: api.billing.get },
+      { queryKey: BILLING_KEY, queryFn: api.billing.get },
     ],
     combine: ([organization, testKeys, liveKeys, billing]) => {
       const queries = [organization, testKeys, liveKeys, billing];
