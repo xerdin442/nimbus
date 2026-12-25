@@ -648,7 +648,12 @@ describe('Billing (e2e)', () => {
 
     const overlooking = await dash('get', '/billing', session).expect(200);
     expect(overlooking.body.data.subscription.pendingPlanId).toBe(basic.id);
-    expect(overlooking.body.data.entitlements['locations.max']).toBe(3);
+    expect(overlooking.body.data.entitlements).toMatchObject({
+      'locations.max': 3,
+      // Already paid for until the switch.
+      'tickets.monthly': 50_000,
+      'reports.history_days': 730,
+    });
 
     // On the switch date Paystack starts the target subscription.
     await billingWebhook({
