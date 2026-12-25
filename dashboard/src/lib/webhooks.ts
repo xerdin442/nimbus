@@ -9,7 +9,7 @@ export const EVENT_LABELS: Record<WebhookEvent, string> = {
 };
 
 export const EVENT_HINTS: Record<WebhookEvent, string> = {
-  'reservation.confirmed': 'Someone paid, online or at the counter.',
+  'reservation.confirmed': 'Someone paid online. Counter sales aren’t sent.',
   'reservation.cancelled': 'It was cancelled before it was paid for.',
   'reservation.expired': 'Time to pay ran out and the seats went back on sale.',
   'reservation.refunded': 'The money is on its way back.',

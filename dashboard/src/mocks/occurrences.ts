@@ -26,7 +26,11 @@ export const recentOccurrences = ({
     .flatMap((showtime) =>
       reservationsFor(data, showtime).flatMap((reservation) => {
         const moments: [WebhookEvent, string | null, Ticket?][] = [
-          ['reservation.confirmed', reservation.confirmedAt],
+          // The API doesn't announce counter sales.
+          [
+            'reservation.confirmed',
+            reservation.channel === 'api' ? reservation.confirmedAt : null,
+          ],
           ['reservation.cancelled', reservation.cancelledAt],
           ['reservation.expired', reservation.expiredAt],
           ['reservation.refunded', reservation.refundedAt],

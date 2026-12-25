@@ -112,6 +112,12 @@ describe('mock settings', () => {
     expect(data.every(({ event }) => endpoint.events.includes(event))).toBe(
       true,
     );
+    const confirmed = await api.webhooks.deliveries(
+      'test',
+      { event: 'reservation.confirmed' },
+      1,
+    );
+    expect(JSON.stringify(confirmed.data)).not.toContain('box_office');
     await api.webhooks.remove('test', endpoint.id);
     const after = await api.webhooks.deliveries('test', {}, 1);
     expect(after.meta.total).toBe(0);
