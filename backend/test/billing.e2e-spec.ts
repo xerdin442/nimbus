@@ -280,6 +280,25 @@ describe('Billing (e2e)', () => {
     });
   });
 
+  it('says so when Paystack is why a checkout failed', async () => {
+    const session = await signup();
+    const { id } = await planDetails('basic_monthly');
+    const subscribe = () =>
+      dash('post', '/billing/subscribe', session).send({
+        planId: id,
+        billingEmail: `money-${session.orgId}@example.com`,
+      });
+    const started = await subscribe().expect(201);
+    const { secretKey } = paystack.transactions.get(
+      started.body.data.reference as string,
+    )!;
+
+    paystack.revokedKeys.add(secretKey);
+    const failed = await subscribe().expect(502);
+    paystack.revokedKeys.delete(secretKey);
+    expect(failed.body.error.code).toBe('payment_provider_unavailable');
+  });
+
   it('starts Paystack checkout with the billing email and plan metadata', async () => {
     const session = await signup();
     const checkout = await startCheckout(session, 'pro_monthly');

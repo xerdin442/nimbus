@@ -5,15 +5,18 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  UseInterceptors,
 } from '@nestjs/common';
 import { Dashboard } from '@src/common/decorators/auth.decorators';
 import { CurrentMembership } from '@src/common/decorators/request.decorators';
 import type { MembershipContext } from '@src/common/types';
 import { BillingOverviewService } from '../../billing-overview.service';
 import { BillingService } from '../../billing.service';
+import { PaystackErrorsInterceptor } from '../../paystack-errors.interceptor';
 import { ChangePlanDto, SubscribeDto } from '../../dto/billing.dto';
 
 @Dashboard('owner')
+@UseInterceptors(PaystackErrorsInterceptor)
 @Controller('dashboard/billing')
 export class BillingController {
   constructor(
