@@ -6,6 +6,7 @@ import type {
   Mode,
   MovieInput,
   SaleInput,
+  ScanInput,
   ScreenInput,
   SeatLayoutInput,
   ShowtimeInput,
@@ -26,6 +27,7 @@ import {
   seatKey,
   SETTINGS,
 } from './showtimes';
+import { sampleTickets, scanTicket } from './tickets';
 import { buildLayout, type MockData, type MockUser, seedData } from './data';
 
 /**
@@ -35,7 +37,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-5';
+const STORAGE_KEY = 'nimbus-mock-6';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -1051,6 +1053,28 @@ const routes: Route<SignedInContext>[] = [
         now(),
       );
       return { data: findReservation(context, id) };
+    },
+  ],
+
+  [
+    'POST',
+    /^\/dashboard\/tickets\/scan$/,
+    (context) => {
+      const input = context.body as ScanInput;
+      findLocation(context, input.locationId);
+      return {
+        data: scanTicket(context.data, context.user, context.mode, input),
+      };
+    },
+  ],
+  // Not in the API: something to scan while trying the demo.
+  [
+    'GET',
+    /^\/demo\/tickets$/,
+    (context) => {
+      const { data, user, mode, query } = context;
+      const { id } = findLocation(context, query.get('locationId')!);
+      return { data: sampleTickets(data, user, { mode, locationId: id }) };
     },
   ],
 ];

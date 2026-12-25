@@ -25,6 +25,8 @@ import type {
   ReservationFilters,
   ReservationSummary,
   SaleInput,
+  ScanInput,
+  ScanOutcome,
   ScreenInput,
   SeatLayout,
   SeatLayoutInput,
@@ -242,6 +244,16 @@ export const api = {
         method: 'POST',
         mode,
         body: { note },
+      }),
+  },
+
+  tickets: {
+    /** Checks the ticket in when it's good. Every answer is a success, whatever the result. */
+    scan: (mode: Mode, input: ScanInput) =>
+      request<ScanOutcome>('/dashboard/tickets/scan', {
+        method: 'POST',
+        mode,
+        body: input,
       }),
   },
 

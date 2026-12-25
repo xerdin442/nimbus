@@ -52,14 +52,19 @@ function TeamHome({ organization }: { organization: Membership }) {
           : 'You work across every location.'}{' '}
         {organization.role === 'manager'
           ? 'Reports will open from the menu once they’re added.'
-          : 'The ticket scanner will open from the menu once it’s added.'}
+          : 'Sell at the counter, or check tickets at the door.'}
       </p>
-      <Link
-        href="/box-office"
-        className={cn(buttonVariants({ size: 'lg' }), 'justify-self-start')}
-      >
-        Open the box office
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/box-office" className={cn(buttonVariants({ size: 'lg' }))}>
+          Open the box office
+        </Link>
+        <Link
+          href="/scan"
+          className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}
+        >
+          Scan tickets
+        </Link>
+      </div>
     </header>
   );
 }
