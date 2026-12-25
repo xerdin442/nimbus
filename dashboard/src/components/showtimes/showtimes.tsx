@@ -9,6 +9,11 @@ import { LoadError } from '@/components/shared/load-error';
 import { LocationSelect } from '@/components/shared/location-select';
 import { TextLink } from '@/components/shared/text-link';
 import { buttonVariants } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocations, useScreens } from '@/hooks/use-locations';
 import { useNow } from '@/hooks/use-now';
@@ -58,19 +63,26 @@ function DayBoard({
                 {screen.format}
               </span>
               {canAdd && !screen.archivedAt && (
-                <Link
-                  href={newShowtimeHref({
-                    location: location.id,
-                    date,
-                    screen: screen.id,
-                  })}
-                  aria-label={`Add a showtime on ${screen.name}`}
-                  className={cn(
-                    buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-                  )}
-                >
-                  <Plus />
-                </Link>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Link
+                        href={newShowtimeHref({
+                          location: location.id,
+                          date,
+                          screen: screen.id,
+                        })}
+                        aria-label={`Add a showtime on ${screen.name}`}
+                        className={cn(
+                          buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+                        )}
+                      />
+                    }
+                  >
+                    <Plus />
+                  </TooltipTrigger>
+                  <TooltipContent>Add a showtime</TooltipContent>
+                </Tooltip>
               )}
             </div>
             <Lane

@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useRef } from 'react';
+import { IconButton } from '@/components/shared/icon-button';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { LocationSelect } from '@/components/shared/location-select';
@@ -179,24 +180,22 @@ function Report({
                 <Button variant="ghost" onClick={() => onPick(null)}>
                   Show all
                 </Button>
-                <Button
+                <IconButton
                   variant="ghost"
-                  size="icon-lg"
-                  aria-label={`The ${unit} before`}
+                  label={`The ${unit} before`}
                   disabled={index === 0}
                   onClick={() => onPick(periods[index - 1].startDate)}
                 >
                   <ChevronLeft />
-                </Button>
-                <Button
+                </IconButton>
+                <IconButton
                   variant="ghost"
-                  size="icon-lg"
-                  aria-label={`The ${unit} after`}
+                  label={`The ${unit} after`}
                   disabled={index === periods.length - 1}
                   onClick={() => onPick(periods[index + 1].startDate)}
                 >
                   <ChevronRight />
-                </Button>
+                </IconButton>
               </div>
             )}
           </div>

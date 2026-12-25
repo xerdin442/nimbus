@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Camera, CameraOff, Volume2, VolumeX } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
+import { IconButton } from '@/components/shared/icon-button';
 import { Field } from '@/components/shared/field';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
@@ -228,26 +229,26 @@ function Door({ location, mode }: { location: Location; mode: Mode }) {
           )}
           <div className="absolute top-3 right-3 flex gap-2">
             {isCameraOn && (
-              <Button
+              <IconButton
                 variant="secondary"
                 size="icon"
                 className="size-11"
-                aria-label="Turn the camera off"
+                label="Turn the camera off"
                 onClick={() => setIsCameraOn(false)}
               >
                 <CameraOff />
-              </Button>
+              </IconButton>
             )}
-            <Button
+            <IconButton
               variant="secondary"
               size="icon"
               className="size-11"
-              aria-label="Sound"
+              label="Sound"
               aria-pressed={!isMuted}
               onClick={() => setMuted(!isMuted)}
             >
               {isMuted ? <VolumeX /> : <Volume2 />}
-            </Button>
+            </IconButton>
           </div>
           {shown && (
             <VerdictScreen

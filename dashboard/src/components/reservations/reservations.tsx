@@ -4,9 +4,9 @@ import { Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { IconButton } from '@/components/shared/icon-button';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -125,14 +125,14 @@ function ShowtimeFilter({
           ? `${showtime.movie.title}, ${formatMoment(location.timezone, showtime.startsAt)}`
           : 'One showtime'}
       </span>
-      <Button
+      <IconButton
         variant="ghost"
         size="icon-sm"
-        aria-label="Show every showtime"
+        label="Show every showtime"
         onClick={onClear}
       >
         <X />
-      </Button>
+      </IconButton>
     </p>
   );
 }

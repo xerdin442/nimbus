@@ -4,9 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eraser, Redo2, Undo2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { IconButton } from '@/components/shared/icon-button';
 import { Field } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLayoutEditor } from '@/hooks/use-layout-editor';
 import { useLeaveGuard } from '@/hooks/use-leave-guard';
@@ -283,22 +283,24 @@ export function LayoutEditor({
               <span className="text-muted-foreground">, not saved</span>
             )}
           </p>
-          <Button
+          <IconButton
             variant="outline"
+            size="default"
             disabled={!canUndo}
             onClick={undo}
-            aria-label="Undo"
+            label="Undo"
           >
             <Undo2 />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
             variant="outline"
+            size="default"
             disabled={!canRedo}
             onClick={redo}
-            aria-label="Redo"
+            label="Redo"
           >
             <Redo2 />
-          </Button>
+          </IconButton>
           <LoadingButton
             className="xl:col-span-2"
             loading={save.isPending}
