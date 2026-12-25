@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type Query,
   type QueryClient,
   useMutation,
   useQuery,
@@ -19,8 +20,12 @@ export const replaceSession = (
 ) => {
   // Not clear(): pages watching the session would never hear about the new one.
   queryClient.setQueryData(SESSION_KEY, session);
+  const predicate = ({ queryKey }: Query) => queryKey[0] !== SESSION_KEY[0];
+  // A page already on screen never asks again for what's removed, so load that anew.
+  if (session) void queryClient.resetQueries({ predicate, type: 'active' });
   queryClient.removeQueries({
-    predicate: ({ queryKey }) => queryKey[0] !== SESSION_KEY[0],
+    predicate,
+    type: session ? 'inactive' : 'all',
   });
 };
 
