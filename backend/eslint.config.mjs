@@ -34,7 +34,7 @@ export default tseslint.config(
   },
   {
     files: [
-      '**/*.spec.ts',
+      '**/*.spec.{ts,tsx}',
       '**/*.e2e-spec.ts',
       '**/tests/**/*.ts',
       'test/utils/**/*.ts',

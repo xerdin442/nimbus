@@ -5,6 +5,7 @@ import { EmailsService } from './emails.service';
 import { EMAILS_QUEUE, SEND_ALERT_JOB } from '@src/common/types/constants';
 import { Inject } from '@nestjs/common';
 import { REDIS_CLIENT } from '@src/common/cache';
+import { Secrets } from '@src/common/secrets';
 import type { RedisClientType } from 'redis';
 import { PlatformMailService } from './platform-mail.service';
 import { RenderedEmail } from '@src/common/types';
@@ -68,6 +69,7 @@ export class EmailProcessor extends WorkerHost {
         since: new Date(since),
         failureReason,
         failedCount: Number(count),
+        emailLogUrl: `${Secrets.DASHBOARD_URL}/settings/email-log?status=failed`,
       });
     } else {
       if (!amount || !currency || !reservationCode) return;
@@ -77,6 +79,7 @@ export class EmailProcessor extends WorkerHost {
         currency,
         orgName,
         reservationCode,
+        reservationsUrl: `${Secrets.DASHBOARD_URL}/reservations?q=${reservationCode}`,
       });
     }
 

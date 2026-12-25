@@ -243,19 +243,21 @@ export class UsageService {
       .where(eq(organizations.id, ctx.orgId));
     if (!org) return;
 
-    const billingUrl = `${Secrets.DASHBOARD_URL.replace(/\/+$/, '')}/billing`;
+    const billingUrl = `${Secrets.DASHBOARD_URL}/billing`;
     const email =
       kind === 'over'
         ? ticketUsageOverEmail({
             orgName: org.name,
             used: usage.used,
             limit: usage.limit,
+            hardStop: usage.hardStop,
             billingUrl,
           })
         : ticketUsageWarningEmail({
             orgName: org.name,
             used: usage.used,
             limit: usage.limit,
+            hardStop: usage.hardStop,
             billingUrl,
           });
 

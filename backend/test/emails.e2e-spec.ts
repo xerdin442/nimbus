@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { MINUTE_MS } from '@src/common/util';
 
 import {
@@ -259,7 +260,19 @@ describe('Customer emails (e2e)', () => {
             .map((a) => a.name.replace('ticket-', '').replace('.png', ''))
             .sort(),
         ).toEqual(codes);
-        expect(String(sent!.body.htmlContent)).toContain(reservation.code);
+        const html = String(sent!.body.htmlContent);
+        expect(html).toContain(reservation.code);
+        const [link, ...others] = html.match(/\/api\/qr\/[\w.-]+/g)!;
+        expect(others).toHaveLength(1);
+
+        const picture = await request(ctx.app.getHttpServer())
+          .get(link)
+          .expect(200);
+        expect(picture.headers['content-type']).toBe('image/png');
+        expect(picture.headers['cross-origin-resource-policy']).toBe(
+          'cross-origin',
+        );
+        await request(ctx.app.getHttpServer()).get(`${link}x`).expect(404);
         expect(String(sent!.body.textContent)).toContain(codes[0]);
       });
 

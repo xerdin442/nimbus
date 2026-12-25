@@ -16,6 +16,7 @@ const defaults: Record<string, string> = {
   REDIS_URL: 'redis://localhost:6380',
   RATE_LIMITING_PER_SECOND: '1000',
   RATE_LIMITING_PER_MINUTE: '10000',
+  API_URL: 'http://localhost:3000',
   DASHBOARD_URL: 'http://localhost:5173',
   JWT_SECRET: 'e2e-jwt-secret',
   ENCRYPTION_KEY: 'e2e-encryption-key',
