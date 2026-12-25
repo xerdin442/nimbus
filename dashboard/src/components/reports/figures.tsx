@@ -72,7 +72,7 @@ export function Figures({
   return (
     <dl className="grid gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="grid content-start gap-2">
-        <dt className="text-muted-foreground">Earned after refunds</dt>
+        <dt className="text-muted-foreground">Net income (excl. refunds)</dt>
         <dd className="grid gap-3">
           <span className="type-heading text-5xl wrap-anywhere sm:text-7xl">
             {formatMoney(netRevenue, currency)}
