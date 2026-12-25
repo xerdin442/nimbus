@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, asc, eq, isNull, type SQL } from 'drizzle-orm';
-import * as QRCode from 'qrcode';
 import { DbService } from '@src/db/db.service';
 import {
   locations,
@@ -33,6 +32,7 @@ import { Logger } from '@src/common/logger';
 import { assertLocationAccess } from '@src/locations/location-access';
 import { TICKET_CHECKED_IN } from '@src/common/types/constants';
 import type { TicketCheckedInEvent } from '@src/common/types/events';
+import { ticketQrPng } from './ticket-qr';
 import { signTicketToken, verifyTicketToken } from './ticket-token';
 import { scanTiming } from './scan-window';
 import { ScanTicketDto } from './dto/scan.dto';
@@ -110,15 +110,7 @@ export class TicketsService {
       assertLocationAccess(membership, ticket.locationId);
     }
 
-    const png = await QRCode.toBuffer(
-      signTicketToken(ticket.id, ctx.livemode),
-      {
-        type: 'png',
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        width: 320,
-      },
-    );
+    const png = await ticketQrPng(signTicketToken(ticket.id, ctx.livemode));
     return new StreamableFile(png, { type: 'image/png' });
   }
 
