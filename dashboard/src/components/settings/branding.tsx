@@ -237,7 +237,7 @@ function Editor({
           </LoadingButton>
         </form>
       </div>
-      <div className="lg:sticky lg:top-6">
+      <div className="max-sm:order-first lg:sticky lg:top-6">
         <EmailPaper
           organizationName={organizationName}
           logo={settings.companyLogo}
