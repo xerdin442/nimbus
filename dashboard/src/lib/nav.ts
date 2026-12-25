@@ -55,7 +55,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         href: '/scan',
         icon: ScanLine,
         motion: 'scan',
-        soon: true,
       },
       {
         label: 'Reservations',
