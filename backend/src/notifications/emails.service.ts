@@ -18,7 +18,6 @@ import {
 } from 'drizzle-orm';
 import { UnrecoverableError, type Queue } from 'bullmq';
 import type { RedisClientType } from 'redis';
-import * as QRCode from 'qrcode';
 import { REDIS_CLIENT } from '@src/common/cache';
 import { CodedException } from '@src/common/errors';
 import { DbService } from '@src/db/db.service';
@@ -61,6 +60,7 @@ import type {
   EmailFailureReason,
   EmailType,
 } from '@src/db/schema/types';
+import { ticketQrPng, ticketQrUrl } from '@src/tickets/ticket-qr';
 import { signTicketToken } from '@src/tickets/ticket-token';
 import type {
   ListEmailDeliveriesQueryDto,
@@ -78,7 +78,6 @@ import {
   cancellationEmail,
   confirmationEmail,
   refundEmail,
-  textFooter,
   type ReservationEmailInput,
 } from './templates';
 import { Secrets } from '@src/common/secrets';
@@ -101,7 +100,7 @@ type RenderInput = ReservationEmailInput & {
   status: Reservation['status'];
   endsAt: Date;
   customerEmail: string | null;
-  tickets: (ReservationEmailInput['tickets'][number] & { id: string })[];
+  tickets: (ReservationEmailInput['tickets'][number] & { qrToken: string })[];
   brandingSource: BrandingSource;
 };
 
@@ -232,7 +231,7 @@ export class EmailsService {
     const rendered = await this.render(ctx, delivery.type, input);
     const attachments =
       delivery.type === 'confirmation'
-        ? await this.qrAttachments(ctx, input.tickets)
+        ? await this.qrAttachments(input.tickets)
         : undefined;
 
     await this.db.withTenant(ctx, (tx) =>
@@ -548,7 +547,7 @@ export class EmailsService {
   /**
    * What the email says, re-rendered at send time. Seats come from the reservation's
    * `seat_ids` snapshot (the seats are back on sale by refund time); ticket codes are
-   * looked up per ticket so a QR image can be attached for each.
+   * looked up per ticket, each with its own QR code.
    */
   private async renderInput(
     ctx: TenantContext,
@@ -560,6 +559,7 @@ export class EmailsService {
           reservation: reservations,
           startsAt: showtimes.startsAt,
           endsAt: showtimes.endsAt,
+          prices: showtimes.prices,
           movieTitle: movies.title,
           screenName: screens.name,
           locationName: locations.name,
@@ -607,6 +607,7 @@ export class EmailsService {
           code: tickets.code,
           rowLabel: seats.rowLabel,
           number: seats.number,
+          type: seats.type,
         })
         .from(tickets)
         .innerJoin(showtimeSeats, eq(showtimeSeats.id, tickets.showtimeSeatId))
@@ -630,6 +631,9 @@ export class EmailsService {
       return {
         orgName: row.orgName,
         code: row.reservation.code,
+        livemode: ctx.livemode,
+        channel: row.reservation.channel,
+        confirmedAt: row.reservation.confirmedAt,
         customerName: row.reservation.customerName,
         customerEmail: row.reservation.customerEmail,
         status: row.reservation.status,
@@ -640,7 +644,15 @@ export class EmailsService {
         startsAt: row.startsAt,
         timezone: row.timezone,
         seats: seatRows.map(({ rowLabel, number }) => ({ rowLabel, number })),
-        tickets: ticketRows,
+        tickets: ticketRows.map(({ id, ...ticket }) => {
+          const qrToken = signTicketToken(id, ctx.livemode);
+          return {
+            ...ticket,
+            price: row.prices[ticket.type] ?? 0,
+            qrToken,
+            qrUrl: ticketQrUrl(qrToken),
+          };
+        }),
         total: row.reservation.total,
         currency: row.reservation.currency,
         refund,
@@ -671,13 +683,7 @@ export class EmailsService {
     input: RenderInput,
   ): Promise<RenderedEmail> {
     const branding = await this.brandingFor(ctx, input.brandingSource);
-    const rendered = this.renderTemplate(type, { ...input, branding });
-    return branding
-      ? {
-          ...rendered,
-          text: `${rendered.text}${textFooter(branding, input.orgName)}`,
-        }
-      : rendered;
+    return this.renderTemplate(type, { ...input, branding });
   }
 
   private async brandingFor(
@@ -723,20 +729,16 @@ export class EmailsService {
     }
   }
 
-  /** One QR PNG per ticket, named by its typed code, attached to the confirmation email. */
-  private async qrAttachments(
-    ctx: TenantContext,
-    ticketRows: { id: string; code: string }[],
+  /** One QR PNG per ticket, named by its typed code, for email apps that hide pictures. */
+  private qrAttachments(
+    ticketRows: { code: string; qrToken: string }[],
   ): Promise<MailAttachment[]> {
-    const attachments: MailAttachment[] = [];
-    for (const ticket of ticketRows) {
-      const png = await QRCode.toBuffer(
-        signTicketToken(ticket.id, ctx.livemode),
-        { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 320 },
-      );
-      attachments.push({ filename: `ticket-${ticket.code}.png`, content: png });
-    }
-    return attachments;
+    return Promise.all(
+      ticketRows.map(async ({ code, qrToken }) => ({
+        filename: `ticket-${code}.png`,
+        content: await ticketQrPng(qrToken),
+      })),
+    );
   }
 
   private async recordFailure(
