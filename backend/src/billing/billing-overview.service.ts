@@ -133,11 +133,32 @@ export class BillingOverviewService {
     return { ...counts, tickets };
   }
 
-  private planView(row: Plan): PlanView {
-    return { ...row };
+  private planView({
+    id,
+    key,
+    name,
+    tier,
+    interval,
+    amount,
+    currency,
+    entitlements,
+  }: Plan): PlanView {
+    return { id, key, name, tier, interval, amount, currency, entitlements };
   }
 
+  /** Paystack's tokens and authorization codes stay out of the response. */
   private subscriptionView(row: CurrentSubscription): SubscriptionView {
-    return { ...row };
+    return {
+      id: row.id,
+      status: row.status,
+      currentPeriodStart: row.currentPeriodStart,
+      currentPeriodEnd: row.currentPeriodEnd,
+      nextPaymentDate: row.nextPaymentDate,
+      graceEndsAt: row.graceEndsAt,
+      startedAt: row.startedAt,
+      cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+      pendingPlanId: row.pendingPlanId,
+      plan: this.planView(row.plan),
+    };
   }
 }

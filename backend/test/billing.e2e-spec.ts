@@ -213,6 +213,13 @@ describe('Billing (e2e)', () => {
     let res = await dash('get', '/billing', session).expect(200);
     expect(res.body.data.entitlements['locations.max']).toBe(10);
     expect(res.body.data.subscription.plan.tier).toBe('pro');
+    expect(res.body.data.subscription.plan.entitlements['locations.max']).toBe(
+      10,
+    );
+    // Paystack's tokens and card authorizations never reach the browser.
+    expect(JSON.stringify(res.body.data)).not.toMatch(
+      /providerEmailToken|authorizationCode|planCode/,
+    );
 
     await setOverride(session.orgId, 'locations.max', 12);
     await clearBillingCaches(session.orgId);
