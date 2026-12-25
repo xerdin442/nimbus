@@ -45,7 +45,7 @@ function SectionNav({ role, current }: { role: Role; current?: string }) {
                 {lamp && (
                   <Tooltip>
                     <TooltipTrigger
-                      render={<span className="-m-2 p-2 xl:ml-auto" />}
+                      render={<span className="-m-2 flex p-2 xl:ml-auto" />}
                     >
                       <LampLight lamp={lamp} />
                       <span className="sr-only">({LAMP_LABELS[lamp]})</span>
