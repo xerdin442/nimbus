@@ -10,6 +10,8 @@ interface NimbusEmail {
   /** The yellow pass: one big thing, what it's about, and a number on the stub. */
   pass?: {
     label?: string;
+    /** Puts the label on the same line as the value. */
+    isInline?: boolean;
     value: string;
     note?: string;
     stub?: { value: string; label: string };
@@ -18,7 +20,13 @@ interface NimbusEmail {
   footnote: string;
 }
 
-function Pass({ label, value, note, stub }: NonNullable<NimbusEmail['pass']>) {
+function Pass({
+  label,
+  isInline,
+  value,
+  note,
+  stub,
+}: NonNullable<NimbusEmail['pass']>) {
   const line = { fontSize: 15, color: NIGHT.passInk };
 
   return (
@@ -30,13 +38,27 @@ function Pass({ label, value, note, stub }: NonNullable<NimbusEmail['pass']>) {
       }}
     >
       <Column style={{ padding: '26px 24px', color: NIGHT.passInk }}>
-        {label && <Block style={{ ...line, fontWeight: 600 }}>{label}</Block>}
+        {label && !isInline && (
+          <Block style={{ ...line, fontWeight: 600 }}>{label}</Block>
+        )}
         <Block
           style={{
             ...heading(value.length > 10 ? 30 : 42),
             color: NIGHT.passInk,
           }}
         >
+          {label && isInline && (
+            <span
+              style={{
+                ...line,
+                fontFamily: BODY_FONT,
+                fontWeight: 600,
+                letterSpacing: 'normal',
+              }}
+            >
+              {label}{' '}
+            </span>
+          )}
           {value}
         </Block>
         {note && <Block style={{ ...line, paddingTop: 8 }}>{note}</Block>}

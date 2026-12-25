@@ -54,7 +54,7 @@ export const mailConnectionTestEmail = (input: {
     subject: `Nimbus: ${provider} is connected for ${input.orgName}`,
     title: 'Your emails are connected.',
     intro: `This test came through ${provider}. Booking emails from ${input.orgName} will be sent the same way.`,
-    pass: { label: 'Sending with', value: provider },
+    pass: { label: 'Sending with', value: provider, isInline: true },
     footnote: `Sent because ${provider} was connected in the settings for ${input.orgName}.`,
   });
 };
