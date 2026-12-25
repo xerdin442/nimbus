@@ -1,7 +1,8 @@
-import { Button, Column, Row } from 'react-email';
+import { Button, Column, Img, Row } from 'react-email';
 import type { RenderedEmail } from '@src/common/types';
+import { DarkText, LightText } from './keep-colors';
 import { Block, EmailPage, renderHtml } from './layout';
-import { BODY_FONT, heading, NIGHT, WORDMARK_FONT } from './theme';
+import { BODY_FONT, heading, imageUrl, NIGHT, WORDMARK_FONT } from './theme';
 
 interface NimbusEmail {
   subject: string;
@@ -20,6 +21,18 @@ interface NimbusEmail {
   footnote: string;
 }
 
+const LOGO_WIDTH = 110;
+
+/**
+ * Line heights are even pixels. The layers in `keep-colors` show hairlines at their edges when a
+ * line, or half the height it's centred in, ends partway through one.
+ */
+const evenLines = (size: number): string =>
+  `${Math.round((size * 1.1) / 2) * 2}px`;
+const headline = (size: number) => heading(size, evenLines(size));
+const TEXT = { fontSize: 16, lineHeight: '24px' };
+const SMALL_TEXT = { fontSize: 14, lineHeight: '20px' };
+
 function Pass({
   label,
   value,
@@ -27,10 +40,11 @@ function Pass({
   note,
   stub,
 }: NonNullable<NimbusEmail['pass']>) {
-  const line = { fontSize: 15, color: NIGHT.passInk };
+  const line = { fontSize: 15, lineHeight: '22px', color: NIGHT.passInk };
 
   return (
     <Row
+      className="keep-pass"
       style={{
         backgroundColor: NIGHT.pass,
         borderRadius: 12,
@@ -38,31 +52,42 @@ function Pass({
       }}
     >
       <Column style={{ padding: '26px 24px', color: NIGHT.passInk }}>
-        {label && <Block style={{ ...line, fontWeight: 600 }}>{label}</Block>}
+        {label && (
+          <Block style={{ ...line, fontWeight: 600 }}>
+            <DarkText>{label}</DarkText>
+          </Block>
+        )}
         <Block
           style={{
-            ...heading(value.length > 10 ? 30 : 42),
+            ...headline(value.length > 10 ? 30 : 42),
             color: NIGHT.passInk,
           }}
         >
-          {value}{' '}
-          {ending && (
-            <span
-              style={{
-                fontFamily: BODY_FONT,
-                // Wraps below the value as one piece on phones.
-                display: 'inline-block',
-                fontSize: 18,
-                lineHeight: 1.4,
-                fontWeight: 600,
-                letterSpacing: 'normal',
-              }}
-            >
-              {ending}
-            </span>
-          )}
+          <DarkText>
+            {' '}
+            {value}{' '}
+            {ending && (
+              <span
+                style={{
+                  fontFamily: BODY_FONT,
+                  // Wraps below the value as one piece on phones.
+                  display: 'inline-block',
+                  fontSize: 18,
+                  lineHeight: '26px',
+                  fontWeight: 600,
+                  letterSpacing: 'normal',
+                }}
+              >
+                {ending}
+              </span>
+            )}
+          </DarkText>{' '}
         </Block>
-        {note && <Block style={{ ...line, paddingTop: 8 }}>{note}</Block>}
+        {note && (
+          <Block style={{ ...line, paddingTop: 8 }}>
+            <DarkText>{note}</DarkText>
+          </Block>
+        )}
       </Column>
       {stub && (
         <>
@@ -83,22 +108,22 @@ function Pass({
           >
             <Block
               style={{
-                ...heading(stub.value.length > 2 ? 28 : 44, 1),
+                ...headline(stub.value.length > 2 ? 28 : 44),
                 color: NIGHT.passInk,
                 textAlign: 'center',
               }}
             >
-              {stub.value}
+              <DarkText>{stub.value}</DarkText>
             </Block>
             <Block
               style={{
-                fontSize: 14,
+                ...SMALL_TEXT,
                 fontWeight: 600,
                 color: NIGHT.passInk,
                 textAlign: 'center',
               }}
             >
-              {stub.label}
+              <DarkText>{stub.label}</DarkText>
             </Block>
           </Column>
         </>
@@ -117,18 +142,25 @@ const html = ({ title, intro, pass, action, footnote }: NimbusEmail) => (
         color: NIGHT.text,
       }}
     >
-      Nimbus
+      <Img
+        src={imageUrl('nimbus')}
+        alt="Nimbus"
+        width={LOGO_WIDTH}
+        height={32}
+        style={{ font: 'inherit', color: 'inherit' }}
+      />
     </Block>
-    <Block style={{ padding: '0 4px', ...heading(30), color: NIGHT.text }}>
-      {title}
+    <Block style={{ padding: '0 4px', ...headline(30), color: NIGHT.text }}>
+      <LightText>{title}</LightText>
     </Block>
-    <Block style={{ padding: '10px 4px 22px', color: NIGHT.text }}>
-      {intro}
+    <Block style={{ padding: '10px 4px 22px', ...TEXT, color: NIGHT.text }}>
+      <LightText>{intro}</LightText>
     </Block>
     {pass && <Pass {...pass} />}
     {action && (
       <Block style={{ paddingTop: pass ? 24 : 0 }}>
         <Button
+          className="keep-pass"
           href={action.url}
           style={{
             backgroundColor: NIGHT.pass,
@@ -136,16 +168,16 @@ const html = ({ title, intro, pass, action, footnote }: NimbusEmail) => (
             borderRadius: 8,
             padding: '14px 26px',
             fontFamily: BODY_FONT,
-            fontSize: 16,
+            ...TEXT,
             fontWeight: 600,
           }}
         >
-          {action.label}
+          <DarkText>{action.label}</DarkText>
         </Button>
       </Block>
     )}
-    <Block style={{ padding: '22px 4px 0', fontSize: 14, color: NIGHT.soft }}>
-      {footnote}
+    <Block style={{ padding: '22px 4px 0', ...SMALL_TEXT, color: NIGHT.soft }}>
+      <LightText isSoft>{footnote}</LightText>
     </Block>
   </>
 );

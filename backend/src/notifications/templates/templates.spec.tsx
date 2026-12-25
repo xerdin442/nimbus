@@ -158,6 +158,39 @@ describe('emails from Nimbus', () => {
   });
 });
 
+describe('pictures and colours', () => {
+  it('shows the logo as a picture and holds its colours in Gmail', () => {
+    const { html } = paymentFailedEmail({
+      ...billing,
+      plan: null,
+      graceEndsAt: new Date(),
+    });
+    expect(html).toContain('/email/nimbus.png"');
+    expect(html).toContain('u + .body .keep-page {');
+  });
+
+  it('links a logo for each social page the cinema has', () => {
+    const { html } = confirmationEmail({
+      ...reservation,
+      branding: {
+        logoUrl: null,
+        headerImageUrl: null,
+        socials: {
+          instagram: 'https://instagram.com/lagoon',
+          facebook: null,
+          twitter: 'https://x.com/lagoon',
+          tiktok: null,
+        },
+      },
+    });
+    expect(html.match(/\/email\/\w+\.png/g)).toEqual([
+      '/email/instagram.png',
+      '/email/twitter.png',
+    ]);
+    expect(html).not.toContain('keep-page');
+  });
+});
+
 describe('every email', () => {
   const emails: Record<string, RenderedEmail> = {
     confirmation: confirmationEmail(reservation),
@@ -188,9 +221,7 @@ describe('every email', () => {
     '%s keeps to what email apps support',
     (_, { html }) => {
       expect(html).toMatch(/^<!DOCTYPE html>/);
-      expect(html).not.toMatch(
-        /display:\s*(flex|grid)|class=|<script|<svg|<link/,
-      );
+      expect(html).not.toMatch(/display:\s*(flex|grid)|<script|<svg|<link/);
       // Gmail cuts an email off after 102 KB.
       expect(Buffer.byteLength(html)).toBeLessThan(100_000);
       expect(html).toMatch(/<!--\[if mso\]><table[^>]*width="480"/);

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Body, Column, Head, Html, Preview, Row } from 'react-email';
+import { KEEP_COLORS_CSS } from './keep-colors';
 import { BODY_FONT, FONTS_URL } from './theme';
 
 const WIDTH = 480;
@@ -62,10 +63,17 @@ export function EmailPage({
         <meta name="supported-color-schemes" content={`${scheme} only`} />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <style>{`@import url('${FONTS_URL}');`}</style>
+        {scheme === 'dark' && <style>{KEEP_COLORS_CSS}</style>}
       </Head>
-      <Body style={{ margin: 0, padding: 0, backgroundColor: page }}>
+      <Body
+        className="body"
+        style={{ margin: 0, padding: 0, backgroundColor: page }}
+      >
         <Preview>{preview}</Preview>
-        <Row style={{ backgroundColor: page }}>
+        <Row
+          className={scheme === 'dark' ? 'keep-page' : undefined}
+          style={{ backgroundColor: page }}
+        >
           <Column align="center" style={{ padding: '28px 12px 36px' }}>
             {OUTLOOK_OPEN}
             <Row style={{ width: '100%', maxWidth: WIDTH, margin: '0 auto' }}>
