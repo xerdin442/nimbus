@@ -46,7 +46,7 @@ function DetailsForm({ organization }: { organization: Organization }) {
           },
       );
       await queryClient.invalidateQueries({ queryKey: ORGANIZATION_KEY });
-      toast.success('Cinema saved');
+      toast.success('Cinema details updated');
     } catch (error) {
       form.setError('root', { message: errorMessage(error) });
     }

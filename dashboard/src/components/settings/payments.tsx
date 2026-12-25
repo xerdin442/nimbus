@@ -158,7 +158,7 @@ function VerifyWebhook({ mode, hasPaid }: { mode: Mode; hasPaid: boolean }) {
       <p className="max-w-[60ch]">
         {hasPaid
           ? 'Paystack hasn’t called yet. Check that the address above is saved in Paystack exactly as it’s written here, then try again.'
-          : 'Once it’s saved in Paystack, make one small payment to check that it works. Online sales open when Paystack tells us about it.'}{' '}
+          : 'Once it’s saved in Paystack, make one small payment to check that it works. Online sales open when we’re able to confirm that Paystack can notify us about payments.'}{' '}
         {mode === 'live' &&
           'It’s real money, paid into your own Paystack account.'}
       </p>
@@ -224,7 +224,7 @@ export function Payments() {
   return (
     <SettingsPage
       title="Payments"
-      intro={`Customers pay on your site through your own Paystack account. This is ${mode} mode, and ${mode === 'test' ? 'live' : 'test'} mode is set up separately.`}
+      intro={`Customers pay on your site through your own Paystack account.${mode === 'test' ? ' This is test mode, and live mode is set up separately.' : ''}`}
     >
       <Loaded query={config} what="Your payments">
         {(data) => (

@@ -191,7 +191,7 @@ export function ApiKeys() {
   return (
     <SettingsPage
       title="API keys"
-      intro={`Your website uses these to talk to Nimbus. These are for ${mode} mode, and ${mode === 'test' ? 'live' : 'test'} mode has its own.`}
+      intro={`Your website uses these to talk to Nimbus.${mode === 'test' ? ' These are for test mode, and live mode has its own.' : ''}`}
       action={<CreateKey mode={mode} onCreated={setCreated} />}
     >
       <Loaded query={keys} what="Your keys">
