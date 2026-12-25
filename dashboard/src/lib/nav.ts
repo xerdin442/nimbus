@@ -93,7 +93,6 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         icon: Settings,
         motion: 'turn',
         roles: MANAGERS,
-        soon: true,
       },
       {
         label: 'Billing',
