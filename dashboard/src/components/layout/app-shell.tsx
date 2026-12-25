@@ -6,7 +6,9 @@ import { FullPageNotice } from '@/components/shared/notice';
 import { Wordmark } from '@/components/shared/wordmark';
 import { useModeLighting } from '@/hooks/use-mode';
 import { useLogout, useSession } from '@/hooks/use-session';
+import { useSidebarStore } from '@/lib/store';
 import type { Membership, User } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { TestBanner } from './mode-switch';
 import { SidebarContent } from './sidebar';
 import { TopBar } from './top-bar';
@@ -21,6 +23,7 @@ function Frame({
   children: React.ReactNode;
 }) {
   useModeLighting();
+  const { isCollapsed, toggle } = useSidebarStore();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -32,15 +35,28 @@ function Frame({
       </a>
       <TestBanner />
       <div className="flex flex-1">
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 bg-card lg:block">
-          <SidebarContent organization={organization} />
+        <aside
+          id="sidebar"
+          className={cn(
+            'sticky top-0 hidden h-dvh shrink-0 bg-card transition-[width] duration-300 ease-out lg:block',
+            isCollapsed ? 'w-18' : 'w-60',
+          )}
+        >
+          <SidebarContent
+            organization={organization}
+            isCollapsed={isCollapsed}
+            onToggle={toggle}
+          />
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar user={user} organization={organization} />
           <main
             id="content"
             tabIndex={-1}
-            className="w-full max-w-6xl flex-1 px-4 pt-4 pb-16 outline-none sm:px-8"
+            className={cn(
+              'w-full flex-1 px-4 pt-4 pb-16 transition-[max-width] duration-300 ease-out outline-none sm:px-8',
+              isCollapsed ? 'max-w-6xl lg:max-w-7xl' : 'max-w-6xl',
+            )}
           >
             {children}
           </main>
