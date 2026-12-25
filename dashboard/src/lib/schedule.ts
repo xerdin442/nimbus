@@ -133,3 +133,7 @@ export const boardFor = (timeZone: string, date: string, showings: Times[]) => {
       (100 / (to - from)),
   };
 };
+
+/** "16 December 2026" by the reader's own calendar. */
+export const formatDay = (at: string): string =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(at));
