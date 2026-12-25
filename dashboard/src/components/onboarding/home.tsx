@@ -5,6 +5,7 @@ import { Seat } from '@/components/shared/seat';
 import { buttonVariants } from '@/components/ui/button';
 import { useSession } from '@/hooks/use-session';
 import { useSetup } from '@/hooks/use-setup';
+import { canManage } from '@/lib/access';
 import type { Membership } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { ConfirmEmailNotice } from './confirm-email-notice';
@@ -40,6 +41,7 @@ function OwnerHome({ organization }: { organization: Membership }) {
 
 function TeamHome({ organization }: { organization: Membership }) {
   const count = organization.locationIds.length;
+  const isManager = canManage(organization);
 
   return (
     <header className="grid gap-4">
@@ -50,8 +52,8 @@ function TeamHome({ organization }: { organization: Membership }) {
         {count
           ? `You work at ${count} ${count === 1 ? 'location' : 'locations'}.`
           : 'You work across every location.'}{' '}
-        {organization.role === 'manager'
-          ? 'Reports will open from the menu once they’re added.'
+        {isManager
+          ? 'Sell at the counter, or see how sales are going.'
           : 'Sell at the counter, or check tickets at the door.'}
       </p>
       <div className="flex flex-wrap gap-3">
@@ -64,6 +66,14 @@ function TeamHome({ organization }: { organization: Membership }) {
         >
           Scan tickets
         </Link>
+        {isManager && (
+          <Link
+            href="/reports"
+            className={cn(buttonVariants({ size: 'lg', variant: 'outline' }))}
+          >
+            See reports
+          </Link>
+        )}
       </div>
     </header>
   );
