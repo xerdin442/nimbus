@@ -5,10 +5,10 @@
   "roots": ["<rootDir>/test"],
   "testMatch": ["**/*.e2e-spec.ts"],
   "testTimeout": 30000,
-  "moduleFileExtensions": ["ts", "js", "json"],
+  "moduleFileExtensions": ["ts", "tsx", "js", "json"],
   "setupFiles": ["<rootDir>/test/setup-env.ts"],
   "transform": {
-    "^.+\\.ts$": [
+    "^.+\\.tsx?$": [
       "ts-jest",
       { "tsconfig": "tsconfig.json", "diagnostics": false }
     ]
