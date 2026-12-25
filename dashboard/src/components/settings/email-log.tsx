@@ -136,7 +136,7 @@ function Preview({ email, mode }: { email: EmailDelivery; mode: Mode }) {
             title="The email"
             sandbox=""
             srcDoc={html + EMAIL_SCROLLBAR}
-            className="h-[min(26rem,55dvh)] w-full rounded-lg bg-white p-3"
+            className="h-[min(26rem,55dvh)] w-full rounded-lg"
           />
         )}
       </Loaded>

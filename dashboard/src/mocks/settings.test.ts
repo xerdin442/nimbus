@@ -104,9 +104,13 @@ describe('mock settings', () => {
   it('previews test emails that were never sent', async () => {
     const { data } = await api.emails.list('test', {}, 1);
     expect(data.every(({ status }) => status === 'skipped')).toBe(true);
-    const { subject, html } = await api.emails.preview('test', data[0].id);
+    const confirmation = data.find(({ type }) => type === 'confirmation')!;
+    const { subject, html } = await api.emails.preview('test', confirmation.id);
     expect(subject).toContain('Lagoon Pictures');
     expect(html).toContain('instagram.com/lagoon.example');
+    expect(html).toContain('not valid at the door');
+    expect(html).toContain('QR code for seat');
+    expect(html).not.toMatch(/src="http/);
   });
 
   it('logs deliveries for the events a webhook listens to', async () => {
