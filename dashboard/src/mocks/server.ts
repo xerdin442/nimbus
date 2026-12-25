@@ -1,4 +1,4 @@
-import { findClash, localDate, scheduleFor } from '@/lib/schedule';
+import { addDays, findClash, localDate, scheduleFor } from '@/lib/schedule';
 import { emptyGrid } from '@/lib/seat-grid';
 import type {
   ApiKeyType,
@@ -22,11 +22,14 @@ import {
 } from './reservations';
 import {
   extendProgramme,
+  HISTORY_DAYS,
   type MockShowtime,
   pricesFor,
+  recentShowtimes,
   seatKey,
   SETTINGS,
 } from './showtimes';
+import { reportCsv, reportFor } from './reports';
 import { sampleTickets, scanTicket } from './tickets';
 import { buildLayout, type MockData, type MockUser, seedData } from './data';
 
@@ -37,7 +40,7 @@ import { buildLayout, type MockData, type MockUser, seedData } from './data';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-6';
+const STORAGE_KEY = 'nimbus-mock-7';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
@@ -90,6 +93,7 @@ interface Reply {
   status?: number;
   data?: unknown;
   meta?: unknown;
+  csv?: string;
 }
 
 const now = () => new Date().toISOString();
@@ -292,9 +296,8 @@ const requireFreeScreen = (
   }
 };
 
-const requireTmdb = (context: SignedInContext) => {
+const requireFeature = (context: SignedInContext, key: string) => {
   requireManager(context);
-  const key = 'tmdb_import';
   if (!organizationOf(context).features.includes(key)) {
     throw new MockError(
       403,
@@ -742,7 +745,7 @@ const routes: Route<SignedInContext>[] = [
     'GET',
     /^\/dashboard\/movies\/import\/tmdb$/,
     (context) => {
-      requireTmdb(context);
+      requireFeature(context, 'tmdb_import');
       const words = context.query.get('query')!.trim().toLowerCase();
       return {
         data: TMDB_MOVIES.filter(({ movie }) =>
@@ -761,7 +764,7 @@ const routes: Route<SignedInContext>[] = [
     'POST',
     /^\/dashboard\/movies\/import\/tmdb$/,
     (context) => {
-      requireTmdb(context);
+      requireFeature(context, 'tmdb_import');
       const { tmdbId } = context.body as { tmdbId: number };
       const { data, user, mode } = context;
       const existing = data.movies.find(
@@ -953,7 +956,10 @@ const routes: Route<SignedInContext>[] = [
       const limit = Number(query.get('limit') ?? 20);
       const wants = (name: string, value: string | null) =>
         !query.has(name) || query.get(name) === value;
-      const found = data.showtimes
+      const showtimes = query.has('showtimeId')
+        ? data.showtimes
+        : recentShowtimes(data);
+      const found = showtimes
         .filter(
           (item) =>
             item.organizationId === user.organizationId &&
@@ -1067,6 +1073,57 @@ const routes: Route<SignedInContext>[] = [
       };
     },
   ],
+  [
+    'GET',
+    /^\/dashboard\/reports\/(summary|showtimes|export)$/,
+    (context) => {
+      const { query, params, mode } = context;
+      const [kind] = params;
+      if (kind === 'export') requireFeature(context, 'reports.export');
+      requireManager(context);
+      if (mode !== 'live') {
+        throw new MockError(
+          403,
+          'reports_live_only',
+          'Reports are available in live mode only',
+        );
+      }
+      const location = findLocation(context, query.get('locationId')!);
+      const startDate = query.get('startDate')!;
+      const endDate = query.get('endDate')!;
+      const earliest = addDays(
+        localDate(location.timezone, new Date()),
+        -HISTORY_DAYS,
+      );
+      if (startDate < earliest) {
+        throw new MockError(
+          403,
+          'report_history_limited',
+          `Your plan keeps ${HISTORY_DAYS} days of report history`,
+          { days: HISTORY_DAYS, earliest },
+        );
+      }
+
+      const report = reportFor(
+        context.data,
+        location,
+        { startDate, endDate },
+        organizationOf(context).currency,
+      );
+      if (kind === 'export') return { csv: reportCsv(report, location) };
+      if (kind === 'summary') return { data: report.summary };
+      const page = Number(query.get('page') ?? 1);
+      const limit = Number(query.get('limit') ?? 20);
+      return {
+        data: report.rows.slice((page - 1) * limit, page * limit),
+        meta: {
+          total: report.rows.length,
+          page,
+          hasNextPage: page * limit < report.rows.length,
+        },
+      };
+    },
+  ],
   // Not in the API: something to scan while trying the demo.
   [
     'GET',
@@ -1127,7 +1184,11 @@ export const handleMockRequest = async (
       status = 200,
       data,
       meta,
+      csv,
     } = respond(init.method ?? 'GET', url, init);
+    if (csv !== undefined) {
+      return new Response(csv, { headers: { 'Content-Type': 'text/csv' } });
+    }
     return data === undefined
       ? new Response(null, { status })
       : Response.json({ data, meta }, { status });

@@ -54,8 +54,8 @@ export interface MockData {
   sales: Reservation[];
   /** When tickets were scanned in the demo, by ticket id. */
   checkIns: Record<string, string>;
-  /** The last day the sample programme covers. */
-  programmedUntil?: string;
+  /** The last day the sample programme covers in each mode. */
+  programmedUntil: Partial<Record<Mode, string>>;
 }
 
 export const DEMO_USERS = {
@@ -217,7 +217,7 @@ export const seedData = (): MockData => ({
       country: 'NG',
       currency: 'NGN',
       subscription: null,
-      features: ['tmdb_import'],
+      features: ['tmdb_import', 'reports.export'],
       verification: {
         isVerified: false,
         verifiedAt: null,
@@ -276,6 +276,7 @@ export const seedData = (): MockData => ({
   reservationChanges: {},
   sales: [],
   checkIns: {},
+  programmedUntil: {},
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
 });

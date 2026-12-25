@@ -18,9 +18,10 @@ export function LocationSelect({
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      {locations.map(({ id, name }) => (
+      {locations.map(({ id, name, archivedAt }) => (
         <option key={id} value={id}>
           {name}
+          {archivedAt && ' (archived)'}
         </option>
       ))}
     </NativeSelect>

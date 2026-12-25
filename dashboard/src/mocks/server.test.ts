@@ -313,4 +313,54 @@ describe('mock API', () => {
       again.ticket!.checkedInAt,
     );
   });
+
+  it('reports live sales that add up, and only to managers', async () => {
+    await signIn('owner');
+    const today = localDate('Africa/Lagos', new Date());
+    const query = {
+      locationId: 'loc-lekki',
+      startDate: addDays(today, -13),
+      endDate: addDays(today, -1),
+    };
+    const { totals, byDay, topMovies } = await api.reports.summary(query);
+    const first = await api.reports.showtimes(query, 1);
+    expect(byDay).toHaveLength(13);
+    expect(first.data).toHaveLength(20);
+    expect(first.meta).toMatchObject({ total: 13 * 11, hasNextPage: true });
+    expect(totals.netRevenue).toBe(totals.revenue - totals.refunds);
+    expect(totals.refunds).toBeGreaterThan(0);
+    for (const parts of [byDay, topMovies]) {
+      expect(parts.reduce((sum, part) => sum + part.netRevenue, 0)).toBe(
+        totals.netRevenue,
+      );
+    }
+
+    // A refund moves money from kept to refunded, and what was paid stays.
+    const { showtimeId } = first.data[3];
+    const { data: booked } = await api.reservations.list(
+      'live',
+      { showtimeId, status: 'confirmed' },
+      1,
+    );
+    await api.reservations.refund('live', booked[0].id);
+    const after = await api.reports.summary(query);
+    expect(after.totals).toMatchObject({
+      revenue: totals.revenue,
+      netRevenue: totals.netRevenue - booked[0].total,
+    });
+
+    const csv = await (await api.reports.export(query)).text();
+    expect(csv.split('\n')).toHaveLength(13 * 11 + 2);
+
+    await expect(
+      api.reports.summary({ ...query, startDate: addDays(today, -91) }),
+    ).rejects.toMatchObject({
+      code: 'report_history_limited',
+      details: { days: 90, earliest: addDays(today, -90) },
+    });
+    await signIn('staff');
+    await expect(api.reports.summary(query)).rejects.toMatchObject({
+      code: 'insufficient_role',
+    });
+  });
 });

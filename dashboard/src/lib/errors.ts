@@ -31,6 +31,7 @@ const LIMITED: Record<string, string> = {
 const PRO_FEATURES: Record<string, string> = {
   tmdb_import:
     'Importing from TMDB is part of the Pro plan. You can still add movies by hand.',
+  'reports.export': 'Downloading reports is part of the Pro plan.',
 };
 
 export const errorMessage = (error: unknown): string => {

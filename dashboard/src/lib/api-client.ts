@@ -115,10 +115,10 @@ export interface RequestOptions {
   auth?: boolean;
 }
 
-const fetchBody = async <T>(
+const fetchOk = async (
   path: string,
   { method = 'GET', body, mode, auth = true }: RequestOptions,
-): Promise<T | undefined> => {
+): Promise<Response> => {
   const attempt = (token: string | null) =>
     send(path, {
       method,
@@ -147,9 +147,15 @@ const fetchBody = async <T>(
   }
 
   if (!res.ok) throw await toError(res);
+  return res;
+};
 
+const fetchBody = async <T>(
+  path: string,
+  options: RequestOptions,
+): Promise<T | undefined> => {
   // 202 and 204 answers have no body.
-  const text = await res.text();
+  const text = await (await fetchOk(path, options)).text();
   return text ? (JSON.parse(text) as T) : undefined;
 };
 
@@ -163,3 +169,8 @@ export const requestPage = async <T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<Page<T>> => (await fetchBody<Page<T>>(path, options))!;
+
+export const requestFile = async (
+  path: string,
+  options: RequestOptions = {},
+): Promise<Blob> => (await fetchOk(path, options)).blob();

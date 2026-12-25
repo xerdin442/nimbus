@@ -60,11 +60,17 @@ export type ReservationChange = Pick<
   'status' | 'refundedAt' | 'refund'
 >;
 
-const codeFor = (text: string, length: number): string =>
-  Array.from(
-    { length },
-    (_, index) => LETTERS[hash(`${index}${text}`) % LETTERS.length],
-  ).join('');
+/** Two seeds, so that thousands of tickets don't end up sharing a code. */
+const codeFor = (text: string, length: number): string => {
+  const seeds = [hash(text), hash(`code ${text}`)];
+  let code = '';
+  for (let index = 0; index < length; index += 1) {
+    const turn = index % 2;
+    seeds[turn] = (Math.imul(seeds[turn], 0x5bd1e995) + 0x6d2b79f5) >>> 0;
+    code += LETTERS[(seeds[turn] >>> 12) % LETTERS.length];
+  }
+  return code;
+};
 
 export const layoutFor = (
   { layouts, oldLayouts }: MockData,

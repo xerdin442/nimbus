@@ -114,9 +114,9 @@ describe('Reports (e2e)', () => {
     expect(summary.body.data.totals).toMatchObject({
       reservations: 1,
       ticketsSold: 2,
-      revenue: 600_000,
+      revenue: 900_000,
       refunds: 300_000,
-      netRevenue: 300_000,
+      netRevenue: 600_000,
       seatsSold: 2,
       capacity: 3,
       occupancyPct: 66.7,
@@ -126,13 +126,15 @@ describe('Reports (e2e)', () => {
     expect(summary.body.data.byDay[0]).toMatchObject({
       date: cinema.showDate,
       ticketsSold: 2,
-      revenue: 600_000,
+      revenue: 900_000,
       refunds: 300_000,
+      netRevenue: 600_000,
     });
     expect(summary.body.data.topMovies[0]).toMatchObject({
       title: 'Anikulapo',
       ticketsSold: 2,
-      revenue: 600_000,
+      revenue: 900_000,
+      netRevenue: 600_000,
     });
 
     const showtimes = await dash('get', '/reports/showtimes', cinema.owner)
@@ -146,8 +148,33 @@ describe('Reports (e2e)', () => {
       seatsSold: 2,
       occupancyPct: 66.7,
       ticketsSold: 2,
-      revenue: 600_000,
+      revenue: 900_000,
+      netRevenue: 600_000,
+      status: 'published',
     });
+  });
+
+  it('leaves cancelled showings out of how full the rooms were', async () => {
+    const cinema = await setupCinema();
+    await dash(
+      'post',
+      `/showtimes/${cinema.showtimeId}/cancel`,
+      cinema.owner,
+      'live',
+    ).expect(200);
+
+    const summary = await dash('get', '/reports/summary', cinema.owner)
+      .query(range(cinema))
+      .expect(200);
+    expect(summary.body.data.totals).toMatchObject({
+      seatsSold: 0,
+      capacity: 0,
+      occupancyPct: 0,
+    });
+    const showtimes = await dash('get', '/reports/showtimes', cinema.owner)
+      .query(range(cinema))
+      .expect(200);
+    expect(showtimes.body.data[0]).toMatchObject({ status: 'cancelled' });
   });
 
   it('exports CSV for Pro, refuses Basic and enforces history', async () => {

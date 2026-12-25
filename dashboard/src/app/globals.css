@@ -484,6 +484,26 @@
   }
 }
 
+/* Reports: columns rise one at a time from the left, and the row of seats fills to the share that sold. */
+.column {
+  transform-origin: bottom;
+  animation: rise 320ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+.seats-fill {
+  transition: clip-path 500ms ease-out;
+  animation: seats-fill 900ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+@keyframes seats-fill {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

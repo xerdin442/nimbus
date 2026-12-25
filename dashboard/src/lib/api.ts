@@ -1,6 +1,7 @@
 import {
   refreshAccessToken,
   request,
+  requestFile,
   requestPage,
   setAccessToken,
   type RequestOptions,
@@ -21,6 +22,9 @@ import type {
   MovieInput,
   Organization,
   OrganizationSettings,
+  ReportQuery,
+  ReportShowtime,
+  ReportSummary,
   Reservation,
   ReservationFilters,
   ReservationSummary,
@@ -255,6 +259,27 @@ export const api = {
         mode,
         body: input,
       }),
+  },
+
+  /** Live sales only, whatever mode the dashboard is in. */
+  reports: {
+    summary: (query: ReportQuery) =>
+      request<ReportSummary>(
+        `/dashboard/reports/summary?${new URLSearchParams({ ...query })}`,
+        { mode: 'live' },
+      ),
+    /** Earliest first. */
+    showtimes: (query: ReportQuery, page: number) =>
+      requestPage<ReportShowtime>(
+        `/dashboard/reports/showtimes?${new URLSearchParams({ ...query, page: String(page) })}`,
+        { mode: 'live' },
+      ),
+    /** Every showing as a CSV file. */
+    export: (query: ReportQuery) =>
+      requestFile(
+        `/dashboard/reports/export?${new URLSearchParams({ ...query })}`,
+        { mode: 'live' },
+      ),
   },
 
   payments: {

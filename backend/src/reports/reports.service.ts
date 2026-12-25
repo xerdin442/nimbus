@@ -5,6 +5,7 @@ import {
   locations,
   movies,
   organizations,
+  payments,
   refunds,
   reservations,
   screens,
@@ -139,6 +140,7 @@ export class ReportsService {
         'Start time',
         'Movie',
         'Screen',
+        'Status',
         'Capacity',
         'Seats sold',
         'Occupancy %',
@@ -160,6 +162,7 @@ export class ReportsService {
           cell(localTime(row.startsAt, timezone)),
           cell(row.movieTitle),
           cell(row.screenName),
+          cell(row.status),
           cell(row.capacity),
           cell(row.seatsSold),
           cell(row.occupancyPct),
@@ -177,6 +180,7 @@ export class ReportsService {
     lines.push(
       [
         cell('Total'),
+        cell(''),
         cell(''),
         cell(''),
         cell(''),
@@ -247,7 +251,9 @@ export class ReportsService {
           startsAt: showtimes.startsAt,
           movieId: showtimes.movieId,
           movieTitle: movies.title,
+          posterUrl: movies.posterUrl,
           screenName: screens.name,
+          status: showtimes.status,
           capacity: sql<number>`(select count(*) from showtime_seats ss where ss.showtime_id = ${showtimes.id})::int`,
           seatsSold: sql<number>`(select count(*) from showtime_seats ss where ss.showtime_id = ${showtimes.id} and ss.status = 'sold')::int`,
         })
@@ -265,20 +271,37 @@ export class ReportsService {
         .orderBy(asc(showtimes.startsAt));
 
       const ids = showtimeRows.map((row) => row.id);
-      const [salesRows, refundRows] = ids.length
+      const [salesRows, paymentRows, refundRows] = ids.length
         ? await Promise.all([
             tx
               .select({
                 showtimeId: reservations.showtimeId,
                 reservations: sql<number>`count(*)::int`,
                 tickets: sql<number>`coalesce(sum(cardinality(${reservations.seatIds})), 0)::int`,
-                revenue: sql<number>`coalesce(sum(${reservations.total}), 0)::int`,
               })
               .from(reservations)
               .where(
                 and(
                   eq(reservations.status, 'confirmed'),
                   inArray(reservations.showtimeId, ids),
+                ),
+              )
+              .groupBy(reservations.showtimeId),
+            // Every payment, refunded ones too: a refund is only taken off once, in netRevenue.
+            tx
+              .select({
+                showtimeId: reservations.showtimeId,
+                paid: sql<number>`coalesce(sum(${payments.amount}), 0)::int`,
+              })
+              .from(payments)
+              .innerJoin(
+                reservations,
+                eq(reservations.id, payments.reservationId),
+              )
+              .where(
+                and(
+                  inArray(reservations.showtimeId, ids),
+                  eq(payments.status, 'succeeded'),
                 ),
               )
               .groupBy(reservations.showtimeId),
@@ -300,23 +323,28 @@ export class ReportsService {
               )
               .groupBy(reservations.showtimeId),
           ])
-        : [[], []];
+        : [[], [], []];
 
       const sales = new Map(salesRows.map((row) => [row.showtimeId, row]));
+      const paidByShowtime = new Map(
+        paymentRows.map((row) => [row.showtimeId, row.paid]),
+      );
       const refundedByShowtime = new Map(
         refundRows.map((row) => [row.showtimeId, row.refunded]),
       );
 
       const rows: ShowtimeReport[] = showtimeRows.map((row) => {
         const sale = sales.get(row.id);
-        const revenue = sale?.revenue ?? 0;
+        const revenue = paidByShowtime.get(row.id) ?? 0;
         const refunded = refundedByShowtime.get(row.id) ?? 0;
         return {
           showtimeId: row.id,
           startsAt: row.startsAt,
           movieId: row.movieId,
           movieTitle: row.movieTitle,
+          posterUrl: row.posterUrl,
           screenName: row.screenName,
+          status: row.status,
           capacity: row.capacity,
           seatsSold: row.seatsSold,
           occupancyPct: occupancy(row.seatsSold, row.capacity),
@@ -352,8 +380,11 @@ export class ReportsService {
       totals.revenue += row.revenue;
       totals.refunds += row.refunds;
       totals.netRevenue += row.netRevenue;
-      totals.seatsSold += row.seatsSold;
-      totals.capacity += row.capacity;
+      // A cancelled showing isn't an empty room.
+      if (row.status !== 'cancelled') {
+        totals.seatsSold += row.seatsSold;
+        totals.capacity += row.capacity;
+      }
 
       const date = localDate(row.startsAt, timezone);
       const day = days.get(date) ?? {
@@ -374,11 +405,14 @@ export class ReportsService {
       const movie = moviesById.get(row.movieId) ?? {
         movieId: row.movieId,
         title: row.movieTitle,
+        posterUrl: row.posterUrl,
         ticketsSold: 0,
         revenue: 0,
+        netRevenue: 0,
       };
       movie.ticketsSold += row.ticketsSold;
       movie.revenue += row.revenue;
+      movie.netRevenue += row.netRevenue;
       moviesById.set(row.movieId, movie);
     }
 
@@ -388,7 +422,10 @@ export class ReportsService {
       totals,
       byDay: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
       topMovies: [...moviesById.values()]
-        .sort((a, b) => b.revenue - a.revenue || b.ticketsSold - a.ticketsSold)
+        .sort(
+          (a, b) =>
+            b.netRevenue - a.netRevenue || b.ticketsSold - a.ticketsSold,
+        )
         .slice(0, 10),
     };
   }
