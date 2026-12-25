@@ -90,7 +90,7 @@ describe('periodsIn', () => {
 });
 
 it('marks the axis with round numbers that reach the highest value', () => {
-  expect(axisTicks(87)).toEqual([0, 25, 50, 75, 100]);
+  expect(axisTicks(87)).toEqual([0, 20, 40, 60, 80, 100]);
   expect(axisTicks(1_340_000)).toEqual([0, 500_000, 1_000_000, 1_500_000]);
   expect(axisTicks(3)).toEqual([0, 1, 2, 3]);
   expect(axisTicks(0)).toEqual([0, 1]);

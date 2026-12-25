@@ -6,7 +6,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Longer ranges are drawn by the week, then by the month. */
 const MAX_DAYS = 92;
 const MAX_WEEKS_IN_DAYS = 400;
-const AXIS_STEPS = 4;
+const AXIS_STEPS = 5;
 
 /** Ranges counted back from today. */
 export const RECENT_DAYS = [7, 30, 90] as const;
