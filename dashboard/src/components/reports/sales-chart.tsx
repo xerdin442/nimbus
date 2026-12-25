@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatMoney, formatShortMoney } from '@/lib/money';
 import { axisTicks, formatRange, type Period, type Unit } from '@/lib/reports';
 import { formatDate } from '@/lib/schedule';
@@ -23,8 +23,9 @@ const LABEL_ALL = 14;
 const LABELS = 5;
 /** Labels nearer the right edge than this would stick out. */
 const LABEL_LIMIT = 0.94;
-/** How long the columns take to rise, first to last. */
-const WAVE_MS = 420;
+/** Columns come up one after another, closer together when there are many. */
+const TURN_MS = 90;
+const ALL_TURNS_MS = 1700;
 
 const ticketsText = (tickets: number) =>
   `${tickets.toLocaleString('en')} ${tickets === 1 ? 'ticket' : 'tickets'}`;
@@ -49,6 +50,23 @@ export function SalesChart({
   const [measure, setMeasure] = useState<Measure>('netRevenue');
   const [pointed, setPointed] = useState<number | null>(null);
   const [focused, setFocused] = useState(periods.length - 1);
+  const [isSeen, setSeen] = useState(false);
+  const plot = useRef<HTMLDivElement>(null);
+  const turn = Math.min(TURN_MS, ALL_TURNS_MS / periods.length);
+
+  // The columns wait until someone has scrolled to them.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setSeen(true);
+        observer.disconnect();
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(plot.current!);
+    return () => observer.disconnect();
+  }, []);
 
   const ticks = axisTicks(Math.max(...periods.map((item) => item[measure])));
   const top = ticks.at(-1)!;
@@ -108,7 +126,7 @@ export function SalesChart({
             </span>
           ))}
         </div>
-        <div className="relative h-64">
+        <div ref={plot} className="relative h-64">
           {ticks.map((tick) => (
             <span
               key={tick}
@@ -155,7 +173,8 @@ export function SalesChart({
                     )}
                     style={{
                       height: `${(period[measure] / top) * 100}%`,
-                      animationDelay: `${(index / periods.length) * WAVE_MS}ms`,
+                      animationDelay: `${index * turn}ms`,
+                      animationPlayState: isSeen ? 'running' : 'paused',
                     }}
                   />
                 </button>
