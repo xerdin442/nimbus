@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CURRENCIES } from './types';
+import { CURRENCIES, WEBHOOK_EVENTS } from './types';
 
 const email = z.email('Enter a valid email address');
 const personName = z.string().trim().min(1, 'Enter your name').max(100);
@@ -46,6 +46,7 @@ export const mailConfigSchema = z.object({
   apiKey: z.string().trim().min(1, 'Paste your API key').max(500),
   fromName: z.string().trim().min(1, 'Enter a sender name').max(100),
   fromEmail: email,
+  replyTo: z.union([z.literal(''), email]),
 });
 export type MailConfigForm = z.infer<typeof mailConfigSchema>;
 
@@ -127,3 +128,41 @@ export const movieSchema = z.object({
   trailerUrl: optionalAddress,
 });
 export type MovieForm = z.infer<typeof movieSchema>;
+
+export const cinemaSchema = z.object({
+  name: z.string().trim().min(1, 'Enter your cinema’s name').max(100),
+  notificationEmail: email,
+});
+
+const minutes = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d+$/, 'Enter whole minutes')
+    .refine(
+      (text) => Number(text) >= min && Number(text) <= max,
+      min ? `Between ${min} and ${max} minutes` : `At most ${max} minutes`,
+    );
+export const timingsSchema = z.object({
+  adsMinutes: minutes(0, 60),
+  cleanupMinutes: minutes(0, 120),
+  holdMinutes: minutes(5, 30),
+});
+
+export const socialsSchema = z.object({
+  instagram: optionalAddress,
+  facebook: optionalAddress,
+  tiktok: optionalAddress,
+  twitter: optionalAddress,
+});
+
+export const invitationSchema = z.object({ email });
+
+export const endpointSchema = z.object({
+  url: z.url({
+    protocol: /^https?$/,
+    error: 'Paste a full address that starts with https://',
+  }),
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1, 'Pick at least one event'),
+});
+export type EndpointForm = z.infer<typeof endpointSchema>;
