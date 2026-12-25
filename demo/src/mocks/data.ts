@@ -38,7 +38,7 @@ export const MOVIES: Movie[] = [
     rating: 'PG-13',
     genres: ['Science fiction', 'Adventure'],
     posterUrl: '/posters/dune-part-three.webp',
-    posterFocus: 0.72,
+    posterFocus: 0.7,
   },
   {
     id: 'four',
@@ -49,7 +49,7 @@ export const MOVIES: Movie[] = [
     rating: null,
     genres: ['Drama'],
     posterUrl: '/posters/the-four.webp',
-    posterFocus: 0.152,
+    posterFocus: 0.16,
   },
   {
     id: 'spider-man',
