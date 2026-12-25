@@ -187,7 +187,7 @@ export class BillingWebhooksService {
     await this.notify(orgId, (org) =>
       subscriptionSuspendedEmail({
         orgName: org.name,
-        planName: plan?.name ?? 'Nimbus',
+        plan,
         billingUrl: this.billingUrl(),
       }),
     );
@@ -476,7 +476,8 @@ export class BillingWebhooksService {
     await this.notify(orgId, (org) =>
       subscriptionActiveEmail({
         orgName: org.name,
-        planName: plan?.name ?? 'Nimbus',
+        plan,
+        billingUrl: this.billingUrl(),
         nextPaymentDate,
       }),
     );
@@ -506,7 +507,8 @@ export class BillingWebhooksService {
       await this.notify(orgId, (org) =>
         renewalReminderEmail({
           orgName: org.name,
-          planName: plan?.name ?? 'Nimbus',
+          plan,
+          billingUrl: this.billingUrl(),
           nextPaymentDate,
         }),
       );
@@ -553,9 +555,11 @@ export class BillingWebhooksService {
     });
 
     if (!wasPastDue) {
+      const plan = await this.planById(existing.planId);
       await this.notify(orgId, (org) =>
         paymentFailedEmail({
           orgName: org.name,
+          plan,
           graceEndsAt,
           billingUrl: this.billingUrl(),
         }),
@@ -587,7 +591,8 @@ export class BillingWebhooksService {
     await this.notify(orgId, (org) =>
       subscriptionCancellationScheduledEmail({
         orgName: org.name,
-        planName: plan?.name ?? 'Nimbus',
+        plan,
+        billingUrl: this.billingUrl(),
         accessUntil:
           existing.currentPeriodEnd ?? existing.nextPaymentDate ?? new Date(),
       }),
@@ -618,7 +623,8 @@ export class BillingWebhooksService {
     await this.notify(orgId, (org) =>
       subscriptionCancelledEmail({
         orgName: org.name,
-        planName: plan?.name ?? 'Nimbus',
+        plan,
+        billingUrl: this.billingUrl(),
       }),
     );
   }

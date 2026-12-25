@@ -250,12 +250,14 @@ export class UsageService {
             orgName: org.name,
             used: usage.used,
             limit: usage.limit,
+            hardStop: usage.hardStop,
             billingUrl,
           })
         : ticketUsageWarningEmail({
             orgName: org.name,
             used: usage.used,
             limit: usage.limit,
+            hardStop: usage.hardStop,
             billingUrl,
           });
 

@@ -470,12 +470,23 @@ export class MembersService {
       .where(eq(organizations.id, invitation.organizationId));
 
     try {
+      const locationNames = await this.db.withTenant(
+        { orgId: invitation.organizationId, livemode: true },
+        (tx) =>
+          tx
+            .select({ name: locations.name })
+            .from(locations)
+            .where(inArray(locations.id, invitation.locationIds)),
+      );
+
       await this.platformMail.send(
         invitation.email,
         invitationEmail({
           orgName: context.orgName,
           inviterName: context.inviterName,
           role: invitation.role,
+          locationNames: locationNames.map(({ name }) => name),
+          expiresAt: invitation.expiresAt,
           acceptUrl: `${Secrets.DASHBOARD_URL}/invitations/accept?token=${token}`,
         }),
       );
