@@ -14,19 +14,17 @@ import type {
   SeatLayout,
   SeatType,
   Reservation,
-  SubscriptionStatus,
   User,
   WebhookEndpoint,
 } from '@/lib/types';
+import { type MockBilling, sampleBilling } from './billing';
 import { seedMovies } from './movies';
 import type { ReservationChange } from './reservations';
 import type { MockShowtime } from './showtimes';
 
 export interface MockOrganization extends Organization {
   slug: string;
-  subscription: SubscriptionStatus | null;
-  /** Pro features switched on for this cinema. */
-  features: string[];
+  billing: MockBilling;
   settings: OrganizationSettings;
   /** Test-mode emails from here on go to the notification email. */
   testEmailsSince: string | null;
@@ -254,8 +252,7 @@ export const seedData = (): MockData => ({
       slug: 'lagoon-pictures',
       country: 'NG',
       currency: 'NGN',
-      subscription: null,
-      features: ['tmdb_import', 'reports.export', 'email.branding'],
+      billing: sampleBilling('pro', DEMO_USERS.owner),
       notificationEmail: DEMO_USERS.owner,
       settings: {
         ...DEFAULT_SETTINGS,

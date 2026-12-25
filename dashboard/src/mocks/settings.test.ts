@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import { setAccessToken } from '@/lib/api-client';
+import { request, setAccessToken } from '@/lib/api-client';
 import { DEMO_USERS } from './data';
 import { resetMockData } from './server';
 
@@ -20,6 +20,10 @@ afterEach(() => vi.useRealTimers());
 
 describe('mock settings', () => {
   it('fills the plan’s last place, then turns people away', async () => {
+    await request('/demo/billing', {
+      method: 'POST',
+      body: { sample: 'none' },
+    });
     const invite = (email: string) =>
       api.team.invite({ email, role: 'staff', locationIds: ['loc-lekki'] });
     await expect(invite(DEMO_USERS.staff)).rejects.toMatchObject(

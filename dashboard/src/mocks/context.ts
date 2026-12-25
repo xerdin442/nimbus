@@ -70,14 +70,14 @@ export const requireAllLocations = ({ user }: SignedInContext) => {
   }
 };
 
-export const requireFeature = (context: SignedInContext, key: string) => {
-  requireManager(context);
-  if (!organizationOf(context).features.includes(key)) {
+/** `current` is how many there are already. */
+export const requireBelow = (key: string, limit: number, current: number) => {
+  if (current >= limit) {
     throw new MockError(
       403,
-      'feature_not_in_plan',
-      `Your plan does not include ${key}`,
-      { key },
+      'plan_limit_reached',
+      `Your plan allows ${limit} for ${key}`,
+      { key, limit, current },
     );
   }
 };

@@ -1,0 +1,458 @@
+import type {
+  Currency,
+  Entitlements,
+  Plan,
+  PlanChoice,
+  Subscription,
+} from '@/lib/types';
+import { isLive, moveTo, toRemove } from '@/lib/billing';
+import {
+  id,
+  MockError,
+  now,
+  organizationOf,
+  requireManager,
+  requireOwner,
+  type Route,
+  type SignedInContext,
+} from './context';
+import type { MockData, MockOrganization } from './data';
+
+/** Made-up prices, and the same limits as the API's own plans. */
+const TIERS: Record<
+  'basic' | 'pro',
+  { name: string; monthly: number; annually: number; includes: Entitlements }
+> = {
+  basic: {
+    name: 'Basic',
+    monthly: 2_500_000,
+    annually: 25_000_000,
+    includes: {
+      'locations.max': 3,
+      'screens.max': 15,
+      'members.max': 5,
+      'api_keys.live.max': 2,
+      'webhook_endpoints.live.max': 1,
+      'tickets.monthly': 5_000,
+      'reports.history_days': 90,
+      'reports.export': false,
+      'email.branding': false,
+      tmdb_import: false,
+    },
+  },
+  pro: {
+    name: 'Pro',
+    monthly: 7_500_000,
+    annually: 75_000_000,
+    includes: {
+      'locations.max': 10,
+      'screens.max': 50,
+      'members.max': 25,
+      'api_keys.live.max': 5,
+      'webhook_endpoints.live.max': 3,
+      'tickets.monthly': 50_000,
+      'reports.history_days': 730,
+      'reports.export': true,
+      'email.branding': true,
+      tmdb_import: true,
+    },
+  },
+};
+/** The same whatever the plan. */
+export const TEST_LIMITS = { api_keys: 2, webhook_endpoints: 1 };
+const HARD_STOP_PCT = { basic: 8, pro: 20 };
+const DAY_MS = 24 * 60 * 60_000;
+const GRACE_DAYS = 7;
+/** Paystack's call comes a moment after the payment. */
+const PAYMENT_DELAY_MS = 3500;
+
+const PLANS: Plan[] = (['basic', 'pro'] as const).flatMap((tier) =>
+  (['monthly', 'annually'] as const).map((interval) => ({
+    id: `plan-${tier}-${interval}`,
+    name: `${TIERS[tier].name} ${interval === 'monthly' ? 'monthly' : 'annual'}`,
+    tier,
+    interval,
+    amount: TIERS[tier][interval],
+    currency: 'NGN' satisfies Currency,
+    entitlements: TIERS[tier].includes,
+  })),
+);
+const planOf = (planId: string) => PLANS.find((plan) => plan.id === planId)!;
+
+export type MockSubscription = Omit<Subscription, 'plan'> & { planId: string };
+
+export interface MockBilling {
+  subscription: MockSubscription | null;
+  email: string | null;
+  ticketsSold: number;
+  /** Paid for, but Paystack hasn't said so yet. */
+  checkout: { planId: string; paidAt: string } | null;
+}
+
+export const NO_BILLING: MockBilling = {
+  subscription: null,
+  email: null,
+  ticketsSold: 0,
+  checkout: null,
+};
+
+const after = (at: string, { interval }: Plan): string => {
+  const date = new Date(at);
+  if (interval === 'annually') date.setUTCFullYear(date.getUTCFullYear() + 1);
+  else date.setUTCMonth(date.getUTCMonth() + 1);
+  return date.toISOString();
+};
+
+const daysFrom = (days: number) =>
+  new Date(Date.now() + days * DAY_MS).toISOString();
+
+const startOf = (planId: string, at: string): MockSubscription => {
+  const end = after(at, planOf(planId));
+  return {
+    id: id(),
+    planId,
+    status: 'active',
+    currentPeriodStart: at,
+    currentPeriodEnd: end,
+    nextPaymentDate: end,
+    graceEndsAt: null,
+    startedAt: at,
+    cancelAtPeriodEnd: false,
+    pendingPlanId: null,
+  };
+};
+
+/** Every state billing can be in, to look at in the demo. */
+export const BILLING_SAMPLES = {
+  pro: 'On Pro, all paid',
+  busy: 'Close to the ticket limit',
+  past_due: 'Payment failed',
+  suspended: 'Live sales off',
+  none: 'No plan yet',
+} as const;
+export type BillingSample = keyof typeof BILLING_SAMPLES;
+
+export const sampleBilling = (
+  sample: BillingSample,
+  email: string,
+): MockBilling => {
+  if (sample === 'none') return NO_BILLING;
+  const subscription = startOf('plan-pro-monthly', daysFrom(-12));
+  return {
+    email,
+    checkout: null,
+    ticketsSold: sample === 'busy' ? 43_180 : 15_480,
+    subscription:
+      sample === 'past_due'
+        ? {
+            ...subscription,
+            status: 'past_due',
+            graceEndsAt: daysFrom(GRACE_DAYS - 2),
+          }
+        : sample === 'suspended'
+          ? {
+              ...subscription,
+              status: 'suspended',
+              graceEndsAt: daysFrom(-1),
+            }
+          : subscription,
+  };
+};
+
+const subscriptionOf = ({
+  billing: { subscription },
+}: MockOrganization): Subscription | null => {
+  if (!subscription) return null;
+  const { planId, ...rest } = subscription;
+  return { ...rest, plan: planOf(planId) };
+};
+
+export const requireLivePlan = (context: SignedInContext) => {
+  if (!isLive(subscriptionOf(organizationOf(context)))) {
+    throw new MockError(
+      403,
+      'subscription_inactive',
+      'Live mode needs an active subscription',
+    );
+  }
+};
+
+/** The plan's, or Basic's without one. A move to a smaller plan lowers the limits right away. */
+export const entitlementsOf = (
+  organization: MockOrganization,
+): Entitlements => {
+  const subscription = subscriptionOf(organization);
+  if (!isLive(subscription)) return TIERS.basic.includes;
+  const { plan, pendingPlanId } = subscription;
+  if (!pendingPlanId) return plan.entitlements;
+  const next = planOf(pendingPlanId).entitlements;
+  return Object.fromEntries(
+    Object.entries(plan.entitlements).map(([key, value]) => [
+      key,
+      typeof value === 'number'
+        ? Math.min(value, next[key as keyof Entitlements] as number)
+        : value,
+    ]),
+  ) as unknown as Entitlements;
+};
+
+export const requireFeature = (
+  context: SignedInContext,
+  key: 'tmdb_import' | 'reports.export' | 'email.branding',
+) => {
+  requireManager(context);
+  if (!entitlementsOf(organizationOf(context))[key]) {
+    throw new MockError(
+      403,
+      'feature_not_in_plan',
+      `Your plan does not include ${key}`,
+      { key },
+    );
+  }
+};
+
+/** Lets payments arrive, and periods end or renew. */
+export const settleBilling = ({ organizations }: MockData) => {
+  for (const { billing } of organizations) {
+    const { checkout } = billing;
+    if (
+      checkout &&
+      Date.now() - Date.parse(checkout.paidAt) >= PAYMENT_DELAY_MS
+    ) {
+      billing.subscription = startOf(checkout.planId, checkout.paidAt);
+      billing.checkout = null;
+      billing.ticketsSold = 0;
+    }
+
+    let current = billing.subscription;
+    while (
+      current?.status === 'active' &&
+      Date.parse(current.currentPeriodEnd!) <= Date.now()
+    ) {
+      const end = current.currentPeriodEnd!;
+      if (current.cancelAtPeriodEnd && !current.pendingPlanId) {
+        current = { ...current, status: 'cancelled', cancelAtPeriodEnd: false };
+      } else {
+        const { startedAt } = current;
+        current = {
+          ...startOf(current.pendingPlanId ?? current.planId, end),
+          startedAt,
+        };
+        billing.ticketsSold = 0;
+      }
+      billing.subscription = current;
+    }
+  }
+};
+
+/** Usage months follow the day the plan started, even on a yearly plan. */
+const monthStart = (startedAt: string): string => {
+  const start = new Date(startedAt);
+  for (;;) {
+    const next = new Date(start);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    if (next.getTime() > Date.now()) return start.toISOString();
+    start.setTime(next.getTime());
+  }
+};
+
+const usageOf = (context: SignedInContext) => {
+  const { data } = context;
+  const organization = organizationOf(context);
+  const own = <T extends { organizationId: string }>(items: T[]) =>
+    items.filter((item) => item.organizationId === organization.id);
+  const { subscription, ticketsSold } = organization.billing;
+  const limit = entitlementsOf(organization)['tickets.monthly'];
+  const tier = subscription ? planOf(subscription.planId).tier : 'basic';
+
+  return {
+    locations: own(data.locations).filter((item) => !item.archivedAt).length,
+    screens: own(data.screens).filter((item) => !item.archivedAt).length,
+    staff: {
+      members: own(data.users).length,
+      pendingInvites: own(data.invitations).length,
+    },
+    liveApiKeys: own(data.apiKeys).filter(
+      (key) => key.livemode && !key.revokedAt,
+    ).length,
+    liveWebhookEndpoints: own(data.webhookEndpoints).filter(
+      ({ mode, enabled }) => mode === 'live' && enabled,
+    ).length,
+    tickets: {
+      used: ticketsSold,
+      limit,
+      hardStop: Math.floor(
+        limit * (1 + HARD_STOP_PCT[tier as 'basic' | 'pro'] / 100),
+      ),
+      periodStart: monthStart(subscription?.startedAt ?? now()),
+    },
+  };
+};
+
+const conflict = (code: string, message: string, details?: object) =>
+  new MockError(409, code, message, details as Record<string, unknown>);
+
+const checkoutFor = (organization: MockOrganization, planId: string) => {
+  organization.billing = {
+    ...organization.billing,
+    checkout: { planId, paidAt: now() },
+  };
+  const reference = `nmb-sub-${id().slice(0, 8)}`;
+  return {
+    data: {
+      reference,
+      // Straight back to the page Paystack returns to, since the demo never leaves the browser.
+      authorizationUrl: `/billing?reference=${reference}`,
+    },
+  };
+};
+
+const chosen = ({ body }: SignedInContext) => {
+  const choice = body as PlanChoice;
+  const plan = PLANS.find(({ id: planId }) => planId === choice.planId);
+  if (!plan) throw new MockError(404, 'NotFound', 'Plan not found');
+  return { plan, email: choice.billingEmail };
+};
+
+const currentOf = (organization: MockOrganization) => {
+  const subscription = subscriptionOf(organization);
+  if (!isLive(subscription)) {
+    throw conflict('subscription_not_active', 'This plan isn’t active');
+  }
+  return subscription;
+};
+
+const ownBilling = (context: SignedInContext) => {
+  requireOwner(context);
+  return organizationOf(context);
+};
+
+export const billingRoutes: Route<SignedInContext>[] = [
+  // Not in the API: shows billing in another state while trying the demo.
+  [
+    'POST',
+    /^\/demo\/billing$/,
+    (context) => {
+      ownBilling(context).billing = sampleBilling(
+        (context.body as { sample: BillingSample }).sample,
+        context.user.email,
+      );
+      return { status: 204 };
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/billing$/,
+    (context) => {
+      const organization = ownBilling(context);
+      return {
+        data: {
+          plans: PLANS,
+          subscription: subscriptionOf(organization),
+          entitlements: entitlementsOf(organization),
+          usage: usageOf(context),
+          billingEmail: organization.billing.email,
+        },
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/billing\/(subscribe|upgrade)$/,
+    (context) => {
+      const organization = ownBilling(context);
+      const { plan, email } = chosen(context);
+      const subscription = subscriptionOf(organization);
+      if (context.params[0] === 'subscribe') {
+        if (isLive(subscription)) {
+          throw conflict('subscription_exists', 'You already have a plan');
+        }
+      } else if (moveTo(plan, currentOf(organization)) !== 'upgrade') {
+        throw conflict(
+          'not_an_upgrade',
+          'Choose a plan above your current one',
+        );
+      }
+      const billingEmail = email ?? organization.billing.email;
+      if (!billingEmail) {
+        throw new MockError(
+          400,
+          'billing_email_required',
+          'Add a billing email first',
+        );
+      }
+      organization.billing = { ...organization.billing, email: billingEmail };
+      return { ...checkoutFor(organization, plan.id), status: 201 };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/billing\/downgrade$/,
+    (context) => {
+      const organization = ownBilling(context);
+      const { plan } = chosen(context);
+      const current = currentOf(organization);
+      if (moveTo(plan, current) !== 'downgrade') {
+        throw conflict(
+          'not_a_downgrade',
+          'Choose a plan below your current one',
+        );
+      }
+      if (current.pendingPlanId) {
+        throw conflict('plan_change_pending', 'A change is already on its way');
+      }
+      const violations = toRemove(usageOf(context), plan.entitlements);
+      if (violations.length) {
+        throw conflict(
+          'downgrade_blocked',
+          'Remove a few things until you fit the smaller plan',
+          { violations },
+        );
+      }
+      const subscription = organization.billing.subscription!;
+      subscription.pendingPlanId = plan.id;
+      subscription.cancelAtPeriodEnd = true;
+      return {
+        status: 201,
+        data: { pendingPlanId: plan.id, startsAt: current.nextPaymentDate },
+      };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/billing\/cancel$/,
+    (context) => {
+      const organization = ownBilling(context);
+      currentOf(organization);
+      organization.billing.subscription!.cancelAtPeriodEnd = true;
+      return { data: { cancelAtPeriodEnd: true } };
+    },
+  ],
+  [
+    'POST',
+    /^\/dashboard\/billing\/pay-now$/,
+    (context) => {
+      const organization = ownBilling(context);
+      const { subscription } = organization.billing;
+      if (
+        subscription?.status !== 'past_due' &&
+        subscription?.status !== 'suspended'
+      ) {
+        throw conflict('subscription_current', 'Your plan is already paid for');
+      }
+      return checkoutFor(organization, subscription.planId);
+    },
+  ],
+  [
+    'GET',
+    /^\/dashboard\/billing\/manage-link$/,
+    (context) => {
+      ownBilling(context);
+      throw new MockError(
+        400,
+        'demo_only',
+        'This opens Paystack’s page for changing your card, which the demo doesn’t have.',
+      );
+    },
+  ],
+];

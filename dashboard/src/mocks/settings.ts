@@ -14,12 +14,19 @@ import {
   now,
   organizationOf,
   pageOf,
-  requireFeature,
+  requireBelow,
   requireManager,
   requireOwner,
   type Route,
   type SignedInContext,
 } from './context';
+import {
+  billingRoutes,
+  entitlementsOf,
+  requireLivePlan,
+  requireFeature,
+  TEST_LIMITS,
+} from './billing';
 import type { MockPaymentConfig } from './data';
 import { canRetry, emailsFor, previewEmail } from './emails';
 import { deliveriesFor } from './webhooks';
@@ -27,25 +34,12 @@ import { deliveriesFor } from './webhooks';
 const INVITATION_MS = 7 * 24 * 60 * 60_000;
 /** Paystack's call comes a moment after the payment. */
 const WEBHOOK_DELAY_MS = 3500;
-/** The Basic plan's, which test mode always uses. */
-const LIMITS = { members: 5, api_keys: 2, webhook_endpoints: 1 } as const;
 const VERIFICATION_AMOUNTS = {
   NGN: 50_000,
   GHS: 1_000,
   ZAR: 1_000,
   KES: 10_000,
   USD: 100,
-};
-
-const requireBelow = (key: string, limit: number, current: number) => {
-  if (current >= limit) {
-    throw new MockError(
-      403,
-      'plan_limit_reached',
-      `Your plan allows ${limit} for ${key}`,
-      { key, limit, current },
-    );
-  }
 };
 
 const refreshVerification = (context: SignedInContext) => {
@@ -131,19 +125,20 @@ const keysOf = ({ data, user, mode }: SignedInContext) =>
       key.livemode === (mode === 'live'),
   );
 
+const limitOf = (
+  context: SignedInContext,
+  kind: 'api_keys' | 'webhook_endpoints',
+) =>
+  context.mode === 'live'
+    ? entitlementsOf(organizationOf(context))[`${kind}.live.max`]
+    : TEST_LIMITS[kind];
+
 const requireLive = (context: SignedInContext) => {
   if (context.mode === 'test') return;
-  const { verification, subscription } = organizationOf(context);
-  if (!verification.isVerified) {
+  if (!organizationOf(context).verification.isVerified) {
     throw new MockError(403, 'org_not_verified', 'Live mode isn’t open yet');
   }
-  if (!subscription) {
-    throw new MockError(
-      403,
-      'subscription_inactive',
-      'Live mode needs an active subscription',
-    );
-  }
+  requireLivePlan(context);
 };
 
 const makeKey = (context: SignedInContext, type: ApiKeyType) => {
@@ -277,23 +272,7 @@ export const settingsRoutes: Route<SignedInContext>[] = [
     },
   ]),
 
-  [
-    'GET',
-    /^\/dashboard\/billing$/,
-    (context) => {
-      requireOwner(context);
-      const { subscription, features } = organizationOf(context);
-      return {
-        data: {
-          subscription: subscription && { status: subscription },
-          entitlements: {
-            'members.max': LIMITS.members,
-            'email.branding': features.includes('email.branding'),
-          },
-        },
-      };
-    },
-  ],
+  ...billingRoutes,
 
   [
     'GET',
@@ -327,7 +306,7 @@ export const settingsRoutes: Route<SignedInContext>[] = [
       );
       requireBelow(
         'members.max',
-        LIMITS.members,
+        entitlementsOf(organizationOf(context))['members.max'],
         colleagues(context).length + waiting.length,
       );
       const address = email.toLowerCase();
@@ -554,7 +533,7 @@ export const settingsRoutes: Route<SignedInContext>[] = [
       requireLive(context);
       requireBelow(
         `api_keys.${context.mode}.max`,
-        LIMITS.api_keys,
+        limitOf(context, 'api_keys'),
         keysOf(context).filter(({ revokedAt }) => !revokedAt).length,
       );
       return makeKey(context, (context.body as { type: ApiKeyType }).type);
@@ -591,7 +570,7 @@ export const settingsRoutes: Route<SignedInContext>[] = [
     (context) => {
       requireBelow(
         `webhook_endpoints.${context.mode}.max`,
-        LIMITS.webhook_endpoints,
+        limitOf(context, 'webhook_endpoints'),
         endpointsOf(context).length,
       );
       const endpoint = {
