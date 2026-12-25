@@ -125,14 +125,21 @@ const buildShowtime = (id: string): Showtime => {
   if (!movie || !time || !LOCATIONS.some((item) => item.id === locationId)) {
     throw new MockError(404, 'not_found');
   }
-  const { title, runtimeMinutes, rating, posterUrl } = movie;
+  const { title, runtimeMinutes, rating, posterUrl, posterFocus } = movie;
   const showtime: Showtime = {
     id,
     locationId,
     startsAt: new Date(`${date}T${time}:00+01:00`).toISOString(),
     prices: PRICES,
     currency: CURRENCY,
-    movie: { id: movieId, title, runtimeMinutes, rating, posterUrl },
+    movie: {
+      id: movieId,
+      title,
+      runtimeMinutes,
+      rating,
+      posterUrl,
+      posterFocus,
+    },
     screen: SCREENS[hash(`${movieId}${date}`) % SCREENS.length],
     seats: { available: 0, held: 0, sold: 0 },
   };

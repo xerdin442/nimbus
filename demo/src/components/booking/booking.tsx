@@ -248,6 +248,7 @@ function Steps({
                 picked={picked}
                 party={party}
                 posterUrl={movie.posterUrl}
+                posterFocus={movie.posterFocus}
                 onPick={(next) => {
                   pay.reset();
                   setChosenIds(next.map(({ id }) => id));

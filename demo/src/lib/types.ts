@@ -18,6 +18,8 @@ export interface Movie {
   rating: string | null;
   genres: string[];
   posterUrl: string | null;
+  /** The height on the poster that the seat page's screen centres on, from 0 to 1. Nimbus doesn't send it. */
+  posterFocus?: number;
 }
 
 export interface Showtime {
@@ -29,7 +31,7 @@ export interface Showtime {
   currency: string;
   movie: Pick<
     Movie,
-    'id' | 'title' | 'runtimeMinutes' | 'rating' | 'posterUrl'
+    'id' | 'title' | 'runtimeMinutes' | 'rating' | 'posterUrl' | 'posterFocus'
   >;
   screen: { id: string; name: string; format: string | null };
   seats: { available: number; held: number; sold: number };

@@ -27,6 +27,7 @@ export const MOVIES: Movie[] = [
     rating: 'PG-13',
     genres: ['Action', 'Science fiction'],
     posterUrl: '/posters/avengers-doomsday.webp',
+    posterFocus: 0.13,
   },
   {
     id: 'dune',
@@ -37,6 +38,7 @@ export const MOVIES: Movie[] = [
     rating: 'PG-13',
     genres: ['Science fiction', 'Adventure'],
     posterUrl: '/posters/dune-part-three.webp',
+    posterFocus: 0.72,
   },
   {
     id: 'four',
@@ -47,6 +49,7 @@ export const MOVIES: Movie[] = [
     rating: null,
     genres: ['Drama'],
     posterUrl: '/posters/the-four.webp',
+    posterFocus: 0.152,
   },
   {
     id: 'spider-man',
@@ -57,6 +60,7 @@ export const MOVIES: Movie[] = [
     rating: 'PG-13',
     genres: ['Action', 'Adventure'],
     posterUrl: '/posters/spider-man-brand-new-day.webp',
+    posterFocus: 0.35,
   },
   {
     id: 'odyssey',
@@ -67,6 +71,7 @@ export const MOVIES: Movie[] = [
     rating: 'R',
     genres: ['Adventure', 'Drama'],
     posterUrl: '/posters/the-odyssey.webp',
+    posterFocus: 0.25,
   },
   {
     id: 'immortal-man',
@@ -77,6 +82,7 @@ export const MOVIES: Movie[] = [
     rating: 'R',
     genres: ['Crime', 'Drama'],
     posterUrl: '/posters/the-immortal-man.webp',
+    posterFocus: 0.115,
   },
 ];
 

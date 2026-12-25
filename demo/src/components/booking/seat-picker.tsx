@@ -10,6 +10,10 @@ import { SEAT_NAMES, SeatShape } from './seat-shape';
 /** One cell is one unit wide in the drawing. Rows are labelled at both sides, below the screen. */
 const LABEL = 1.4;
 const TOP = 3.7;
+/** The middle of the screen. */
+const SCREEN_MIDDLE = 1.6;
+/** Faces sit in the upper half of most posters. */
+const DEFAULT_FOCUS = 0.33;
 /** Room for a fingertip. */
 const MIN_CELL_PX = 30;
 const MAX_CELL_PX = 46;
@@ -83,8 +87,17 @@ const PickerSeat = memo(function PickerSeat({
 });
 
 /** The cinema screen, curved and showing the film. */
-function Screen({ width, posterUrl }: { width: number; posterUrl?: string }) {
+function Screen({
+  width,
+  posterUrl,
+  posterFocus = DEFAULT_FOCUS,
+}: {
+  width: number;
+  posterUrl?: string;
+  posterFocus?: number;
+}) {
   const [left, right] = [width * 0.12, width * 0.88];
+  const posterHeight = (right - left) * 1.5;
   return (
     <>
       <clipPath id="screen">
@@ -98,10 +111,9 @@ function Screen({ width, posterUrl }: { width: number; posterUrl?: string }) {
           <image
             href={posterUrl}
             x={left}
-            // Faces sit in the upper half of most posters.
-            y={-0.32 * (right - left)}
+            y={SCREEN_MIDDLE - posterFocus * posterHeight}
             width={right - left}
-            height={(right - left) * 1.5}
+            height={posterHeight}
             preserveAspectRatio="xMidYMid slice"
           />
         )}
@@ -134,12 +146,14 @@ export function SeatPicker({
   picked,
   party,
   posterUrl,
+  posterFocus,
   onPick,
 }: {
   layout: SeatMap;
   picked: Seat[];
   party: number;
   posterUrl: string | null;
+  posterFocus?: number;
   onPick: (seats: Seat[]) => void;
 }) {
   const { rows, columns, seats, currency } = layout;
@@ -266,7 +280,11 @@ export function SeatPicker({
         }
         onBlur={() => setShowCursor(false)}
       >
-        <Screen width={width} posterUrl={posterUrl ?? undefined} />
+        <Screen
+          width={width}
+          posterUrl={posterUrl ?? undefined}
+          posterFocus={posterFocus}
+        />
         {seats.map((seat) => (
           <PickerSeat
             key={seat.id}
