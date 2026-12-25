@@ -45,6 +45,10 @@ const TONES: Record<EmailStatus, Tone> = {
   skipped: 'over',
 };
 
+/** The email is a page of its own, always on white, so the app's scrollbar doesn't reach it. */
+const EMAIL_SCROLLBAR =
+  '<style>html{scrollbar-width:thin;scrollbar-color:#6f8f8b transparent}</style>';
+
 function EmailRow({
   email,
   mode,
@@ -131,7 +135,7 @@ function Preview({ email, mode }: { email: EmailDelivery; mode: Mode }) {
           <iframe
             title="The email"
             sandbox=""
-            srcDoc={html}
+            srcDoc={html + EMAIL_SCROLLBAR}
             className="h-[min(26rem,55dvh)] w-full rounded-lg bg-white p-3"
           />
         )}
