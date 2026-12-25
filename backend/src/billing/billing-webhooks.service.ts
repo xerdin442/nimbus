@@ -850,6 +850,6 @@ export class BillingWebhooksService {
   }
 
   private billingUrl(): string {
-    return `${Secrets.DASHBOARD_URL.replace(/\/+$/, '')}/billing`;
+    return `${Secrets.DASHBOARD_URL}/billing`;
   }
 }

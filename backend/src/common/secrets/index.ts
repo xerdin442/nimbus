@@ -41,7 +41,7 @@ export const Secrets: SecretsConfig = {
   RATE_LIMITING_PER_MINUTE: getNumber('RATE_LIMITING_PER_MINUTE'),
   EMAIL_ALERT_DELAY_MS: getNumber('EMAIL_ALERT_DELAY_MS'),
   API_URL: getString('API_URL').replace(/\/+$/, ''),
-  DASHBOARD_URL: getString('DASHBOARD_URL'),
+  DASHBOARD_URL: getString('DASHBOARD_URL').replace(/\/+$/, ''),
   JWT_SECRET: getString('JWT_SECRET'),
   ENCRYPTION_KEY: getString('ENCRYPTION_KEY'),
   PLATFORM_MAIL_DRIVER: getOneOf('PLATFORM_MAIL_DRIVER', ['resend', 'log']),

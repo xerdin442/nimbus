@@ -450,7 +450,7 @@ export class BillingService {
   }
 
   private callbackUrl(reference: string): string {
-    const base = Secrets.DASHBOARD_URL.replace(/\/+$/, '');
+    const base = Secrets.DASHBOARD_URL;
     return `${base}/billing?reference=${encodeURIComponent(reference)}`;
   }
 }
