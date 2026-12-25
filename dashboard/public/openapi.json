@@ -1,0 +1,3557 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/locations": {
+      "get": {
+        "description": "The cinema’s open locations, in name order.",
+        "operationId": "listLocations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The locations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Location"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List locations",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/movies": {
+      "get": {
+        "description": "Every movie the cinema has added, newest first, whether or not it’s showing.",
+        "operationId": "listMovies",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many to send back.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of movies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Movie"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List movies",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/locations/{locationId}/showtimes": {
+      "get": {
+        "description": "One day’s published showtimes at a location, earliest first. Showtimes that have already started are included.",
+        "operationId": "listShowtimes",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "7d0c5b0e-3f43-4c0b-9a53-1b2f6a0c8e01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "A day in the location’s time zone. Today if left out.",
+            "schema": {
+              "format": "date",
+              "example": "2027-01-15",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The day’s showtimes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Showtime"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List showtimes",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/locations/{locationId}/movies": {
+      "get": {
+        "description": "Movies with a showtime still to come at a location, in title order.",
+        "operationId": "listLocationMovies",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "7d0c5b0e-3f43-4c0b-9a53-1b2f6a0c8e01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The movies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Movie"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List movies now showing",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/showtimes/{id}": {
+      "get": {
+        "description": "One published showtime, with its prices and how many seats are left.",
+        "operationId": "getShowtime",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The showtime.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Showtime"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a showtime",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/showtimes/{id}/seats": {
+      "get": {
+        "description": "Every seat for a showtime: where to draw it, what it costs and whether it’s free. You send these seat ids when you reserve.",
+        "operationId": "getSeatMap",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The seat map.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SeatMap"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the seat map",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
+    "/tickets/{id}/qr": {
+      "get": {
+        "description": "A PNG image of the QR code that staff scan at the door.",
+        "operationId": "getTicketQr",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "e4c2a096-8f7d-4b5c-a3e1-9f0d2b4c6e06",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A publishable key was used where only a secret key works.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "secret_key_required": {
+                    "summary": "A publishable key was used where only a secret key works.",
+                    "value": {
+                      "error": {
+                        "code": "secret_key_required",
+                        "message": "This endpoint requires a secret key; never use it from a browser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a ticket’s QR code",
+        "tags": [
+          "Tickets"
+        ]
+      }
+    },
+    "/reservations": {
+      "post": {
+        "description": "Holds the seats while the customer pays. You get all of them or none. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.",
+        "operationId": "createReservation",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Any text up to 255 characters, new for each booking step. Send the same one when you retry.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "booking-1042-hold"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewReservation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The reservation, waiting to be paid for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Reservation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A publishable key was used where only a secret key works. The cinema has sold every live ticket its plan allows this month.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "secret_key_required": {
+                    "summary": "A publishable key was used where only a secret key works.",
+                    "value": {
+                      "error": {
+                        "code": "secret_key_required",
+                        "message": "This endpoint requires a secret key; never use it from a browser"
+                      }
+                    }
+                  },
+                  "ticket_quota_exceeded": {
+                    "summary": "The cinema has sold every live ticket its plan allows this month.",
+                    "value": {
+                      "error": {
+                        "code": "ticket_quota_exceeded",
+                        "message": "Your plan allows 5400 live tickets this month"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone else has at least one of the seats, so none were held. `details.seatIds` lists them. The showtime has started or was cancelled. The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "seats_unavailable": {
+                    "summary": "Someone else has at least one of the seats, so none were held. `details.seatIds` lists them.",
+                    "value": {
+                      "error": {
+                        "code": "seats_unavailable",
+                        "message": "One or more seats are no longer available",
+                        "details": {
+                          "seatIds": [
+                            "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "showtime_not_bookable": {
+                    "summary": "The showtime has started or was cancelled.",
+                    "value": {
+                      "error": {
+                        "code": "showtime_not_bookable",
+                        "message": "Ticket sales for this showtime has closed"
+                      }
+                    }
+                  },
+                  "request_in_progress": {
+                    "summary": "The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
+                    "value": {
+                      "error": {
+                        "code": "request_in_progress",
+                        "message": "A request with this Idempotency-Key is still being processed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "This `Idempotency-Key` was already used for a different request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "summary": "This `Idempotency-Key` was already used for a different request.",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_key_reused",
+                        "message": "This Idempotency-Key was used for a different request"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Paystack isn’t connected in this mode, or it can’t be reached right now. The status is 502 when Paystack didn’t answer. The cinema hasn’t finished connecting Paystack, so it can’t sell online yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "payment_provider_unavailable": {
+                    "summary": "Paystack isn’t connected in this mode, or it can’t be reached right now. The status is 502 when Paystack didn’t answer.",
+                    "value": {
+                      "error": {
+                        "code": "payment_provider_unavailable",
+                        "message": "Online booking is temporarily unavailable"
+                      }
+                    }
+                  },
+                  "payment_webhook_not_verified": {
+                    "summary": "The cinema hasn’t finished connecting Paystack, so it can’t sell online yet.",
+                    "value": {
+                      "error": {
+                        "code": "payment_webhook_not_verified",
+                        "message": "Online payments cannot start until webhook verification is complete"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reserve seats",
+        "tags": [
+          "Reservations"
+        ]
+      }
+    },
+    "/reservations/{id}": {
+      "get": {
+        "description": "Its status, seats and, once it’s paid for, its tickets.",
+        "operationId": "getReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reservation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Reservation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A publishable key was used where only a secret key works.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "secret_key_required": {
+                    "summary": "A publishable key was used where only a secret key works.",
+                    "value": {
+                      "error": {
+                        "code": "secret_key_required",
+                        "message": "This endpoint requires a secret key; never use it from a browser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a reservation",
+        "tags": [
+          "Reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/checkout": {
+      "post": {
+        "description": "Opens a Paystack payment for the total. Send the customer to `authorizationUrl`. If they come back without paying, call this again while the seats are still held.",
+        "operationId": "startCheckout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05",
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Any text up to 255 characters, new for each booking step. Send the same one when you retry.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "example": "booking-1042-hold"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCheckout"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where to send the customer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Checkout"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A publishable key was used where only a secret key works.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "secret_key_required": {
+                    "summary": "A publishable key was used where only a secret key works.",
+                    "value": {
+                      "error": {
+                        "code": "secret_key_required",
+                        "message": "This endpoint requires a secret key; never use it from a browser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The hold ran out, or the reservation is already paid or cancelled. The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "reservation_not_payable": {
+                    "summary": "The hold ran out, or the reservation is already paid or cancelled.",
+                    "value": {
+                      "error": {
+                        "code": "reservation_not_payable",
+                        "message": "The hold on these seats has expired; create a new reservation"
+                      }
+                    }
+                  },
+                  "request_in_progress": {
+                    "summary": "The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
+                    "value": {
+                      "error": {
+                        "code": "request_in_progress",
+                        "message": "A request with this Idempotency-Key is still being processed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "This `Idempotency-Key` was already used for a different request. Paystack turned the payment down. The message is Paystack’s own.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "idempotency_key_reused": {
+                    "summary": "This `Idempotency-Key` was already used for a different request.",
+                    "value": {
+                      "error": {
+                        "code": "idempotency_key_reused",
+                        "message": "This Idempotency-Key was used for a different request"
+                      }
+                    }
+                  },
+                  "payment_provider_rejected": {
+                    "summary": "Paystack turned the payment down. The message is Paystack’s own.",
+                    "value": {
+                      "error": {
+                        "code": "payment_provider_rejected",
+                        "message": "Invalid Email Address Passed"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Paystack isn’t connected in this mode, or it can’t be reached right now. The status is 502 when Paystack didn’t answer. The cinema hasn’t finished connecting Paystack, so it can’t sell online yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "payment_provider_unavailable": {
+                    "summary": "Paystack isn’t connected in this mode, or it can’t be reached right now. The status is 502 when Paystack didn’t answer.",
+                    "value": {
+                      "error": {
+                        "code": "payment_provider_unavailable",
+                        "message": "Online booking is temporarily unavailable"
+                      }
+                    }
+                  },
+                  "payment_webhook_not_verified": {
+                    "summary": "The cinema hasn’t finished connecting Paystack, so it can’t sell online yet.",
+                    "value": {
+                      "error": {
+                        "code": "payment_webhook_not_verified",
+                        "message": "Online payments cannot start until webhook verification is complete"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start payment",
+        "tags": [
+          "Reservations"
+        ]
+      }
+    },
+    "/reservations/{id}/cancel": {
+      "post": {
+        "description": "Puts an unpaid reservation’s seats back on sale straight away.",
+        "operationId": "cancelReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cancelled reservation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Reservation"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A publishable key was used where only a secret key works.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "secret_key_required": {
+                    "summary": "A publishable key was used where only a secret key works.",
+                    "value": {
+                      "error": {
+                        "code": "secret_key_required",
+                        "message": "This endpoint requires a secret key; never use it from a browser"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Only an unpaid reservation can be cancelled. Paid ones are refunded from the dashboard.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "reservation_not_cancellable": {
+                    "summary": "Only an unpaid reservation can be cancelled. Paid ones are refunded from the dashboard.",
+                    "value": {
+                      "error": {
+                        "code": "reservation_not_cancellable",
+                        "message": "Confirmed reservations are refunded, not cancelled"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a reservation",
+        "tags": [
+          "Reservations"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Nimbus API",
+    "description": "Sell your cinema’s tickets on your own website.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Catalogue",
+      "description": "What’s on, where, and which seats are free."
+    },
+    {
+      "name": "Reservations",
+      "description": "Hold seats, take payment and cancel."
+    },
+    {
+      "name": "Tickets",
+      "description": "What the customer shows at the door."
+    }
+  ],
+  "servers": [
+    {
+      "url": "{host}/api/v1",
+      "variables": {
+        "host": {
+          "default": "https://api.nimbus.example",
+          "description": "Where Nimbus is hosted."
+        }
+      }
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "A secret key, or a publishable key for the catalogue."
+      }
+    },
+    "schemas": {
+      "Location": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7d0c5b0e-3f43-4c0b-9a53-1b2f6a0c8e01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Lagoon Lekki"
+          },
+          "address": {
+            "type": "string",
+            "example": "12 Admiralty Way"
+          },
+          "city": {
+            "type": "string",
+            "example": "Lagos"
+          },
+          "timezone": {
+            "type": "string",
+            "example": "Africa/Lagos",
+            "description": "Use this to show showtimes in the cinema’s local time."
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+2342013300000"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "city",
+          "timezone",
+          "phone"
+        ]
+      },
+      "PageMeta": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "example": 1
+          },
+          "page": {
+            "type": "integer",
+            "example": 1
+          },
+          "limit": {
+            "type": "integer",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "integer",
+            "example": 1
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": false
+          },
+          "hasPrevPage": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "limit",
+          "totalPages",
+          "hasNextPage",
+          "hasPrevPage"
+        ]
+      },
+      "Movie": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2f9e4a6c-0d1b-4b7e-8c35-6a7d9e0f1b02"
+          },
+          "title": {
+            "type": "string",
+            "example": "The Four: No One Fights Alone"
+          },
+          "synopsis": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Esosa and three loyal friends leave home for the city."
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "example": 135
+          },
+          "rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "15",
+            "description": "The cinema’s own wording, such as `PG-13` or `15`."
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "English"
+          },
+          "genres": {
+            "example": [
+              "Drama"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "posterUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "https://example.com/posters/the-four.jpg"
+          },
+          "trailerUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "https://example.com/trailers/the-four"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "synopsis",
+          "runtimeMinutes",
+          "rating",
+          "language",
+          "genres",
+          "posterUrl",
+          "trailerUrl"
+        ]
+      },
+      "ShowtimeMovie": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2f9e4a6c-0d1b-4b7e-8c35-6a7d9e0f1b02"
+          },
+          "title": {
+            "type": "string",
+            "example": "The Four: No One Fights Alone"
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "example": 135
+          },
+          "rating": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "15"
+          },
+          "posterUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "https://example.com/posters/the-four.jpg"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "runtimeMinutes",
+          "rating",
+          "posterUrl"
+        ]
+      },
+      "ShowtimeScreen": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "5a1d8c3e-7b2f-4e6a-9d04-3c5b7a9e2f03"
+          },
+          "name": {
+            "type": "string",
+            "example": "Screen 2"
+          },
+          "format": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "IMAX"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "format"
+        ]
+      },
+      "SeatCounts": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "integer",
+            "example": 41
+          },
+          "held": {
+            "type": "integer",
+            "example": 2,
+            "description": "Being paid for right now."
+          },
+          "sold": {
+            "type": "integer",
+            "example": 21
+          }
+        },
+        "required": [
+          "available",
+          "held",
+          "sold"
+        ]
+      },
+      "Showtime": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "7d0c5b0e-3f43-4c0b-9a53-1b2f6a0c8e01"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-15T18:30:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-15T21:00:00.000Z",
+            "description": "When the movie finishes, with adverts included."
+          },
+          "prices": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "example": {
+              "standard": 400000,
+              "vip": 800000
+            },
+            "description": "Price per seat type on this screen. In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "movie": {
+            "$ref": "#/components/schemas/ShowtimeMovie"
+          },
+          "screen": {
+            "$ref": "#/components/schemas/ShowtimeScreen"
+          },
+          "seats": {
+            "$ref": "#/components/schemas/SeatCounts"
+          }
+        },
+        "required": [
+          "id",
+          "locationId",
+          "startsAt",
+          "endsAt",
+          "prices",
+          "currency",
+          "movie",
+          "screen",
+          "seats"
+        ]
+      },
+      "Seat": {
+        "type": "object",
+        "properties": {
+          "rowLabel": {
+            "type": "string",
+            "example": "C"
+          },
+          "number": {
+            "type": "integer",
+            "example": 4
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "vip",
+              "couple",
+              "wheelchair"
+            ],
+            "example": "standard"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11",
+            "description": "Belongs to this showtime only."
+          },
+          "gridRow": {
+            "type": "integer",
+            "example": 2,
+            "description": "Where to draw the seat, counted from 0 at the front."
+          },
+          "gridColumn": {
+            "type": "integer",
+            "example": 3,
+            "description": "Counted from 0 at the left."
+          },
+          "price": {
+            "type": "integer",
+            "example": 400000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "available": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when it’s sold, or held by someone paying."
+          }
+        },
+        "required": [
+          "rowLabel",
+          "number",
+          "type",
+          "id",
+          "gridRow",
+          "gridColumn",
+          "price",
+          "available"
+        ]
+      },
+      "SeatMap": {
+        "type": "object",
+        "properties": {
+          "showtimeId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04"
+          },
+          "rows": {
+            "type": "integer",
+            "example": 8,
+            "description": "Height of the grid. Cells with no seat are gaps and aisles."
+          },
+          "columns": {
+            "type": "integer",
+            "example": 9
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Seat"
+            }
+          }
+        },
+        "required": [
+          "showtimeId",
+          "rows",
+          "columns",
+          "currency",
+          "seats"
+        ]
+      },
+      "ReservedSeat": {
+        "type": "object",
+        "properties": {
+          "rowLabel": {
+            "type": "string",
+            "example": "C"
+          },
+          "number": {
+            "type": "integer",
+            "example": 4
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "vip",
+              "couple",
+              "wheelchair"
+            ],
+            "example": "standard"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11",
+            "description": "Belongs to this showtime only."
+          },
+          "gridRow": {
+            "type": "integer",
+            "example": 2,
+            "description": "Where to draw the seat, counted from 0 at the front."
+          },
+          "gridColumn": {
+            "type": "integer",
+            "example": 3,
+            "description": "Counted from 0 at the left."
+          },
+          "price": {
+            "type": "integer",
+            "example": 400000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          }
+        },
+        "required": [
+          "rowLabel",
+          "number",
+          "type",
+          "id",
+          "gridRow",
+          "gridColumn",
+          "price"
+        ]
+      },
+      "TypedSeatLabel": {
+        "type": "object",
+        "properties": {
+          "rowLabel": {
+            "type": "string",
+            "example": "C"
+          },
+          "number": {
+            "type": "integer",
+            "example": 4
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "vip",
+              "couple",
+              "wheelchair"
+            ],
+            "example": "standard"
+          }
+        },
+        "required": [
+          "rowLabel",
+          "number",
+          "type"
+        ]
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e4c2a096-8f7d-4b5c-a3e1-9f0d2b4c6e06"
+          },
+          "code": {
+            "type": "string",
+            "example": "KXD2TCXS",
+            "description": "Typed in at the door when the QR code won’t scan."
+          },
+          "checkedInAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null
+          },
+          "showtimeSeatId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
+          },
+          "seat": {
+            "$ref": "#/components/schemas/TypedSeatLabel"
+          },
+          "qrToken": {
+            "type": "string",
+            "example": "eyJ0IjoiZTRjMmEwOTYi…",
+            "description": "The text to put in the ticket’s QR code. Treat it like the ticket itself."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "checkedInAt",
+          "showtimeSeatId",
+          "seat",
+          "qrToken"
+        ]
+      },
+      "Refund": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "a6f8d2c4-1e3b-4f5a-b7c9-0d2e4f6a8b07"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "processing",
+              "needs_attention",
+              "processed",
+              "failed"
+            ],
+            "example": "processed"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "requested",
+              "showtime_cancelled",
+              "payment_conflict",
+              "duplicate_payment"
+            ],
+            "example": "requested"
+          },
+          "amount": {
+            "type": "integer",
+            "example": 400000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-12T09:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-12T09:05:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "amount",
+          "currency",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Reservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05"
+          },
+          "livemode": {
+            "type": "boolean",
+            "example": false,
+            "description": "False for a reservation made with test keys."
+          },
+          "code": {
+            "type": "string",
+            "example": "R7KQ2MPX",
+            "description": "Staff find the reservation with it."
+          },
+          "showtimeId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "expired",
+              "cancelled",
+              "refunded"
+            ],
+            "example": "pending"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "api",
+              "box_office"
+            ],
+            "example": "api",
+            "description": "Where it was made: your site or the cinema’s counter."
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Tomi Adeyemi"
+          },
+          "customerEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "tomi@example.com"
+          },
+          "customerPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+2348012345678"
+          },
+          "externalCustomerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "user_1042",
+            "description": "Your own id for the customer, sent back as you gave it."
+          },
+          "total": {
+            "type": "integer",
+            "example": 400000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": "2027-01-10T14:10:00.000Z",
+            "description": "When an unpaid reservation lets its seats go."
+          },
+          "confirmedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null,
+            "description": "When it was paid for."
+          },
+          "cancelledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null,
+            "description": "When it was cancelled."
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null,
+            "description": "When its hold ran out."
+          },
+          "refundedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null,
+            "description": "When it was refunded."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-10T14:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-10T14:00:00.000Z"
+          },
+          "seats": {
+            "description": "Empty once the seats are back on sale.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservedSeat"
+            }
+          },
+          "tickets": {
+            "example": [],
+            "description": "One per seat, once it’s paid for.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ticket"
+            }
+          },
+          "refund": {
+            "example": null,
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refund"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "livemode",
+          "code",
+          "showtimeId",
+          "status",
+          "channel",
+          "customerName",
+          "customerEmail",
+          "customerPhone",
+          "externalCustomerId",
+          "total",
+          "currency",
+          "expiresAt",
+          "confirmedAt",
+          "cancelledAt",
+          "expiredAt",
+          "refundedAt",
+          "createdAt",
+          "updatedAt",
+          "seats",
+          "tickets",
+          "refund"
+        ]
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Tomi Adeyemi"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "example": "tomi@example.com",
+            "description": "The tickets are emailed here."
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 30,
+            "example": "+2348012345678"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "NewReservation": {
+        "type": "object",
+        "properties": {
+          "showtimeId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04"
+          },
+          "seatIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "example": [
+              "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
+            ],
+            "description": "Seat ids from the seat map, up to 10."
+          },
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "externalCustomerId": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "user_1042",
+            "description": "Your own id for the customer. Nimbus sends it back untouched."
+          }
+        },
+        "required": [
+          "showtimeId",
+          "seatIds",
+          "customer"
+        ]
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "authorizationUrl": {
+            "type": "string",
+            "example": "https://checkout.paystack.com/0peioxfhpn",
+            "description": "Send the customer here to pay."
+          },
+          "reference": {
+            "type": "string",
+            "example": "nim_8f3kq2m7xz",
+            "description": "The payment’s reference on Paystack."
+          }
+        },
+        "required": [
+          "authorizationUrl",
+          "reference"
+        ]
+      },
+      "NewCheckout": {
+        "type": "object",
+        "properties": {
+          "callbackUrl": {
+            "type": "string",
+            "format": "uri",
+            "maxLength": 2000,
+            "example": "https://example.com/bookings/3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05",
+            "description": "The page on your site that Paystack sends the customer back to."
+          }
+        },
+        "required": [
+          "callbackUrl"
+        ]
+      },
+      "ErrorBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "seats_unavailable",
+            "description": "Stays the same, so your code can rely on it."
+          },
+          "message": {
+            "type": "string",
+            "example": "One or more seats are no longer available",
+            "description": "For you, not your customers. The wording can change."
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "seatIds": [
+                "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
+              ]
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "WebhookShowtime": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b3e7f1a-4c6d-4a8e-b215-8d0f2c4e6a04"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-15T18:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "startsAt"
+        ]
+      },
+      "WebhookMovie": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "2f9e4a6c-0d1b-4b7e-8c35-6a7d9e0f1b02"
+          },
+          "title": {
+            "type": "string",
+            "example": "The Four: No One Fights Alone"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "WebhookScreen": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "5a1d8c3e-7b2f-4e6a-9d04-3c5b7a9e2f03"
+          },
+          "name": {
+            "type": "string",
+            "example": "Screen 2"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "SeatLabel": {
+        "type": "object",
+        "properties": {
+          "rowLabel": {
+            "type": "string",
+            "example": "C"
+          },
+          "number": {
+            "type": "integer",
+            "example": 4
+          }
+        },
+        "required": [
+          "rowLabel",
+          "number"
+        ]
+      },
+      "WebhookTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e4c2a096-8f7d-4b5c-a3e1-9f0d2b4c6e06"
+          },
+          "code": {
+            "type": "string",
+            "example": "KXD2TCXS"
+          },
+          "seat": {
+            "$ref": "#/components/schemas/SeatLabel"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "seat"
+        ]
+      },
+      "WebhookReservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05"
+          },
+          "code": {
+            "type": "string",
+            "example": "R7KQ2MPX"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "expired",
+              "cancelled",
+              "refunded"
+            ],
+            "example": "confirmed"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "api",
+              "box_office"
+            ],
+            "example": "api"
+          },
+          "total": {
+            "type": "integer",
+            "example": 400000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Tomi Adeyemi"
+          },
+          "customerEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "tomi@example.com"
+          },
+          "customerPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+2348012345678"
+          },
+          "externalCustomerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "user_1042"
+          },
+          "showtime": {
+            "$ref": "#/components/schemas/WebhookShowtime"
+          },
+          "movie": {
+            "$ref": "#/components/schemas/WebhookMovie"
+          },
+          "screen": {
+            "$ref": "#/components/schemas/WebhookScreen"
+          },
+          "seats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypedSeatLabel"
+            }
+          },
+          "tickets": {
+            "description": "Empty if it was never paid for.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookTicket"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "status",
+          "channel",
+          "total",
+          "currency",
+          "customerName",
+          "customerEmail",
+          "customerPhone",
+          "externalCustomerId",
+          "showtime",
+          "movie",
+          "screen",
+          "seats",
+          "tickets"
+        ]
+      },
+      "ReservationEventData": {
+        "type": "object",
+        "properties": {
+          "reservation": {
+            "$ref": "#/components/schemas/WebhookReservation"
+          }
+        },
+        "required": [
+          "reservation"
+        ]
+      },
+      "CheckedInTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "e4c2a096-8f7d-4b5c-a3e1-9f0d2b4c6e06"
+          },
+          "code": {
+            "type": "string",
+            "example": "KXD2TCXS"
+          },
+          "checkedInAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2027-01-15T18:12:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "checkedInAt"
+        ]
+      },
+      "CheckedInReservation": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "R7KQ2MPX"
+          },
+          "customerName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Tomi Adeyemi"
+          },
+          "customerEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "tomi@example.com"
+          }
+        },
+        "required": [
+          "code",
+          "customerName",
+          "customerEmail"
+        ]
+      },
+      "CheckedInShowtime": {
+        "type": "object",
+        "properties": {
+          "movieTitle": {
+            "type": "string",
+            "example": "The Four: No One Fights Alone"
+          },
+          "screenName": {
+            "type": "string",
+            "example": "Screen 2"
+          }
+        },
+        "required": [
+          "movieTitle",
+          "screenName"
+        ]
+      },
+      "TicketEventData": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "$ref": "#/components/schemas/CheckedInTicket"
+          },
+          "reservation": {
+            "$ref": "#/components/schemas/CheckedInReservation"
+          },
+          "showtime": {
+            "$ref": "#/components/schemas/CheckedInShowtime"
+          }
+        },
+        "required": [
+          "ticket",
+          "reservation",
+          "showtime"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ],
+  "webhooks": {
+    "reservation.confirmed": {
+      "post": {
+        "operationId": "reservation.confirmed",
+        "summary": "Reservation confirmed",
+        "description": "Someone paid online. Counter sales aren’t sent.",
+        "x-reservation-status": "confirmed",
+        "parameters": [
+          {
+            "name": "Nimbus-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Proves the request came from Nimbus.",
+            "schema": {
+              "type": "string",
+              "example": "t=1768055000,v1=5f2b…"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "livemode",
+                  "createdAt",
+                  "data"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "reservation.confirmed",
+                    "example": "reservation.confirmed"
+                  },
+                  "livemode": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2027-01-10T14:03:00.000Z"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ReservationEventData"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "You received it."
+          }
+        }
+      }
+    },
+    "reservation.cancelled": {
+      "post": {
+        "operationId": "reservation.cancelled",
+        "summary": "Reservation cancelled",
+        "description": "It was cancelled before it was paid for.",
+        "x-reservation-status": "cancelled",
+        "parameters": [
+          {
+            "name": "Nimbus-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Proves the request came from Nimbus.",
+            "schema": {
+              "type": "string",
+              "example": "t=1768055000,v1=5f2b…"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "livemode",
+                  "createdAt",
+                  "data"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "reservation.cancelled",
+                    "example": "reservation.cancelled"
+                  },
+                  "livemode": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2027-01-10T14:03:00.000Z"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ReservationEventData"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "You received it."
+          }
+        }
+      }
+    },
+    "reservation.expired": {
+      "post": {
+        "operationId": "reservation.expired",
+        "summary": "Reservation expired",
+        "description": "Time to pay ran out and the seats went back on sale.",
+        "x-reservation-status": "expired",
+        "parameters": [
+          {
+            "name": "Nimbus-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Proves the request came from Nimbus.",
+            "schema": {
+              "type": "string",
+              "example": "t=1768055000,v1=5f2b…"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "livemode",
+                  "createdAt",
+                  "data"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "reservation.expired",
+                    "example": "reservation.expired"
+                  },
+                  "livemode": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2027-01-10T14:03:00.000Z"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ReservationEventData"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "You received it."
+          }
+        }
+      }
+    },
+    "reservation.refunded": {
+      "post": {
+        "operationId": "reservation.refunded",
+        "summary": "Reservation refunded",
+        "description": "The money is on its way back.",
+        "x-reservation-status": "refunded",
+        "parameters": [
+          {
+            "name": "Nimbus-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Proves the request came from Nimbus.",
+            "schema": {
+              "type": "string",
+              "example": "t=1768055000,v1=5f2b…"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "livemode",
+                  "createdAt",
+                  "data"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "reservation.refunded",
+                    "example": "reservation.refunded"
+                  },
+                  "livemode": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2027-01-10T14:03:00.000Z"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/ReservationEventData"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "You received it."
+          }
+        }
+      }
+    },
+    "ticket.checked_in": {
+      "post": {
+        "operationId": "ticket.checked_in",
+        "summary": "Ticket checked in",
+        "description": "A ticket was scanned at the door.",
+        "parameters": [
+          {
+            "name": "Nimbus-Signature",
+            "in": "header",
+            "required": true,
+            "description": "Proves the request came from Nimbus.",
+            "schema": {
+              "type": "string",
+              "example": "t=1768055000,v1=5f2b…"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "livemode",
+                  "createdAt",
+                  "data"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "const": "ticket.checked_in",
+                    "example": "ticket.checked_in"
+                  },
+                  "livemode": {
+                    "type": "boolean",
+                    "example": false
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2027-01-10T14:03:00.000Z"
+                  },
+                  "data": {
+                    "$ref": "#/components/schemas/TicketEventData"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "You received it."
+          }
+        }
+      }
+    }
+  }
+}
