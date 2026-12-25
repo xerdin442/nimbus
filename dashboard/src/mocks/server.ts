@@ -20,7 +20,6 @@ import {
 } from './reservations';
 import {
   extendProgramme,
-  HISTORY_DAYS,
   type MockShowtime,
   pricesFor,
   recentShowtimes,
@@ -38,11 +37,18 @@ import {
   pageOf,
   type Reply,
   requireAllLocations,
-  requireFeature,
+  requireBelow,
   requireManager,
   type Route,
   type SignedInContext,
 } from './context';
+import {
+  entitlementsOf,
+  requireLivePlan,
+  NO_BILLING,
+  requireFeature,
+  settleBilling,
+} from './billing';
 import {
   buildLayout,
   DEFAULT_SETTINGS,
@@ -60,9 +66,8 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-8';
+const STORAGE_KEY = 'nimbus-mock-9';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
-const PLAN_LIMITS = { 'locations.max': 3, 'screens.max': 15 } as const;
 
 const fallback = { value: null as string | null };
 const storage = () => (typeof window === 'undefined' ? null : localStorage);
@@ -71,6 +76,7 @@ const load = (): MockData => {
   const saved = storage()?.getItem(STORAGE_KEY) ?? fallback.value;
   const data = saved ? (JSON.parse(saved) as MockData) : seedData();
   extendProgramme(data);
+  settleBilling(data);
   return data;
 };
 
@@ -124,22 +130,18 @@ const findScreen = (context: SignedInContext, screenId: string) => {
 };
 
 const requireRoom = (
-  { data, user }: SignedInContext,
-  key: keyof typeof PLAN_LIMITS,
+  context: SignedInContext,
+  key: 'locations.max' | 'screens.max',
 ) => {
+  const { data, user } = context;
   const items = key === 'locations.max' ? data.locations : data.screens;
-  const current = items.filter(
-    (item) => item.organizationId === user.organizationId && !item.archivedAt,
-  ).length;
-  const limit = PLAN_LIMITS[key];
-  if (current >= limit) {
-    throw new MockError(
-      403,
-      'plan_limit_reached',
-      `Your plan allows ${limit} for ${key}`,
-      { key, limit, current },
-    );
-  }
+  requireBelow(
+    key,
+    entitlementsOf(organizationOf(context))[key],
+    items.filter(
+      (item) => item.organizationId === user.organizationId && !item.archivedAt,
+    ).length,
+  );
 };
 
 const findMovie = ({ data, user, mode }: SignedInContext, movieId: string) => {
@@ -321,8 +323,7 @@ const publicRoutes: Route<Context>[] = [
         ...organization,
         id: organizationId,
         slug: organizationId,
-        subscription: null,
-        features: [],
+        billing: NO_BILLING,
         notificationEmail: address,
         settings: DEFAULT_SETTINGS,
         testEmailsSince: null,
@@ -878,6 +879,7 @@ const routes: Route<SignedInContext>[] = [
           'Connect your live Paystack key and an email provider to use live mode',
         );
       }
+      if (mode === 'live') requireLivePlan(context);
       const showtime = findShowtime(context, input.showtimeId);
       if (showtime.status !== 'published' || showtime.endsAt <= now()) {
         throw new MockError(
@@ -960,16 +962,16 @@ const routes: Route<SignedInContext>[] = [
       const location = findLocation(context, query.get('locationId')!);
       const startDate = query.get('startDate')!;
       const endDate = query.get('endDate')!;
-      const earliest = addDays(
-        localDate(location.timezone, new Date()),
-        -HISTORY_DAYS,
-      );
+      const days = entitlementsOf(organizationOf(context))[
+        'reports.history_days'
+      ];
+      const earliest = addDays(localDate(location.timezone, new Date()), -days);
       if (startDate < earliest) {
         throw new MockError(
           403,
           'report_history_limited',
-          `Your plan keeps ${HISTORY_DAYS} days of report history`,
-          { days: HISTORY_DAYS, earliest },
+          `Your plan keeps ${days} days of report history`,
+          { days, earliest },
         );
       }
 

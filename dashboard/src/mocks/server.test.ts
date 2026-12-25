@@ -2,12 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { request, setAccessToken } from '@/lib/api-client';
 import { addDays, localDate } from '@/lib/schedule';
+import type { BillingSample } from './billing';
 import { DEMO_USERS } from './data';
 import { resetMockData } from './server';
 import type { SampleTicket } from './tickets';
 
 const signIn = (role: keyof typeof DEMO_USERS) =>
   api.auth.login({ email: DEMO_USERS[role], password: 'anything at all' });
+/** The demo starts on Pro. */
+const onPlan = (sample: BillingSample) =>
+  request('/demo/billing', { method: 'POST', body: { sample } });
 const newLocation = {
   name: 'Lagoon Ikeja',
   address: '1 Allen Avenue',
@@ -70,6 +74,7 @@ describe('mock API', () => {
 
   it('stops at the plan’s location limit, and counts archived ones out', async () => {
     await signIn('owner');
+    await onPlan('none');
     const { id } = await api.locations.create(newLocation);
     await expect(
       api.locations.setArchived('loc-abuja', false),
@@ -352,6 +357,7 @@ describe('mock API', () => {
     const csv = await (await api.reports.export(query)).text();
     expect(csv.split('\n')).toHaveLength(13 * 11 + 2);
 
+    await onPlan('none');
     await expect(
       api.reports.summary({ ...query, startDate: addDays(today, -91) }),
     ).rejects.toMatchObject({

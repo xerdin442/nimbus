@@ -3,11 +3,11 @@
 import { Minus, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { IconButton } from '@/components/shared/icon-button';
 import { Poster } from '@/components/movies/poster';
 import { SEAT_NAMES, SeatShape } from '@/components/screens/seat-canvas';
 import { LoadError } from '@/components/shared/load-error';
 import { TextLink } from '@/components/shared/text-link';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ShowtimeLoader } from '@/components/showtimes/showtime-loader';
 import { useNow } from '@/hooks/use-now';
@@ -45,30 +45,28 @@ function PartySize({
 }) {
   return (
     <div className="flex items-center gap-3">
-      <Button
+      <IconButton
         variant="outline"
-        size="icon-lg"
-        aria-label="One seat fewer"
+        label="One seat fewer"
         disabled={party === 1}
         onClick={() => onChange(party - 1)}
       >
         <Minus />
-      </Button>
+      </IconButton>
       <p aria-live="polite" className="w-24 text-center">
         <span key={party} className="pop type-heading inline-block text-3xl">
           {party}
         </span>{' '}
         {party === 1 ? 'seat' : 'seats'}
       </p>
-      <Button
+      <IconButton
         variant="outline"
-        size="icon-lg"
-        aria-label="One seat more"
+        label="One seat more"
         disabled={party === MAX_SEATS}
         onClick={() => onChange(party + 1)}
       >
         <Plus />
-      </Button>
+      </IconButton>
     </div>
   );
 }

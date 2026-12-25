@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { IconButton } from '@/components/shared/icon-button';
 import { Button } from '@/components/ui/button';
 import { addDays, formatDate, weekOf } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
@@ -27,22 +28,20 @@ export function Week({
             Today
           </Button>
         )}
-        <Button
+        <IconButton
           variant="ghost"
-          size="icon-lg"
-          aria-label="Week before"
+          label="Week before"
           onClick={() => onChange(addDays(date, -7))}
         >
           <ChevronLeft />
-        </Button>
-        <Button
+        </IconButton>
+        <IconButton
           variant="ghost"
-          size="icon-lg"
-          aria-label="Week after"
+          label="Week after"
           onClick={() => onChange(addDays(date, 7))}
         >
           <ChevronRight />
-        </Button>
+        </IconButton>
       </div>
       <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1">
         {weekOf(date).map((day) => (

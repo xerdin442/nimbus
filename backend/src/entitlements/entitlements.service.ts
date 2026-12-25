@@ -88,7 +88,7 @@ export class EntitlementsService {
             tx,
             subscription.pendingPlanId,
           );
-          this.lowerNumeric(entitlements, this.effective(pending, overrides));
+          this.holdToTarget(entitlements, this.effective(pending, overrides));
         }
 
         return entitlements;
@@ -187,11 +187,13 @@ export class EntitlementsService {
     return entitlements;
   }
 
-  /** A scheduled downgrade caps numeric limits at the target plan until it takes effect. */
-  private lowerNumeric(target: Entitlements, pending: Entitlements): void {
+  /**
+   * Until a scheduled downgrade starts, the org can't grow past the target plan. Everything else it
+   * has paid for, such as this month's tickets, stays as it is.
+   */
+  private holdToTarget(target: Entitlements, pending: Entitlements): void {
     for (const key of ENTITLEMENT_KEYS) {
-      // Not something an org grows into: lowering it early would delete history already paid for.
-      if (key === 'activity_logs.retention_days') continue;
+      if (!key.endsWith('.max')) continue;
       if (typeof target[key] === 'number' && typeof pending[key] === 'number') {
         Object.assign(target, {
           [key]: Math.min(target[key], pending[key]),

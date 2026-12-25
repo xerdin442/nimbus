@@ -213,6 +213,13 @@ describe('Billing (e2e)', () => {
     let res = await dash('get', '/billing', session).expect(200);
     expect(res.body.data.entitlements['locations.max']).toBe(10);
     expect(res.body.data.subscription.plan.tier).toBe('pro');
+    expect(res.body.data.subscription.plan.entitlements['locations.max']).toBe(
+      10,
+    );
+    // Paystack's tokens and card authorizations never reach the browser.
+    expect(JSON.stringify(res.body.data)).not.toMatch(
+      /providerEmailToken|authorizationCode|planCode/,
+    );
 
     await setOverride(session.orgId, 'locations.max', 12);
     await clearBillingCaches(session.orgId);
@@ -271,6 +278,25 @@ describe('Billing (e2e)', () => {
       code: 'plan_limit_reached',
       details: { key: 'locations.max', limit: 4 },
     });
+  });
+
+  it('says so when Paystack is why a checkout failed', async () => {
+    const session = await signup();
+    const { id } = await planDetails('basic_monthly');
+    const subscribe = () =>
+      dash('post', '/billing/subscribe', session).send({
+        planId: id,
+        billingEmail: `money-${session.orgId}@example.com`,
+      });
+    const started = await subscribe().expect(201);
+    const { secretKey } = paystack.transactions.get(
+      started.body.data.reference as string,
+    )!;
+
+    paystack.revokedKeys.add(secretKey);
+    const failed = await subscribe().expect(502);
+    paystack.revokedKeys.delete(secretKey);
+    expect(failed.body.error.code).toBe('payment_provider_unavailable');
   });
 
   it('starts Paystack checkout with the billing email and plan metadata', async () => {
@@ -641,7 +667,12 @@ describe('Billing (e2e)', () => {
 
     const overlooking = await dash('get', '/billing', session).expect(200);
     expect(overlooking.body.data.subscription.pendingPlanId).toBe(basic.id);
-    expect(overlooking.body.data.entitlements['locations.max']).toBe(3);
+    expect(overlooking.body.data.entitlements).toMatchObject({
+      'locations.max': 3,
+      // Already paid for until the switch.
+      'tickets.monthly': 50_000,
+      'reports.history_days': 730,
+    });
 
     // On the switch date Paystack starts the target subscription.
     await billingWebhook({

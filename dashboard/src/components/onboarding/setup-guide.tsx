@@ -1,6 +1,7 @@
 'use client';
 
 import { TriangleAlert } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { LoadError } from '@/components/shared/load-error';
 import { Seat } from '@/components/shared/seat';
@@ -16,7 +17,7 @@ import { CreateKeysDialog } from './create-keys-dialog';
 
 const COPY: Record<
   StepId,
-  { title: string; description: string; action?: string; locked?: string }
+  { title: string; description: string; action: string; locked?: string }
 > = {
   'test-payments': {
     title: 'Connect your Paystack test key',
@@ -41,8 +42,8 @@ const COPY: Record<
   },
   plan: {
     title: 'Choose a plan',
-    description:
-      'Selling real tickets needs a subscription. Billing opens here soon.',
+    description: 'Selling real tickets needs one. Test mode stays free.',
+    action: 'See plans',
   },
   'live-keys': {
     title: 'Create live API keys',
@@ -58,7 +59,7 @@ function StepDialog({
   onHold,
   onDone,
 }: {
-  step: StepId;
+  step: Exclude<StepId, 'plan'>;
   organizationName: string;
   onHold: (hold: boolean) => void;
   onDone: () => void;
@@ -79,8 +80,6 @@ function StepDialog({
       return <CreateKeysDialog mode="test" onHold={onHold} onDone={onDone} />;
     case 'live-keys':
       return <CreateKeysDialog mode="live" onHold={onHold} onDone={onDone} />;
-    case 'plan':
-      return null;
   }
 }
 
@@ -127,7 +126,7 @@ function Step({
           </p>
         )}
       </div>
-      {action && (status === 'todo' || isBroken) && (
+      {(status === 'todo' || isBroken) && (
         <Button
           variant={isNext || isBroken ? 'default' : 'outline'}
           onClick={onStart}
@@ -180,14 +179,22 @@ function Track({
 
 /** The owner's path from a new account to selling real tickets. */
 export function SetupGuide({ organizationName }: { organizationName: string }) {
+  const router = useRouter();
   const { steps, error, retry } = useSetup();
   const [open, setOpen] = useState<StepId | null>(null);
   // Outlives `open` so the dialog keeps its content while it closes.
-  const [shown, setShown] = useState<{ step: StepId; id: number } | null>(null);
+  const [shown, setShown] = useState<{
+    step: Exclude<StepId, 'plan'>;
+    id: number;
+  } | null>(null);
 
   const [held, setHeld] = useState(false);
 
   const start = (step: StepId) => {
+    if (step === 'plan') {
+      router.push('/billing');
+      return;
+    }
     setShown((last) => ({ step, id: (last?.id ?? 0) + 1 }));
     setHeld(false);
     setOpen(step);

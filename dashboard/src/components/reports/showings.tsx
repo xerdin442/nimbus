@@ -3,8 +3,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { IconButton } from '@/components/shared/icon-button';
 import { LoadError } from '@/components/shared/load-error';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useReportShowtimes } from '@/hooks/use-reports';
 import { formatMoney } from '@/lib/money';
@@ -171,24 +171,22 @@ export function Showings({
             {meta.total.toLocaleString('en')}
           </p>
           <div className="flex gap-2">
-            <Button
+            <IconButton
               variant="outline"
-              size="icon-lg"
-              aria-label="Page before"
+              label="Page before"
               disabled={meta.page === 1 || isPlaceholderData}
               onClick={() => setPage(meta.page - 1)}
             >
               <ChevronLeft />
-            </Button>
-            <Button
+            </IconButton>
+            <IconButton
               variant="outline"
-              size="icon-lg"
-              aria-label="Next page"
+              label="Next page"
               disabled={!meta.hasNextPage || isPlaceholderData}
               onClick={() => setPage(meta.page + 1)}
             >
               <ChevronRight />
-            </Button>
+            </IconButton>
           </div>
         </div>
       )}

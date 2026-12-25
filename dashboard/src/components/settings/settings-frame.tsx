@@ -3,6 +3,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useSession } from '@/hooks/use-session';
 import { useLamps } from '@/hooks/use-settings';
 import { LAMP_LABELS, SECTIONS, sectionsFor } from '@/lib/settings';
@@ -38,10 +43,17 @@ function SectionNav({ role, current }: { role: Role; current?: string }) {
                 <Icon aria-hidden className="size-4 max-xl:hidden" />
                 {label}
                 {lamp && (
-                  <>
-                    <LampLight lamp={lamp} className="xl:ml-auto" />
-                    <span className="sr-only">({LAMP_LABELS[lamp]})</span>
-                  </>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={<span className="-m-2 flex p-2 xl:ml-auto" />}
+                    >
+                      <LampLight lamp={lamp} />
+                      <span className="sr-only">({LAMP_LABELS[lamp]})</span>
+                    </TooltipTrigger>
+                    <TooltipContent className="first-letter:uppercase">
+                      {LAMP_LABELS[lamp]}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
               </Link>
             </li>

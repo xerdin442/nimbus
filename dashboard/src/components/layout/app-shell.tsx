@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { BillingBanner } from '@/components/billing/billing-notice';
 import { FullPageNotice } from '@/components/shared/notice';
 import { Wordmark } from '@/components/shared/wordmark';
 import { useModeLighting } from '@/hooks/use-mode';
@@ -58,6 +59,7 @@ function Frame({
               isCollapsed ? 'max-w-6xl lg:max-w-7xl' : 'max-w-6xl',
             )}
           >
+            {organization.role === 'owner' && <BillingBanner />}
             {children}
           </main>
         </div>

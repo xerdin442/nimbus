@@ -449,7 +449,14 @@ export type CurrentSubscription = Subscription & { plan: Plan };
 
 export type PlanView = Pick<
   Plan,
-  'id' | 'amount' | 'currency' | 'name' | 'key' | 'interval' | 'tier'
+  | 'id'
+  | 'amount'
+  | 'currency'
+  | 'name'
+  | 'key'
+  | 'interval'
+  | 'tier'
+  | 'entitlements'
 >;
 
 export type SubscriptionView = Pick<

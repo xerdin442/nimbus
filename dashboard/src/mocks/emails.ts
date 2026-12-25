@@ -10,6 +10,7 @@ import {
   type WebhookEvent,
 } from '@/lib/types';
 import { notFound, organizationOf, type SignedInContext } from './context';
+import { entitlementsOf } from './billing';
 import { type Occurrence, recentOccurrences } from './occurrences';
 
 const SENDING_MS = 2500;
@@ -96,7 +97,8 @@ export const previewEmail = (
   if (!found) throw notFound('Email');
   const { email, occurrence } = found;
   const { reservation, showtime } = occurrence;
-  const { name, settings, features } = organizationOf(context);
+  const organization = organizationOf(context);
+  const { name, settings } = organization;
   const movie = context.data.movies.find(({ id }) => id === showtime.movieId)!;
   const screen = context.data.screens.find(
     ({ id }) => id === showtime.screenId,
@@ -129,7 +131,7 @@ export const previewEmail = (
     },
   };
 
-  const isBranded = features.includes('email.branding');
+  const isBranded = entitlementsOf(organization)['email.branding'];
   const links = SOCIALS.flatMap((social) =>
     settings[social]
       ? [
