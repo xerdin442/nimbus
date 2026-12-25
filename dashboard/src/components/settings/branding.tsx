@@ -7,6 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { TextLink } from '@/components/shared/text-link';
 import { Input } from '@/components/ui/input';
 import { useLeaveGuard } from '@/hooks/use-leave-guard';
 import { ORGANIZATION_SETTINGS_KEY } from '@/hooks/use-showtimes';
@@ -265,7 +266,8 @@ export function Branding({
       ) : (
         <p className="max-w-[56ch] text-muted-foreground">
           Your emails carry your cinema’s name. The Pro plan adds your logo, a
-          header picture and links to your social pages.
+          header picture and links to your social pages.{' '}
+          <TextLink href="/billing">See plans</TextLink>
         </p>
       )}
     </Section>

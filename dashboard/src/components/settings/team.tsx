@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { SeatRow } from '@/components/shared/seat-row';
+import { TextLink } from '@/components/shared/text-link';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -403,7 +404,13 @@ function Places({
         {members + invitations} of the {limit} places on your plan are taken
         {invitations > 0 &&
           `, counting ${invitations === 1 ? 'one invitation' : `${invitations} invitations`}`}
-        . {left === 0 && 'Remove someone or upgrade to invite more people.'}
+        .{' '}
+        {left === 0 && (
+          <>
+            Remove someone or <TextLink href="/billing">upgrade</TextLink> to
+            invite more people.
+          </>
+        )}
       </p>
     </div>
   );
