@@ -124,10 +124,85 @@ export interface SignupInput {
 export type SubscriptionStatus =
   'active' | 'past_due' | 'suspended' | 'cancelled';
 
+export type PlanInterval = 'monthly' | 'annually';
+
+/** What a plan includes. */
+export interface Entitlements {
+  'locations.max': number;
+  'screens.max': number;
+  'members.max': number;
+  'api_keys.live.max': number;
+  'webhook_endpoints.live.max': number;
+  'tickets.monthly': number;
+  'reports.history_days': number;
+  'reports.export': boolean;
+  'email.branding': boolean;
+  tmdb_import: boolean;
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  tier: 'basic' | 'pro' | 'enterprise';
+  interval: PlanInterval;
+  /** Minor units. Null until Nimbus has connected the plan to Paystack. */
+  amount: number | null;
+  currency: Currency | null;
+  entitlements: Entitlements;
+}
+
+export interface Subscription {
+  id: string;
+  status: SubscriptionStatus;
+  plan: Plan;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  nextPaymentDate: string | null;
+  /** After a failed payment, live sales stop here. */
+  graceEndsAt: string | null;
+  startedAt: string;
+  /** Also true while a move to a lower plan is waiting. */
+  cancelAtPeriodEnd: boolean;
+  /** The lower plan it moves to when this period ends. */
+  pendingPlanId: string | null;
+}
+
+export interface TicketUsage {
+  used: number;
+  limit: number;
+  /** Past the limit, sales carry on until here. */
+  hardStop: number;
+  periodStart: string;
+}
+
+export interface PlanUsage {
+  locations: number;
+  screens: number;
+  staff: { members: number; pendingInvites: number };
+  liveApiKeys: number;
+  liveWebhookEndpoints: number;
+  /** Live tickets sold this month. */
+  tickets: TicketUsage;
+}
+
 export interface BillingOverview {
-  subscription: { status: SubscriptionStatus } | null;
-  /** What the plan includes. */
-  entitlements: { 'members.max': number; 'email.branding': boolean };
+  plans: Plan[];
+  /** The newest one, even after it ends. */
+  subscription: Subscription | null;
+  entitlements: Entitlements;
+  usage: PlanUsage;
+  billingEmail: string | null;
+}
+
+export interface PlanChoice {
+  planId: string;
+  billingEmail?: string;
+}
+
+/** Paystack's page for paying. */
+export interface Checkout {
+  authorizationUrl: string;
+  reference: string;
 }
 
 export interface Member extends Access {

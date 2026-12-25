@@ -12,6 +12,8 @@ import type {
   ApiKey,
   ApiKeyType,
   BillingOverview,
+  Checkout,
+  PlanChoice,
   BrandImage,
   CinemaScreen,
   CreatedApiKey,
@@ -450,6 +452,30 @@ export const api = {
 
   billing: {
     get: () => request<BillingOverview>('/dashboard/billing'),
+    subscribe: (choice: PlanChoice) =>
+      request<Checkout>('/dashboard/billing/subscribe', {
+        method: 'POST',
+        body: choice,
+      }),
+    upgrade: (choice: PlanChoice) =>
+      request<Checkout>('/dashboard/billing/upgrade', {
+        method: 'POST',
+        body: choice,
+      }),
+    /** Takes effect when the paid period ends. */
+    downgrade: (planId: string) =>
+      request<{ pendingPlanId: string; startsAt: string }>(
+        '/dashboard/billing/downgrade',
+        { method: 'POST', body: { planId } },
+      ),
+    cancel: () =>
+      request<{ cancelAtPeriodEnd: boolean }>('/dashboard/billing/cancel', {
+        method: 'POST',
+      }),
+    payNow: () =>
+      request<Checkout>('/dashboard/billing/pay-now', { method: 'POST' }),
+    /** Paystack's page for changing the card. */
+    cardLink: () => request<{ link: string }>('/dashboard/billing/manage-link'),
   },
 
   apiKeys: {

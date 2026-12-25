@@ -28,19 +28,40 @@ const MESSAGES: Record<string, string> = {
   image_upload_failed: 'The image didn’t upload. Try again.',
   last_owner: 'A cinema needs at least one owner. Make someone else one first.',
   invitation_exists: 'They already have an invitation. Send it again instead.',
+  billing_email_taken:
+    'Another cinema already uses this billing email. Use a different one.',
+  plan_not_available: 'This plan can’t be bought just yet. Try again later.',
+  subscription_exists: 'You already have a plan. Reload the page to see it.',
+  subscription_not_linked:
+    'Paystack is still setting up your plan. Try again in a minute.',
+  subscription_not_cancellable:
+    'Paystack is still setting up your plan. Try again in a minute.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
-/** Test mode has its own fixed limits, which no plan changes. */
-const LIMITED: Record<string, { items: string; room: string }> = {
-  'locations.max': { items: 'locations', room: 'Archive' },
-  'screens.max': { items: 'screens', room: 'Archive' },
-  'members.max': { items: 'people', room: 'Remove' },
-  'api_keys.live.max': { items: 'live keys', room: 'Revoke' },
-  'api_keys.test.max': { items: 'test keys', room: 'Revoke' },
-  'webhook_endpoints.live.max': { items: 'live webhooks', room: 'Delete' },
-  'webhook_endpoints.test.max': { items: 'test webhooks', room: 'Delete' },
+/** What each limit counts, and how to make room. Test mode has its own fixed limits, which no plan changes. */
+export const LIMITED = {
+  'locations.max': { one: 'location', many: 'locations', room: 'Archive' },
+  'screens.max': { one: 'screen', many: 'screens', room: 'Archive' },
+  'members.max': { one: 'person', many: 'people', room: 'Remove' },
+  'api_keys.live.max': { one: 'live key', many: 'live keys', room: 'Revoke' },
+  'api_keys.test.max': { one: 'test key', many: 'test keys', room: 'Revoke' },
+  'webhook_endpoints.live.max': {
+    one: 'live webhook',
+    many: 'live webhooks',
+    room: 'Delete',
+  },
+  'webhook_endpoints.test.max': {
+    one: 'test webhook',
+    many: 'test webhooks',
+    room: 'Delete',
+  },
 };
+type LimitedKey = keyof typeof LIMITED;
+
+/** "1 person", "3 locations" */
+export const countOf = (key: LimitedKey, count: number): string =>
+  `${count} ${count === 1 ? LIMITED[key].one : LIMITED[key].many}`;
 
 const PRO_FEATURES: Record<string, string> = {
   tmdb_import:
@@ -60,8 +81,8 @@ export const errorMessage = (error: unknown): string => {
   if (error instanceof ApiError && error.code === 'plan_limit_reached') {
     const { key, limit } = error.details as { key: string; limit: number };
     if (key in LIMITED) {
-      const { items, room } = LIMITED[key];
-      const count = `${limit} ${limit === 1 ? items.replace(/s$/, '') : items}`;
+      const { room } = LIMITED[key as LimitedKey];
+      const count = countOf(key as LimitedKey, limit);
       return key.includes('.test.')
         ? `You can have ${count} at a time. ${room} one to make room.`
         : `Your plan includes ${count}. ${room} one to make room, or upgrade your plan.`;
