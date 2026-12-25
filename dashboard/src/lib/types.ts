@@ -229,6 +229,41 @@ export interface SaleInput {
   customer?: { name?: string; email?: string; phone?: string };
 }
 
+export type ScanResult =
+  | 'valid'
+  | 'already_used'
+  | 'wrong_location'
+  | 'too_early'
+  | 'not_today'
+  | 'showtime_ended'
+  | 'void'
+  | 'wrong_mode'
+  | 'invalid';
+
+/** A ticket at the door: the `token` from its QR code, or its `code` typed in. */
+export interface ScanInput {
+  locationId: string;
+  token?: string;
+  code?: string;
+}
+
+export interface ScannedTicket extends Pick<
+  Ticket,
+  'id' | 'code' | 'seat' | 'checkedInAt'
+> {
+  reservationCode: string;
+  customerName: string | null;
+  movieTitle: string;
+  screenName: string;
+  startsAt: string;
+}
+
+/** `ticket` is missing for `wrong_mode` and `invalid`. */
+export interface ScanOutcome {
+  result: ScanResult;
+  ticket?: ScannedTicket;
+}
+
 export interface ReservationFilters {
   code?: string;
   email?: string;

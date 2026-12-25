@@ -21,14 +21,18 @@ export const useModeStore = create<ModeState>()(
 interface CounterState {
   locationId: string | null;
   setLocationId: (locationId: string) => void;
+  isMuted: boolean;
+  setMuted: (isMuted: boolean) => void;
 }
 
-/** The location this browser sells at, so staff don't pick it for every sale. */
+/** Where this browser sells and scans, so staff don't pick it every time, and whether scans are heard. */
 export const useCounterStore = create<CounterState>()(
   persist(
     (set) => ({
       locationId: null,
       setLocationId: (locationId) => set({ locationId }),
+      isMuted: false,
+      setMuted: (isMuted) => set({ isMuted }),
     }),
     { name: 'nimbus-counter' },
   ),
