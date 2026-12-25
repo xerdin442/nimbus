@@ -1,6 +1,7 @@
 # Working on Nimbus
 
 `backend/` is the NestJS API. `dashboard/` is the Next.js dashboard for cinema staff.
+`demo/` is a sample storefront, the site a cinema's customers book on.
 
 ## Commits and pull requests
 
@@ -39,10 +40,15 @@
 - Every new slice comes with mock data, so it works in the demo (`NEXT_PUBLIC_MOCK_API=true`). The demo
   makes no outside requests and never keeps secrets that people type.
 
+## Storefront (`demo/`)
+
+- Keep it simple, functional and eye-catching, in the plum and cream theme. Colours don't change with the
+  movie.
+- The cinema can only be changed on the first page, never in the middle of a booking.
+- Keep the note that movie titles, posters and other assets belong to their studios.
+- Nimbus keys stay on the server. The browser only talks to the storefront's own `/api`.
+
 ## Decisions
 
 - The refresh token is an httpOnly cookie, so the dashboard and API must share a parent domain.
-- Next is the email templates phase: react-email templates in the API, with a receipt-style reservation
-  confirmation like the box office print view. Agree the details with the owner before building.
-- The sample storefront comes after the emails. The flipping ticket animation belongs there, not in the
-  dashboard.
+- The flipping ticket animation belongs in the storefront, not in the dashboard.

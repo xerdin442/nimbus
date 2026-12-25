@@ -1,0 +1,278 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@theme inline {
+  --font-sans: var(--font-instrument-sans);
+  --font-heading: var(--font-bricolage-grotesque);
+  --font-wordmark: var(--font-limelight);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-night: #241029;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 1.125rem;
+}
+
+/* A plum night with a cream moon and an amber window. */
+:root {
+  --background: #45204f;
+  --foreground: #fbe9d0;
+  --popover: #5a2d63;
+  --primary: #f4b942;
+  --primary-foreground: #241029;
+  --secondary: #5a2d63;
+  --muted-foreground: #dcc3d2;
+  --destructive: #ffb3a1;
+  --border: #7a4a80;
+  --input: #a57ba6;
+  --ring: #f4b942;
+  color-scheme: dark;
+}
+
+/* Tickets and the panels people work on. */
+.paper {
+  --background: #fdf8f2;
+  --foreground: #2a1230;
+  --card: var(--background);
+  --popover: #ffffff;
+  --primary: #2a1230;
+  --primary-foreground: #fdf8f2;
+  --secondary: #ecdfe6;
+  --muted-foreground: #6b4d70;
+  --destructive: #a3203f;
+  --border: #d6c3d2;
+  --input: #8f7093;
+  --ring: #c24a24;
+  --seat: #4d7f7d;
+  --velvet: #b8325a;
+  --tungsten: #f4b942;
+  --seat-wheelchair: #2f6fb0;
+  color-scheme: light;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply h-full font-sans;
+  }
+  body {
+    @apply min-h-dvh overflow-x-clip bg-background text-foreground antialiased;
+  }
+}
+
+@utility type-heading {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Lists come in one item at a time. Each sets --i. */
+.arrive {
+  animation: arrive 400ms ease-out calc(var(--i, 0) * 55ms) backwards;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+/* A detail landing on the ticket. */
+.land {
+  transform-origin: 0 50%;
+  animation: land 350ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* Seats, as in the dashboard. */
+.seat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seat-in 380ms ease-out backwards;
+}
+.seat-wave .seat {
+  animation-delay: var(--wave);
+}
+.seat-picked {
+  animation: seat-pick 340ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.film-on {
+  animation: film-on 900ms ease-out backwards;
+}
+@keyframes seat-in {
+  0% {
+    transform: translateY(0.7px) scale(0);
+  }
+  60% {
+    transform: translateY(-0.12px) scale(1.08);
+  }
+}
+@keyframes seat-pick {
+  0% {
+    transform: scale(0.7);
+  }
+  50% {
+    transform: translateY(-0.25px) scale(1.22);
+  }
+}
+@keyframes film-on {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * A ticket: the poster above the tear, the details below it. Everything is measured from --w.
+ */
+@layer components {
+  /* In a layer, so a page can set another width. */
+  .ticket {
+    --w: 300px;
+  }
+}
+.ticket {
+  --tear: calc((var(--w) - 24px) * 1.5 + 26px);
+  position: relative;
+  width: var(--w);
+  height: calc(var(--tear) + 160px);
+}
+.ticket-shape {
+  --notches:
+    radial-gradient(circle 13px at 0 var(--tear), transparent 96%, #000),
+    radial-gradient(circle 13px at 100% var(--tear), transparent 96%, #000);
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  border-radius: 18px;
+  mask: var(--notches);
+  mask-composite: intersect;
+}
+.ticket-top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--tear);
+}
+.ticket-stub {
+  position: absolute;
+  inset: var(--tear) 0 0;
+}
+.ticket-stub::before {
+  content: '';
+  position: absolute;
+  inset: -1px 22px auto;
+  border-top: 2px dashed var(--border);
+}
+
+/* The finished ticket prints, then spins once and lands on the side with the QR code. */
+.ticket-spin {
+  --turn: 180deg;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--turn));
+  transition: transform 800ms cubic-bezier(0.3, 0.9, 0.3, 1.05);
+}
+.ticket-front,
+.ticket-back {
+  backface-visibility: hidden;
+}
+.ticket-front {
+  transform: translateZ(5px);
+}
+.ticket-back {
+  transform: rotateY(180deg) translateZ(5px);
+}
+.ticket-new .ticket-spin {
+  animation: ticket-spin 2300ms 1400ms cubic-bezier(0.15, 0.65, 0.25, 1)
+    backwards;
+}
+.ticket-new .ticket-front > * {
+  animation: ticket-print 1000ms 200ms cubic-bezier(0.4, 0, 0.3, 1) backwards;
+}
+.ticket-new .ticket-shadow {
+  animation: ticket-shadow 2300ms 1400ms cubic-bezier(0.15, 0.65, 0.25, 1)
+    backwards;
+}
+.ticket-new .after-ticket {
+  animation: arrive 500ms calc(3300ms + var(--i, 0) * 80ms) ease-out backwards;
+}
+@keyframes ticket-spin {
+  from {
+    transform: rotateY(0) rotateX(0);
+  }
+  25% {
+    transform: rotateY(420deg) rotateX(7deg);
+  }
+  to {
+    transform: rotateY(900deg) rotateX(0);
+  }
+}
+@keyframes ticket-print {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(-2px 0 0);
+  }
+}
+@keyframes ticket-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  25%,
+  55% {
+    transform: scaleX(0.55);
+  }
+}
+/* Fills once while the payment is confirmed. */
+.ticket-progress {
+  transform-origin: 0 50%;
+  animation: ticket-progress 12s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+@keyframes ticket-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
