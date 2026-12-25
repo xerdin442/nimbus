@@ -6,9 +6,9 @@ import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Poster } from '@/components/movies/poster';
 import { LoadError } from '@/components/shared/load-error';
+import { LocationSelect } from '@/components/shared/location-select';
 import { TextLink } from '@/components/shared/text-link';
 import { buttonVariants } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocations, useScreens } from '@/hooks/use-locations';
 import { useNow } from '@/hooks/use-now';
@@ -255,18 +255,11 @@ export function Showtimes() {
         {location && date && (
           <div className="flex flex-wrap gap-3">
             {locations!.length > 1 && (
-              <NativeSelect
-                aria-label="Location"
-                className="h-10 text-sm font-semibold"
+              <LocationSelect
+                locations={locations!}
                 value={location.id}
-                onChange={(event) => show({ location: event.target.value })}
-              >
-                {locations!.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </NativeSelect>
+                onChange={(id) => show({ location: id })}
+              />
             )}
             {canEdit && (
               <Link

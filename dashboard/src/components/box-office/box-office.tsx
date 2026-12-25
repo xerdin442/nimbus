@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Poster } from '@/components/movies/poster';
 import { LoadError } from '@/components/shared/load-error';
+import { LocationSelect } from '@/components/shared/location-select';
 import { TextLink } from '@/components/shared/text-link';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocations } from '@/hooks/use-locations';
 import { useNow } from '@/hooks/use-now';
@@ -239,21 +239,14 @@ function Counter() {
           Box office
         </h1>
         {location && locations!.length > 1 && (
-          <NativeSelect
-            aria-label="Location"
-            className="h-10 text-sm font-semibold"
+          <LocationSelect
+            locations={locations!}
             value={location.id}
-            onChange={(event) => {
-              setLocationId(event.target.value);
-              show({ location: event.target.value });
+            onChange={(id) => {
+              setLocationId(id);
+              show({ location: id });
             }}
-          >
-            {locations!.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         )}
       </header>
       {mode === 'live' && !organization.isVerified && (
