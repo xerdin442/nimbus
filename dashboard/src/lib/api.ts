@@ -7,21 +7,30 @@ import {
   type RequestOptions,
 } from './api-client';
 import type {
+  Access,
   AccessToken,
   ApiKey,
   ApiKeyType,
   BillingOverview,
+  BrandImage,
   CinemaScreen,
   CreatedApiKey,
   DeviceSession,
+  EmailDelivery,
+  EmailFilters,
+  EmailPreview,
+  EndpointWithSecret,
+  InvitationSent,
   Location,
   LocationInput,
+  MailConfig,
   MailConfigInput,
   Mode,
   Movie,
   MovieInput,
   Organization,
   OrganizationSettings,
+  PaymentConfig,
   ReportQuery,
   ReportShowtime,
   ReportSummary,
@@ -40,7 +49,14 @@ import type {
   ShowtimeSeats,
   ShowtimeView,
   SignupInput,
+  SocialLinks,
+  Team,
   TmdbResult,
+  WebhookDelivery,
+  WebhookEndpoint,
+  WebhookEndpointInput,
+  WebhookFilters,
+  WebhookVerification,
 } from './types';
 
 const signedOut = (
@@ -92,6 +108,67 @@ export const api = {
     get: () => request<Organization>('/dashboard/organization'),
     settings: () =>
       request<OrganizationSettings>('/dashboard/organization/settings'),
+    update: (
+      input: Partial<Pick<Organization, 'name' | 'notificationEmail'>>,
+    ) =>
+      request<void>('/dashboard/organization', {
+        method: 'PATCH',
+        body: input,
+      }),
+    updateSettings: (
+      input: Partial<
+        Pick<
+          OrganizationSettings,
+          'adsMinutes' | 'cleanupMinutes' | 'holdMinutes' | 'sendTestEmailsToMe'
+        >
+      >,
+    ) =>
+      request<OrganizationSettings>('/dashboard/organization/settings', {
+        method: 'PATCH',
+        body: input,
+      }),
+    setSocials: (input: SocialLinks) =>
+      request<OrganizationSettings>(
+        '/dashboard/organization/settings/branding',
+        { method: 'PATCH', body: input },
+      ),
+    uploadImage: (kind: BrandImage, file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return request<OrganizationSettings>(
+        `/dashboard/organization/settings/branding/${kind}`,
+        { method: 'POST', body: form },
+      );
+    },
+    removeImage: (kind: BrandImage) =>
+      request<OrganizationSettings>(
+        `/dashboard/organization/settings/branding/${kind}`,
+        { method: 'DELETE' },
+      ),
+  },
+
+  team: {
+    get: () => request<Team>('/dashboard/members'),
+    invite: (input: Access & { email: string }) =>
+      request<InvitationSent>('/dashboard/members/invitations', {
+        method: 'POST',
+        body: input,
+      }),
+    resendInvitation: (id: string) =>
+      request<InvitationSent>(`/dashboard/members/invitations/${id}/resend`, {
+        method: 'POST',
+      }),
+    cancelInvitation: (id: string) =>
+      request<void>(`/dashboard/members/invitations/${id}`, {
+        method: 'DELETE',
+      }),
+    update: (userId: string, input: Access) =>
+      request<void>(`/dashboard/members/${userId}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    remove: (userId: string) =>
+      request<void>(`/dashboard/members/${userId}`, { method: 'DELETE' }),
   },
 
   locations: {
@@ -283,20 +360,92 @@ export const api = {
   },
 
   payments: {
+    /** Null until a key is connected. */
+    get: (mode: Mode) =>
+      request<PaymentConfig | null>('/dashboard/payments/config', { mode }),
     connect: (mode: Mode, secretKey: string) =>
       request<{ isVerified: boolean }>('/dashboard/payments/config', {
         method: 'PUT',
         mode,
         body: { secretKey },
       }),
+    /** Starts a small payment whose only job is to make Paystack call Nimbus. */
+    verifyWebhook: (mode: Mode) =>
+      request<WebhookVerification>(
+        '/dashboard/payments/config/webhooks/verify',
+        { method: 'POST', mode },
+      ),
   },
 
   emails: {
+    /** Null until a provider is connected. */
+    get: () => request<MailConfig | null>('/dashboard/emails/config'),
     connect: (input: MailConfigInput) =>
       request<{ isVerified: boolean }>('/dashboard/emails/config', {
         method: 'PUT',
         body: input,
       }),
+    /** Newest first. */
+    list: (mode: Mode, filters: EmailFilters, page: number, limit = 20) =>
+      requestPage<EmailDelivery>(
+        `/dashboard/emails/deliveries?${new URLSearchParams({ ...filters, page: String(page), limit: String(limit) })}`,
+        { mode },
+      ),
+    preview: (mode: Mode, id: string) =>
+      request<EmailPreview>(`/dashboard/emails/deliveries/${id}/preview`, {
+        mode,
+      }),
+    retry: (mode: Mode, id: string) =>
+      request<void>(`/dashboard/emails/deliveries/${id}/retry`, {
+        method: 'POST',
+        mode,
+      }),
+    /** Only the failures another try can fix. */
+    retryFailed: (mode: Mode) =>
+      request<{ retried: number }>('/dashboard/emails/deliveries/retry', {
+        method: 'POST',
+        mode,
+        body: { status: 'failed' },
+      }),
+  },
+
+  webhooks: {
+    endpoints: (mode: Mode) =>
+      request<WebhookEndpoint[]>('/dashboard/webhooks/endpoints', { mode }),
+    create: (mode: Mode, input: WebhookEndpointInput) =>
+      request<EndpointWithSecret>('/dashboard/webhooks/endpoints', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
+    update: (
+      mode: Mode,
+      id: string,
+      input: Partial<WebhookEndpointInput & { enabled: boolean }>,
+    ) =>
+      request<WebhookEndpoint>(`/dashboard/webhooks/endpoints/${id}`, {
+        method: 'PATCH',
+        mode,
+        body: input,
+      }),
+    /** The old secret stops working straight away. */
+    rotate: (mode: Mode, id: string) =>
+      request<EndpointWithSecret>(
+        `/dashboard/webhooks/endpoints/${id}/rotate`,
+        { method: 'POST', mode },
+      ),
+    /** Its deliveries go with it. */
+    remove: (mode: Mode, id: string) =>
+      request<void>(`/dashboard/webhooks/endpoints/${id}`, {
+        method: 'DELETE',
+        mode,
+      }),
+    /** Newest first. */
+    deliveries: (mode: Mode, filters: WebhookFilters, page: number) =>
+      requestPage<WebhookDelivery>(
+        `/dashboard/webhooks/deliveries?${new URLSearchParams({ ...filters, page: String(page) })}`,
+        { mode },
+      ),
   },
 
   billing: {
@@ -311,5 +460,13 @@ export const api = {
         mode,
         body: { type },
       }),
+    /** Replaces a key. The old one stops working straight away. */
+    roll: (mode: Mode, id: string) =>
+      request<CreatedApiKey>(`/dashboard/api-keys/${id}/roll`, {
+        method: 'POST',
+        mode,
+      }),
+    revoke: (mode: Mode, id: string) =>
+      request<ApiKey>(`/dashboard/api-keys/${id}`, { method: 'DELETE', mode }),
   },
 };
