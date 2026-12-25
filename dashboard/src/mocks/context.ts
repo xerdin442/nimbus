@@ -1,0 +1,96 @@
+import type { Mode } from '@/lib/types';
+import type { MockData, MockUser } from './data';
+
+/** What every part of the mock API shares: errors, permissions and answers. */
+
+export class MockError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details?: Record<string, unknown>,
+  ) {
+    super(message);
+  }
+}
+export const notFound = (what: string) =>
+  new MockError(404, 'NotFound', `${what} not found`);
+
+export interface Context {
+  data: MockData;
+  params: string[];
+  query: URLSearchParams;
+  body: unknown;
+  mode: Mode;
+}
+export type SignedInContext = Context & { user: MockUser };
+
+/** `status` when it isn't 200. */
+export interface Reply {
+  status?: number;
+  data?: unknown;
+  meta?: unknown;
+  csv?: string;
+}
+
+export const now = () => new Date().toISOString();
+export const id = () => crypto.randomUUID();
+export type Route<C> = [
+  method: string,
+  path: RegExp,
+  handler: (context: C) => Reply,
+];
+
+export const organizationOf = ({ data, user }: SignedInContext) =>
+  data.organizations.find(({ id }) => id === user.organizationId)!;
+
+export const requireManager = ({ user }: SignedInContext) => {
+  if (user.role === 'staff') {
+    throw new MockError(
+      403,
+      'insufficient_role',
+      'Your role can’t make this change',
+    );
+  }
+};
+
+export const requireOwner = ({ user }: SignedInContext) => {
+  if (user.role !== 'owner') {
+    throw new MockError(403, 'insufficient_role', 'Only owners can do this');
+  }
+};
+
+export const requireAllLocations = ({ user }: SignedInContext) => {
+  if (user.locationIds.length) {
+    throw new MockError(
+      403,
+      'location_forbidden',
+      'Only members with access to all locations can do this',
+    );
+  }
+};
+
+export const requireFeature = (context: SignedInContext, key: string) => {
+  requireManager(context);
+  if (!organizationOf(context).features.includes(key)) {
+    throw new MockError(
+      403,
+      'feature_not_in_plan',
+      `Your plan does not include ${key}`,
+      { key },
+    );
+  }
+};
+
+export const pageOf = <T>(items: T[], query: URLSearchParams): Reply => {
+  const page = Number(query.get('page') ?? 1);
+  const limit = Number(query.get('limit') ?? 20);
+  return {
+    data: items.slice((page - 1) * limit, page * limit),
+    meta: {
+      total: items.length,
+      page,
+      hasNextPage: page * limit < items.length,
+    },
+  };
+};

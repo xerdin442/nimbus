@@ -2,16 +2,21 @@ import { rowLabels, seatNumber } from '@/lib/seat-grid';
 import type {
   ApiKey,
   CinemaScreen,
+  Invitation,
   Location,
+  MailConfig,
   Membership,
   Mode,
   Movie,
   Organization,
+  OrganizationSettings,
+  PaymentConfig,
   SeatLayout,
   SeatType,
   Reservation,
   SubscriptionStatus,
   User,
+  WebhookEndpoint,
 } from '@/lib/types';
 import { seedMovies } from './movies';
 import type { ReservationChange } from './reservations';
@@ -22,12 +27,26 @@ export interface MockOrganization extends Organization {
   subscription: SubscriptionStatus | null;
   /** Pro features switched on for this cinema. */
   features: string[];
+  settings: OrganizationSettings;
+  /** Test-mode emails from here on go to the notification email. */
+  testEmailsSince: string | null;
+  payments: Partial<Record<Mode, MockPaymentConfig>>;
+  mail: MailConfig | null;
 }
+
+/** `paidAt` is when the verification payment was made. Paystack's call follows it. */
+export type MockPaymentConfig = PaymentConfig & { paidAt: string | null };
+
+export type MockEndpoint = Owned<WebhookEndpoint> & {
+  mode: Mode;
+  stoppedAt: string | null;
+};
 
 export interface MockUser extends User {
   organizationId: string;
   role: Membership['role'];
   locationIds: string[];
+  joinedAt: string;
 }
 
 type Owned<T> = T & { organizationId: string };
@@ -43,6 +62,10 @@ export interface MockData {
   /** Current layout by screen id. */
   layouts: Record<string, SeatLayout>;
   apiKeys: Owned<ApiKey>[];
+  invitations: Owned<Invitation>[];
+  webhookEndpoints: MockEndpoint[];
+  /** When an email that failed was sent again, by its id. */
+  emailRetries: Record<string, string>;
   /** Layouts replaced by a newer version, which showtimes can still use. */
   oldLayouts: SeatLayout[];
   /** Oldest first. */
@@ -63,6 +86,20 @@ export const DEMO_USERS = {
   manager: 'tunde@lagoon.example',
   staff: 'efua@lagoon.example',
 } as const;
+
+/** What a cinema starts with. */
+export const DEFAULT_SETTINGS: OrganizationSettings = {
+  adsMinutes: 15,
+  cleanupMinutes: 15,
+  holdMinutes: 10,
+  sendTestEmailsToMe: false,
+  companyLogo: null,
+  emailHeaderImage: null,
+  instagram: null,
+  facebook: null,
+  tiktok: null,
+  twitter: null,
+};
 
 const ORG = 'org-lagoon';
 const LEKKI = 'loc-lekki';
@@ -200,6 +237,7 @@ const user = (
   emailVerifiedAt: JOINED,
   role,
   locationIds,
+  joinedAt: JOINED,
 });
 
 export const seedData = (): MockData => ({
@@ -217,7 +255,34 @@ export const seedData = (): MockData => ({
       country: 'NG',
       currency: 'NGN',
       subscription: null,
-      features: ['tmdb_import', 'reports.export'],
+      features: ['tmdb_import', 'reports.export', 'email.branding'],
+      notificationEmail: DEMO_USERS.owner,
+      settings: {
+        ...DEFAULT_SETTINGS,
+        instagram: 'https://instagram.com/lagoon.example',
+        tiktok: 'https://tiktok.com/@lagoon.example',
+      },
+      testEmailsSince: null,
+      payments: {
+        test: {
+          status: 'verified',
+          lastError: null,
+          verifiedAt: JOINED,
+          last4: '4f2a',
+          isWebhookVerified: false,
+          webhookVerifiedAt: null,
+          paidAt: null,
+        },
+      },
+      mail: {
+        provider: 'resend',
+        status: 'verified',
+        lastError: null,
+        verifiedAt: JOINED,
+        fromEmail: 'tickets@lagoon.example',
+        fromName: 'Lagoon Pictures',
+        replyTo: 'hello@lagoon.example',
+      },
       verification: {
         isVerified: false,
         verifiedAt: null,
@@ -279,4 +344,31 @@ export const seedData = (): MockData => ({
   programmedUntil: {},
   movies: seedMovies(ORG),
   apiKeys: [apiKey('publishable', '7k2m'), apiKey('secret', 'x9qd')],
+  invitations: [
+    {
+      id: 'invite-surulere',
+      organizationId: ORG,
+      email: 'femi@lagoon.example',
+      role: 'manager',
+      locationIds: [SURULERE],
+      expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60_000).toISOString(),
+    },
+  ],
+  webhookEndpoints: [
+    {
+      id: 'hook-site',
+      organizationId: ORG,
+      mode: 'test',
+      url: 'https://lagoon.example/api/nimbus',
+      events: [
+        'reservation.confirmed',
+        'reservation.refunded',
+        'ticket.checked_in',
+      ],
+      enabled: true,
+      createdAt: JOINED,
+      stoppedAt: null,
+    },
+  ],
+  emailRetries: {},
 });
