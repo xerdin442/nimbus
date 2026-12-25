@@ -541,6 +541,7 @@ export type ReportDay = {
 export type TopMovieReport = {
   movieId: string;
   title: string;
+  posterUrl: string | null;
   ticketsSold: number;
   revenue: number;
   netRevenue: number;
@@ -551,6 +552,7 @@ export type ShowtimeReport = {
   startsAt: Date;
   movieId: string;
   movieTitle: string;
+  posterUrl: string | null;
   screenName: string;
   status: ShowtimeStatus;
   capacity: number;

@@ -251,6 +251,7 @@ export class ReportsService {
           startsAt: showtimes.startsAt,
           movieId: showtimes.movieId,
           movieTitle: movies.title,
+          posterUrl: movies.posterUrl,
           screenName: screens.name,
           status: showtimes.status,
           capacity: sql<number>`(select count(*) from showtime_seats ss where ss.showtime_id = ${showtimes.id})::int`,
@@ -341,6 +342,7 @@ export class ReportsService {
           startsAt: row.startsAt,
           movieId: row.movieId,
           movieTitle: row.movieTitle,
+          posterUrl: row.posterUrl,
           screenName: row.screenName,
           status: row.status,
           capacity: row.capacity,
@@ -403,6 +405,7 @@ export class ReportsService {
       const movie = moviesById.get(row.movieId) ?? {
         movieId: row.movieId,
         title: row.movieTitle,
+        posterUrl: row.posterUrl,
         ticketsSold: 0,
         revenue: 0,
         netRevenue: 0,
