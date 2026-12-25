@@ -9,7 +9,7 @@ import type {
 } from '@/lib/types';
 import type { MockData, MockUser } from './data';
 import { reservationsFor } from './reservations';
-import type { MockShowtime } from './showtimes';
+import { type MockShowtime, recentShowtimes } from './showtimes';
 
 interface Issued {
   showtime: MockShowtime;
@@ -22,7 +22,7 @@ interface Door {
 }
 
 const issuedBy = (data: MockData, organizationId: string): Issued[] =>
-  data.showtimes
+  recentShowtimes(data)
     .filter((showtime) => showtime.organizationId === organizationId)
     .flatMap((showtime) =>
       reservationsFor(data, showtime).flatMap((reservation) =>

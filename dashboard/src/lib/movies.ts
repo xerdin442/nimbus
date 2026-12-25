@@ -13,9 +13,9 @@ export const languageName = (language: string): string => {
 
 /** The same text always gives the same number (FNV-1a), so a movie keeps its drawn poster. */
 export const hash = (text: string): number => {
-  const mixed = [...text].reduce(
-    (total, letter) => Math.imul(total ^ letter.codePointAt(0)!, 0x01000193),
-    0x811c9dc5,
-  );
+  let mixed = 0x811c9dc5;
+  for (const letter of text) {
+    mixed = Math.imul(mixed ^ letter.codePointAt(0)!, 0x01000193);
+  }
   return (mixed ^ (mixed >>> 15)) >>> 0;
 };
