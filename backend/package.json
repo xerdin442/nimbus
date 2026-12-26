@@ -19,6 +19,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
+    "db:seed": "TS_NODE_TRANSPILE_ONLY=true node -r ts-node/register -r tsconfig-paths/register src/seed",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "docs:write": "WRITE_DOCS=true npm test -- src/docs",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
