@@ -53,7 +53,7 @@ export class BillingOverviewService {
       plans: publicPlans.map((plan) => this.planView(plan)),
       subscription: current ? this.subscriptionView(current) : null,
       entitlements,
-      usage: await this.usage(orgId, entitlements, current?.startedAt ?? null),
+      usage: await this.usage(orgId, entitlements),
       billingEmail: org?.billingEmail ?? null,
     };
   }
@@ -124,11 +124,10 @@ export class BillingOverviewService {
   private async usage(
     orgId: string,
     entitlements: Entitlements,
-    startedAt: Date | null,
   ): Promise<PlanUsage> {
     const [counts, tickets] = await Promise.all([
       this.counts(orgId),
-      this.usageService.summary(orgId, entitlements, startedAt),
+      this.usageService.summary(orgId, entitlements),
     ]);
     return { ...counts, tickets };
   }

@@ -1,12 +1,11 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { RedisClientType } from 'redis';
 import { REDIS_CLIENT } from '@src/common/cache';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
 import { Secrets } from '@src/common/secrets';
 import {
-  ACTIVE_SUBSCRIPTION_STATUSES,
   type Entitlements,
   type TenantContext,
   type TicketUsage,
@@ -29,11 +28,11 @@ import { DAY_SECONDS } from '@src/common/util';
 import { USAGE_KEY, USAGE_WARNING_RATIO } from './billing.constants';
 
 /**
- * The usage month is anchored to the subscription start day (e.g. the 15th) and resets
- * monthly for annual plans too. Clamps to the last day for starts on the 29th–31st.
+ * The usage month starts on the anchor's day (e.g. the 15th) and resets monthly, for annual
+ * plans too. Clamps to the last day for starts on the 29th–31st.
  */
-export const usagePeriodStart = (startedAt: Date, now = new Date()): Date => {
-  const day = startedAt.getUTCDate();
+export const usagePeriodStart = (anchor: Date, now = new Date()): Date => {
+  const day = anchor.getUTCDate();
   const clamp = (year: number, month: number) => {
     const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
     return new Date(Date.UTC(year, month, Math.min(day, lastDay)));
@@ -68,9 +67,7 @@ export class UsageService {
 
     const entitlements = await this.entitlements.getAll(ctx.orgId);
     const hardStop = this.hardStop(entitlements);
-    const periodStart = usagePeriodStart(
-      (await this.subscriptionStartedAt(tx, ctx.orgId)) ?? new Date(),
-    );
+    const periodStart = await this.periodStart(tx, ctx.orgId);
     const current = await this.usedInPeriod(tx, periodStart);
 
     if (current + seats > hardStop) {
@@ -95,8 +92,7 @@ export class UsageService {
   ): Promise<TicketUsage | null> {
     if (!ctx.livemode || seats <= 0) return null;
 
-    const startedAt = await this.subscriptionStartedAt(tx, ctx.orgId);
-    const periodStart = usagePeriodStart(startedAt ?? new Date());
+    const periodStart = await this.periodStart(tx, ctx.orgId);
 
     const [row] = await tx
       .insert(usageCounters)
@@ -140,12 +136,11 @@ export class UsageService {
   async summary(
     orgId: string,
     entitlements: Entitlements,
-    startedAt: Date | null,
   ): Promise<TicketUsage> {
-    const periodStart = usagePeriodStart(startedAt ?? new Date());
-    const used = await this.db.withTenant(
+    const { used, periodStart } = await this.db.withTenant(
       { orgId, livemode: true },
       async (tx) => {
+        const periodStart = await this.periodStart(tx, orgId);
         const [row] = await tx
           .select({ value: usageCounters.value })
           .from(usageCounters)
@@ -156,7 +151,7 @@ export class UsageService {
               eq(usageCounters.periodStart, periodStart),
             ),
           );
-        return row?.value ?? 0;
+        return { used: row?.value ?? 0, periodStart };
       },
     );
 
@@ -197,22 +192,24 @@ export class UsageService {
     return (counter?.value ?? 0) + (held?.seats ?? 0);
   }
 
-  private async subscriptionStartedAt(
-    tx: Transaction,
-    orgId: string,
-  ): Promise<Date | null> {
-    const [row] = await tx
+  /**
+   * Anchored to the latest subscription in any state, so the count carries on when a plan ends or
+   * is taken up again, and to the sign-up date for orgs that never subscribed.
+   */
+  private async periodStart(tx: Transaction, orgId: string): Promise<Date> {
+    const [subscription] = await tx
       .select({ startedAt: subscriptions.startedAt })
       .from(subscriptions)
-      .where(
-        and(
-          eq(subscriptions.organizationId, orgId),
-          inArray(subscriptions.status, ACTIVE_SUBSCRIPTION_STATUSES),
-        ),
-      )
+      .where(eq(subscriptions.organizationId, orgId))
       .orderBy(desc(subscriptions.startedAt))
       .limit(1);
-    return row?.startedAt ?? null;
+    if (subscription) return usagePeriodStart(subscription.startedAt);
+
+    const [org] = await tx
+      .select({ createdAt: organizations.createdAt })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
+    return usagePeriodStart(org.createdAt);
   }
 
   private hardStop(entitlements: Entitlements): number {

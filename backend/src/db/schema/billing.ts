@@ -87,7 +87,7 @@ export const entitlementOverrides = pgTable(
   ],
 );
 
-/** Live ticket volume per usage month; keyed by the subscription-anchored period. */
+/** Live ticket volume per usage month, keyed by the start of that month. */
 export const usageCounters = pgTable(
   'usage_counters',
   {
