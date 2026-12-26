@@ -75,7 +75,7 @@ export function Docs() {
                 id="start-title"
                 className="unsqueeze type-heading pb-2 text-4xl sm:text-6xl"
               >
-                Sell tickets on your own site
+                Your website is the box office
               </h1>
               <p className="text-lg">
                 Nimbus keeps your showtimes, seats and prices. Your website asks

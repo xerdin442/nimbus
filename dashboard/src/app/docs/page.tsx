@@ -3,7 +3,8 @@ import { Docs } from '@/components/docs/docs';
 
 export const metadata: Metadata = {
   title: 'API docs',
-  description: 'Sell your cinema’s tickets on your own website with Nimbus.',
+  description:
+    'Your website is the box office. Nimbus runs everything behind it.',
 };
 
 export default function DocsPage() {
