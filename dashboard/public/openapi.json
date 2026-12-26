@@ -268,7 +268,7 @@
             "name": "date",
             "required": false,
             "in": "query",
-            "description": "A day in the location’s time zone. Today if left out.",
+            "description": "A day in the location’s time zone. Defaults to the present day",
             "schema": {
               "format": "date",
               "example": "2027-01-15",
@@ -1032,7 +1032,7 @@
     },
     "/reservations": {
       "post": {
-        "description": "Holds the seats while the customer pays. You get all of them or none. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.",
+        "description": "Holds the seats while the customer pays. All or none of the seats are claimed, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.",
         "operationId": "createReservation",
         "parameters": [
           {
@@ -1964,7 +1964,7 @@
   },
   "info": {
     "title": "Nimbus API",
-    "description": "Sell your cinema’s tickets on your own website.",
+    "description": "Your website is the box office. Nimbus runs everything behind it.",
     "version": "1",
     "contact": {}
   },
@@ -2653,14 +2653,14 @@
               "string",
               "null"
             ],
-            "example": "Tomi Adeyemi"
+            "example": "Xerdin Ludac"
           },
           "customerEmail": {
             "type": [
               "string",
               "null"
             ],
-            "example": "tomi@example.com"
+            "example": "xerdin@example.com"
           },
           "customerPhone": {
             "type": [
@@ -2806,13 +2806,13 @@
           "name": {
             "type": "string",
             "maxLength": 100,
-            "example": "Tomi Adeyemi"
+            "example": "Xerdin Ludac"
           },
           "email": {
             "type": "string",
             "format": "email",
             "maxLength": 254,
-            "example": "tomi@example.com",
+            "example": "xerdin@example.com",
             "description": "The tickets are emailed here."
           },
           "phone": {
@@ -2891,7 +2891,7 @@
             "format": "uri",
             "maxLength": 2000,
             "example": "https://example.com/bookings/3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05",
-            "description": "The page on your site that Paystack sends the customer back to."
+            "description": "The page on your site that Paystack sends the customer back to after a successful payment"
           }
         },
         "required": [
@@ -3083,14 +3083,14 @@
               "string",
               "null"
             ],
-            "example": "Tomi Adeyemi"
+            "example": "Xerdin Ludac"
           },
           "customerEmail": {
             "type": [
               "string",
               "null"
             ],
-            "example": "tomi@example.com"
+            "example": "xerdin@example.com"
           },
           "customerPhone": {
             "type": [
@@ -3194,14 +3194,14 @@
               "string",
               "null"
             ],
-            "example": "Tomi Adeyemi"
+            "example": "Xerdin Ludac"
           },
           "customerEmail": {
             "type": [
               "string",
               "null"
             ],
-            "example": "tomi@example.com"
+            "example": "xerdin@example.com"
           }
         },
         "required": [

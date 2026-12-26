@@ -45,7 +45,7 @@ export class V1ReservationsController {
     operationId: 'createReservation',
     summary: 'Reserve seats',
     description:
-      'Holds the seats while the customer pays. You get all of them or none. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.',
+      'Holds the seats while the customer pays. All or none of the seats are claimed, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.',
   })
   @ApiIdempotencyKey('booking-1042-hold')
   @ApiData(ReservationModel, {

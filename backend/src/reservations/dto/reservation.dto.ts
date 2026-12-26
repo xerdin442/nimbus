@@ -132,7 +132,7 @@ export class CheckoutDto {
     maxLength: 2000,
     example: `https://example.com/bookings/${SAMPLE_IDS.reservation}`,
     description:
-      'The page on your site that Paystack sends the customer back to.',
+      'The page on your site that Paystack sends the customer back to after a successful payment',
   })
   @IsUrl({
     protocols: ['http', 'https'],

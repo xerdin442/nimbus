@@ -151,7 +151,9 @@ export const buildOpenApi = (app: INestApplication): OpenAPIObject => {
     new DocumentBuilder()
       .setOpenAPIVersion('3.1.0')
       .setTitle('Nimbus API')
-      .setDescription('Sell your cinema’s tickets on your own website.')
+      .setDescription(
+        'Your website is the box office. Nimbus runs everything behind it.',
+      )
       .setVersion('1')
       .addServer(`{host}${PUBLIC_PREFIX}`, undefined, {
         host: {

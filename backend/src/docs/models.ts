@@ -25,8 +25,8 @@ const STARTS_AT = '2027-01-15T18:30:00.000Z';
 const QR_TOKEN = 'eyJ0IjoiZTRjMmEwOTYi…';
 
 export const CUSTOMER = {
-  name: 'Tomi Adeyemi',
-  email: 'tomi@example.com',
+  name: 'Xerdin Ludac',
+  email: 'xerdin@example.com',
   phone: '+2348012345678',
 } as const;
 
