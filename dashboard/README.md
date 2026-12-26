@@ -12,7 +12,7 @@ npm install
 npm run dev
 ```
 
-The dashboard opens on http://localhost:3001.
+The dashboard opens on http://localhost:3001. To start with a sample cinema instead of an empty one, [seed the API](../backend/README.md#fill-it-with-a-sample-cinema) and sign in as one of its team.
 
 ## Run the demo
 
@@ -23,5 +23,5 @@ When you add an endpoint to `src/lib/api.ts`, add it to `src/mocks/server.ts` to
 ## How it works
 
 - **Signing in:** the access token stays in memory. The refresh token is an httpOnly cookie, so in production the dashboard and API must share a parent domain.
-- **Test and live:** the house lights show the mode. Dark is live data and light is test data. Calls to routes that keep the two apart pass `mode` explicitly, and their query keys include it.
+- **Test mode and Live mode:** the house lights show the mode. Dark is Live mode and light is Test mode. Calls to routes that keep the two apart pass `mode` explicitly, and their query keys include it.
 - **API docs:** `/docs` is public and needs no sign-in. It is built from `public/openapi.json`, which `npm run docs:write` in `backend/` generates from the API's own code. Don't edit that file by hand.
