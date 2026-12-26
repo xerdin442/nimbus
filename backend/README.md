@@ -1,0 +1,178 @@
+# Nimbus API
+
+The API behind the dashboard and every cinema's website. Built with NestJS, Postgres (through Drizzle), Redis and BullMQ.
+
+- [Run it locally](#run-it-locally)
+- [Fill it with a sample cinema](#fill-it-with-a-sample-cinema)
+- [How it fits together](#how-it-fits-together)
+- [The tricky parts](#the-tricky-parts)
+- [Tests](#tests)
+- [API docs](#api-docs)
+
+## Run it locally
+
+Use Node 24 and Docker.
+
+```bash
+cp .env.example .env
+```
+
+Fill in these values in `.env`:
+
+| Setting | Value |
+| --- | --- |
+| `NODE_ENV` | `development` |
+| `PORT` | `3000` |
+| `API_URL` | `http://localhost:3000` |
+| `DASHBOARD_URL` | `http://localhost:3001` |
+| `RATE_LIMITING_PER_SECOND`, `RATE_LIMITING_PER_MINUTE` | `20` and `300` |
+| `PLATFORM_MAIL_DRIVER` | `log`, which prints emails instead of sending them |
+| Database and Redis passwords | Anything, but the same in each setting and URL that uses them |
+| `JWT_SECRET`, `ENCRYPTION_KEY`, `TICKET_SIGNING_SECRET` | A long random value for each |
+
+The rest can keep their placeholders until you need logo uploads, movie import or paid plans. Until the Paystack billing key is real, the API warns at startup that it couldn't sync the plans.
+
+```bash
+docker compose up -d
+npm install
+npm run db:migrate
+npm run dev
+```
+
+The API answers on http://localhost:3000.
+
+## Fill it with a sample cinema
+
+```bash
+npm run db:seed
+```
+
+This adds Lagoon Pictures, the cinema from the demos, in under a minute:
+
+- Two locations and four screens, with their seat layouts
+- An owner, a manager and a staff member, who all sign in with the password `lagoon-pictures`:
+
+  | Role | Email |
+  | --- | --- |
+  | Owner | `ada@lagoon.example` |
+  | Manager | `tunde@lagoon.example` |
+  | Staff | `efua@lagoon.example` |
+
+- Six made-up films, and a week of showtimes. The last day is still in draft.
+- Counter sales, refunds and checked-in tickets
+- A pair of test API keys for the storefront, shown once
+
+Use Test mode for the box office, the scanner and the storefront. Live mode also has ten days of past sales, because reports only count live ones.
+
+**Payments are left out.** Customers can browse the storefront, but can't book until the owner connects a Paystack test key in Settings and verifies its webhook. Paystack has to reach that webhook, so on your own machine you need a tunnel.
+
+Running it again replaces the sample cinema, along with anything you added to it, and prints new keys. Other cinemas are left alone. It won't run when `NODE_ENV` is `production`.
+
+## How it fits together
+
+```mermaid
+flowchart TB
+  site["Cinema's website"] -- "/api/v1, API key" --> guards
+  dashboard["Dashboard"] -- "/api/dashboard, access token" --> guards
+  paystack["Paystack"] -- "/api/webhooks, signed" --> events
+
+  subgraph api["Nimbus API"]
+    guards["Who is this, which cinema, which mode?"]
+    guards --> setup["Setup<br/>locations, screens, movies"]
+    guards --> booking["Booking<br/>showtimes, seats, reservations, tickets"]
+    guards --> money["Money<br/>payments, billing, reports"]
+    events["Payment events<br/>stored, then queued"]
+    workers["Background jobs<br/>hold expiry, payments, refunds, emails, webhooks"]
+  end
+
+  setup --> pg[("Postgres<br/>row-level security")]
+  booking --> pg
+  money --> pg
+  money -- "payments, refunds" --> paystack
+  events --> pg
+  booking --> redis[("Redis<br/>queues and cache")]
+  events --> redis
+  redis --> workers
+  workers --> pg
+  workers -- "automatic refunds" --> paystack
+  workers -- "email" --> mail["Cinema's own<br/>Resend or Brevo"]
+  workers -- "signed webhooks" --> site
+```
+
+Each folder in `src/` is one part of the product, with its own controllers, service and DTOs. Parts that react to each other, such as a payment confirming a reservation, do it through in-process events. Anything slow or worth retrying goes on a queue.
+
+### One booking, start to finish
+
+```mermaid
+sequenceDiagram
+  participant S as Storefront
+  participant N as Nimbus
+  participant P as Paystack
+  S->>N: Reserve seats
+  N-->>S: Held for 10 minutes
+  S->>N: Start checkout
+  N->>P: New payment, with the cinema's key
+  N-->>S: Link to pay
+  Note over S,P: The customer pays on Paystack
+  P->>N: Signed webhook, payment succeeded
+  N->>N: Seats sold, tickets issued
+  N->>S: Signed webhook, reservation confirmed
+```
+
+## The tricky parts
+
+The bits that look simple until two people want seat F7.
+
+### Two people, one seat
+
+Holding a seat is a single conditional `UPDATE`: take these seats only if they are free, or their hold has run out. Postgres locks the rows, so the second request waits, looks again and finds them gone. If any seat is taken, none are claimed. There is no separate lock to leak or expire.
+
+A test fires 50 holds at one seat and expects exactly one to win. See [`seat-inventory.service.ts`](src/showtimes/seat-inventory.service.ts).
+
+### The money arrives after the hold runs out
+
+A customer can finish paying after their seats were released. If the seats are still free and the showtime isn't over, the booking is confirmed anyway. If not, the payment is refunded automatically. A second payment for the same booking is refunded too. See `settlePayment` in [`reservations.service.ts`](src/reservations/reservations.service.ts).
+
+### The same message, twice
+
+Payment providers resend webhooks, and websites retry requests that timed out. Each Paystack event is stored under a unique key before anything acts on it, so a repeat changes nothing. Storefronts can send an `Idempotency-Key`, and a retry within 24 hours gets the first answer back instead of a second reservation. See [`payment-webhooks.service.ts`](src/payments/payment-webhooks.service.ts) and [`idempotency.interceptor.ts`](src/common/interceptors/idempotency.interceptor.ts).
+
+### Many cinemas, one database
+
+A forgotten `WHERE` shouldn't show one cinema another's sales, so Postgres does the checking. Row-level security compares every tenant row with the cinema set for the current transaction, and the API connects as a role that can't bypass it. If the cinema was never set, queries on those tables return nothing. See [`db.service.ts`](src/db/db.service.ts) and [`rls-isolation.e2e-spec.ts`](test/rls-isolation.e2e-spec.ts).
+
+### Practice that can't touch the real thing
+
+The API key or the dashboard's switch decides between Test mode and Live mode, and the same row-level security keeps the two apart. The building is shared: locations, screens and layouts are set up once. Movies, showtimes, sales and tickets belong to one mode, so practice showtimes never take a real slot.
+
+### Two films, one screen
+
+A database constraint rejects showtimes that overlap on a screen, counting ads and cleaning time. It holds even when two managers save at the same moment. See [`0008_mode_scoped_catalog_rls.sql`](drizzle/0008_mode_scoped_catalog_rls.sql).
+
+### Changing the seats after tickets are sold
+
+Saving a layout adds a new version instead of editing the old one. Showtimes keep the version they were scheduled with, so a sold seat never moves or disappears.
+
+### A Paystack key that stops working
+
+Each cinema uses its own Paystack account, and its key can be changed there at any time. When Paystack refuses it, Nimbus stops taking online bookings, so nobody holds seats they can't pay for. The box office carries on. Once the key is replaced, Nimbus asks Paystack about the payments it may have missed. See [`payment-gateway.service.ts`](src/payments/payment-gateway.service.ts).
+
+### Tickets nobody can forge
+
+A QR code carries the ticket's id and mode with a signature, so an edited one is turned away without a database lookup. Checking in is also a conditional update, so one ticket scanned at two doors gets one person in. See [`tickets.service.ts`](src/tickets/tickets.service.ts).
+
+## Tests
+
+```bash
+npm test
+```
+
+```bash
+npm run test:e2e
+```
+
+The first runs the unit tests, with nothing else running. The second drives the real app over HTTP against the `nimbus_test` database that `docker compose` creates, with Paystack and the email providers faked. **It empties that database first**, so keep `TEST_DATABASE_URL` pointed at it.
+
+## API docs
+
+The public API is documented at [nimbus.kevwe.dev/docs](https://nimbus.kevwe.dev/docs). The docs come from the controllers and DTOs. After changing one, run `npm run docs:write` and commit the updated `dashboard/public/openapi.json`. A test fails if you forget.
