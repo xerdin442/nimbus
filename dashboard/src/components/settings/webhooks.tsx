@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { StatusDot, type Tone } from '@/components/shared/status-dot';
+import { TextLink } from '@/components/shared/text-link';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -413,7 +414,13 @@ export function Webhooks() {
   return (
     <SettingsPage
       title="Webhooks"
-      intro={`Nimbus can tell your site when something happens, such as a ticket being scanned.${mode === 'test' ? ' These are for test mode.' : ''}`}
+      intro={
+        <>
+          Nimbus can tell your site when something happens, such as a ticket
+          being scanned.{mode === 'test' && ' These are for test mode.'}{' '}
+          <TextLink href="/docs#webhooks">See what it sends</TextLink>
+        </>
+      }
       action={
         <EndpointDialog trigger={<Button />} mode={mode} onSecret={setSecret}>
           Add a webhook

@@ -24,3 +24,4 @@ When you add an endpoint to `src/lib/api.ts`, add it to `src/mocks/server.ts` to
 
 - **Signing in:** the access token stays in memory. The refresh token is an httpOnly cookie, so in production the dashboard and API must share a parent domain.
 - **Test and live:** the house lights show the mode. Dark is live data and light is test data. Calls to routes that keep the two apart pass `mode` explicitly, and their query keys include it.
+- **API docs:** `/docs` is public and needs no sign-in. It is built from `public/openapi.json`, which `npm run docs:write` in `backend/` generates from the API's own code. Don't edit that file by hand.

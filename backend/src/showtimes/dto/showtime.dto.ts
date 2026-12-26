@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsDate,
@@ -73,6 +74,12 @@ export class UpdateShowtimeDto {
 
 /** A calendar day in the location's timezone. Defaults to the present day. */
 export class LocalDateQueryDto {
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2027-01-15',
+    description:
+      'A day in the location’s time zone. Defaults to the present day',
+  })
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be YYYY-MM-DD' })
   @IsISO8601({ strict: true })
