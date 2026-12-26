@@ -1,6 +1,6 @@
 # Nimbus
 
-Nimbus runs a cinema behind its own website: screens and seat maps, showtimes, bookings, payments, tickets and the box office. The cinema's site talks to the API, and its team works from the dashboard.
+Nimbus runs the box-office behind a cinema's website: screens and seat maps, showtimes, bookings, payments, tickets and the box office. The cinema's site talks to the API, and its team works from the dashboard.
 
 **Try it:** [dashboard](https://nimbus.kevwe.dev) · [storefront](https://lagoon-pictures-demo.vercel.app) · [API docs](https://nimbus.kevwe.dev/docs)
 

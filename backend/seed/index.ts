@@ -22,7 +22,7 @@ Sign in at ${Secrets.DASHBOARD_URL} with the password ${PASSWORD}
   Manager  ${PEOPLE.manager.email}
   Staff    ${PEOPLE.staff.email}
 
-For the storefront, in demo/.env.local (the keys aren't shown again)
+For the storefront, save both keys in demo/.env.local (they aren't shown again)
   NIMBUS_PUBLISHABLE_KEY=${publishableKey}
   NIMBUS_SECRET_KEY=${secretKey}
 `);
