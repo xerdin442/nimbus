@@ -478,7 +478,7 @@ export const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due'] as const;
 export type ActiveSubscriptionStatus =
   (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number];
 
-/** Live tickets counted in the subscription-anchored usage month. */
+/** Live tickets counted in the usage month. */
 export type TicketUsage = {
   used: number;
   limit: number;
