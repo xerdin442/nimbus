@@ -1,6 +1,6 @@
 import { DAY_MS } from '@src/common/util';
-import { LOCATIONS, PASSWORD, PEOPLE, TIMEZONE } from '@src/seed/data';
-import { seed } from '@src/seed/seed';
+import { LOCATIONS, PASSWORD, PEOPLE, TIMEZONE } from '../seed/data';
+import { seed } from '../seed/seed';
 import { useE2eApp } from './utils/e2e-app';
 
 const SEED_TIMEOUT_MS = 120_000;
