@@ -20,6 +20,8 @@ The storefront opens on http://localhost:3002. Bookings stay in the visitor's br
 3. Copy `.env.example` to `.env.local` and fill in both keys.
 4. Run `npm run dev`.
 
+To skip most of step 2, [seed the API](../backend/README.md#fill-it-with-a-sample-cinema). It adds showtimes and prints both keys, but you still connect Paystack yourself.
+
 ## How it works
 
 - **Keys:** the browser only calls the storefront's own `/api`, which checks each request and passes it on to Nimbus. Both keys stay on the server.
