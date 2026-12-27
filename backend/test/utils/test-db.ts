@@ -10,6 +10,8 @@ export const createOwnerPool = () =>
 export async function resetTestDatabase(pool: Pool): Promise<void> {
   const owner = drizzle(pool);
   await migrate(owner, { migrationsFolder: 'drizzle' });
-  // organizations and users cascade to every other table.
-  await owner.execute(sql`truncate table organizations, users cascade`);
+  // These cascade to every other table with rows in it.
+  await owner.execute(
+    sql`truncate table organizations, users, platform_admins, platform_logs cascade`,
+  );
 }

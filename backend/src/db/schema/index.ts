@@ -18,4 +18,5 @@ export * from './webhook-endpoints';
 export * from './webhook-deliveries';
 export * from './email-deliveries';
 export * from './activity-logs';
+export * from './platform';
 export * from './types';
