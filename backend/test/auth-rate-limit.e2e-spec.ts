@@ -50,7 +50,7 @@ describe('Auth rate limits (e2e)', () => {
   it('counts visitors behind a proxy separately', async () => {
     const login = (ip: string) =>
       http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .set('x-forwarded-for', ip)
         .send({ email: 'nobody@example.com', password: 'wrong-password' });
 
@@ -65,7 +65,7 @@ describe('Auth rate limits (e2e)', () => {
   it(`allows ${AUTH_RATE_LIMITS.login} login attempts per minute per IP, then 429`, async () => {
     const attempt = () =>
       http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: 'nobody@example.com', password: 'wrong-password-1' });
 
     for (let i = 0; i < AUTH_RATE_LIMITS.login; i++) {
@@ -80,7 +80,7 @@ describe('Auth rate limits (e2e)', () => {
   it(`allows ${AUTH_RATE_LIMITS.signup} signups per minute per IP, then 429`, async () => {
     const signup = (i: number) =>
       http()
-        .post('/api/auth/signup')
+        .post('/auth/signup')
         .send({
           name: 'Rate Limited',
           email: `rate${i}@example.com`,
@@ -99,7 +99,7 @@ describe('Auth rate limits (e2e)', () => {
     // Well past the auth limits, but under the global 1000/min used in this suite.
     for (let i = 0; i < 15; i++) {
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie('rt_unknown'))
         .expect(401);
     }

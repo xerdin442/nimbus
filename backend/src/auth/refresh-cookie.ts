@@ -13,7 +13,7 @@ const cookieOptions: CookieOptions = {
   httpOnly: true,
   secure: !['development', 'test'].includes(Secrets.NODE_ENV),
   sameSite: 'strict',
-  path: '/api/auth',
+  path: '/auth',
 };
 
 export const readRefreshCookie = (req: Request): string | undefined => {

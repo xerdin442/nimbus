@@ -16,7 +16,7 @@ describe('Sample cinema (e2e)', () => {
     );
   const signIn = async ({ email }: { email: string }) => {
     const res = await http()
-      .post('/api/auth/login')
+      .post('/auth/login')
       .send({ email, password: PASSWORD })
       .expect(200);
     return { accessToken: res.body.data.tokens.accessToken as string };

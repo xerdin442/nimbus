@@ -410,19 +410,19 @@ export function useE2eApp() {
     mode?: Mode,
   ) => {
     const req = http()
-      [method](`/api/dashboard${path}`)
+      [method](`/dashboard${path}`)
       .set('authorization', `Bearer ${session.accessToken}`);
     return mode ? req.set('x-nimbus-mode', mode) : req;
   };
 
   /** Public API request with an API key. */
   const api = (method: 'get' | 'post', path: string, key: string) =>
-    http()[method](`/api/v1${path}`).set('authorization', `Bearer ${key}`);
+    http()[method](`/v1${path}`).set('authorization', `Bearer ${key}`);
 
   const signup = async (orgName = 'Filmhouse'): Promise<Session> => {
     const email = `owner${seq()}@example.com`;
     const res = await http()
-      .post('/api/auth/signup')
+      .post('/auth/signup')
       .send({
         name: 'Ada Owner',
         email,
@@ -464,7 +464,7 @@ export function useE2eApp() {
   ): Promise<Session> => {
     const token = await inviteToken(inviter, email, options);
     const accepted = await http()
-      .post('/api/auth/invitations/accept')
+      .post('/auth/invitations/accept')
       .send({ token, name: 'Sam Member', password: 'member-password-1' })
       .expect(200);
 
@@ -552,7 +552,7 @@ export function useE2eApp() {
   ) => {
     const body = JSON.stringify(payload);
     return http()
-      .post(`/api/webhooks/paystack/${orgId}/${mode}`)
+      .post(`/webhooks/paystack/${orgId}/${mode}`)
       .set('content-type', 'application/json')
       .set(
         'x-paystack-signature',
@@ -565,7 +565,7 @@ export function useE2eApp() {
   const billingWebhook = (payload: Record<string, unknown>) => {
     const body = JSON.stringify(payload);
     return http()
-      .post('/api/webhooks/billing/paystack')
+      .post('/webhooks/billing/paystack')
       .set('content-type', 'application/json')
       .set(
         'x-paystack-signature',

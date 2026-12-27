@@ -1,7 +1,7 @@
 import 'server-only';
 import { IS_MOCK } from './site';
 
-const API_URL = process.env.NIMBUS_API_URL ?? 'http://localhost:3000/api';
+const API_URL = process.env.NIMBUS_API_URL ?? 'http://localhost:3000';
 
 /** The keys never reach the browser: every call to Nimbus goes through this server. */
 const KEYS = {

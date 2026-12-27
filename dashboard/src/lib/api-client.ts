@@ -3,8 +3,8 @@ import type { AccessToken, Mode, Page } from './types';
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ??
   (process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? 'https://api.nimbus.example/api'
-    : 'http://localhost:3000/api');
+    ? 'https://api.nimbus.example'
+    : 'http://localhost:3000');
 
 const REFRESH_LOCK = 'nimbus-refresh';
 

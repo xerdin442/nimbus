@@ -12,4 +12,4 @@ export const ticketQrPng = (token: string): Promise<Buffer> =>
 
 /** Where an email loads a ticket's QR code from. */
 export const ticketQrUrl = (token: string): string =>
-  `${Secrets.API_URL}/api/qr/${token}`;
+  `${Secrets.API_URL}/qr/${token}`;

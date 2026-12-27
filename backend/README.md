@@ -73,9 +73,9 @@ Running it again replaces the sample cinema, along with anything you added to it
 
 ```mermaid
 flowchart TB
-  site["Cinema's website"] -- "/api/v1, API key" --> guards
-  dashboard["Dashboard"] -- "/api/dashboard, access token" --> guards
-  paystack["Paystack"] -- "/api/webhooks, signed" --> events
+  site["Cinema's website"] -- "/v1, API key" --> guards
+  dashboard["Dashboard"] -- "/dashboard, access token" --> guards
+  paystack["Paystack"] -- "/webhooks, signed" --> events
 
   subgraph api["Nimbus API"]
     guards["Who is this, which cinema, which mode?"]

@@ -9,7 +9,7 @@ import { API_TAGS } from '@src/docs/openapi';
 import { ApiData } from '@src/docs/responses';
 import { LocationsService } from '../../locations.service';
 
-/** GET /api/v1/locations — publishable or secret key. */
+/** GET /v1/locations — publishable or secret key. */
 @ApiTags(API_TAGS.catalogue)
 @Controller({ path: 'locations', version: '1' })
 @PublicApi()

@@ -31,7 +31,7 @@ describe('Org setup (e2e)', () => {
       const session = await signup();
 
       const me = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${session.accessToken}`)
         .expect(200);
 
@@ -49,7 +49,7 @@ describe('Org setup (e2e)', () => {
     it('rejects a duplicate email with email_already_exists', async () => {
       const session = await signup();
       const res = await http()
-        .post('/api/auth/signup')
+        .post('/auth/signup')
         .send({
           name: 'Again',
           email: session.email.toUpperCase(),
@@ -65,16 +65,16 @@ describe('Org setup (e2e)', () => {
       const session = await signup();
 
       await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'correct-horse-battery' })
         .expect(200);
 
       const wrongPassword = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'wrong-password-123' })
         .expect(401);
       const unknownEmail = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: 'nobody@example.com', password: 'wrong-password-123' })
         .expect(401);
 
@@ -85,7 +85,7 @@ describe('Org setup (e2e)', () => {
       const session = await signup();
 
       const first = await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(session.refreshToken))
         .expect(200);
       const rotated = refreshTokenOf(first);
@@ -100,13 +100,13 @@ describe('Org setup (e2e)', () => {
         [session.email],
       );
       const replay = await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
       expect(replay.body.error.code).toBe('refresh_token_reused');
 
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(rotated))
         .expect(401);
     });
@@ -114,7 +114,7 @@ describe('Org setup (e2e)', () => {
     it('keeps the refresh token out of the body, in an httpOnly cookie', async () => {
       const session = await signup();
       const res = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'correct-horse-battery' })
         .expect(200);
 
@@ -125,17 +125,17 @@ describe('Org setup (e2e)', () => {
       const [cookie] = res.headers['set-cookie'] as unknown as string[];
       expect(cookie).toContain('HttpOnly');
       expect(cookie).toContain('SameSite=Strict');
-      expect(cookie).toContain('Path=/api/auth');
+      expect(cookie).toContain('Path=/auth');
 
       // No cookie: refresh is refused, a token in the body is ignored, logout is harmless.
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .send({ refreshToken: refreshTokenOf(res) })
         .expect(401);
-      await http().post('/api/auth/logout').expect(204);
+      await http().post('/auth/logout').expect(204);
 
       const loggedOut = await http()
-        .post('/api/auth/logout')
+        .post('/auth/logout')
         .set('cookie', refreshCookie(refreshTokenOf(res)))
         .expect(204);
       expect(loggedOut.headers['set-cookie'][0]).toContain(
@@ -146,7 +146,7 @@ describe('Org setup (e2e)', () => {
     it('accepts a just-rotated token: two tabs, or a reload that lost the new cookie', async () => {
       const session = await signup();
       const refresh = (token: string) =>
-        http().post('/api/auth/refresh').set('cookie', refreshCookie(token));
+        http().post('/auth/refresh').set('cookie', refreshCookie(token));
 
       const [a, b] = await Promise.all([
         refresh(session.refreshToken).expect(200),
@@ -159,7 +159,7 @@ describe('Org setup (e2e)', () => {
 
       // The window never outlives the session.
       await http()
-        .post('/api/auth/logout')
+        .post('/auth/logout')
         .set('cookie', refreshCookie(refreshTokenOf(a)))
         .expect(204);
       await refresh(refreshTokenOf(b)).expect(401);
@@ -168,7 +168,7 @@ describe('Org setup (e2e)', () => {
     it('lists sessions per device and signs one out remotely', async () => {
       const laptop = await signup();
       const phoneLogin = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .set('user-agent', 'NimbusTest/Phone')
         .send({ email: laptop.email, password: 'correct-horse-battery' })
         .expect(200);
@@ -178,7 +178,7 @@ describe('Org setup (e2e)', () => {
       };
 
       const listed = await http()
-        .get('/api/auth/sessions')
+        .get('/auth/sessions')
         .set('authorization', `Bearer ${laptop.accessToken}`)
         .expect(200);
       const sessions = listed.body.data as {
@@ -196,29 +196,29 @@ describe('Org setup (e2e)', () => {
       // From the laptop, sign the phone out: its refresh token AND its still-unexpired access
       // token stop working immediately.
       await http()
-        .delete(`/api/auth/sessions/${phoneSession.id}`)
+        .delete(`/auth/sessions/${phoneSession.id}`)
         .set('authorization', `Bearer ${laptop.accessToken}`)
         .expect(204);
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(phone.refreshToken))
         .expect(401);
       const revoked = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${phone.accessToken}`)
         .expect(401);
       expect(revoked.body.error.code).toBe('session_revoked');
 
       // The laptop is unaffected.
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(laptop.refreshToken))
         .expect(200);
 
       // A user can't revoke someone else's session.
       const other = await signup();
       await http()
-        .delete(`/api/auth/sessions/${phoneSession.id}`)
+        .delete(`/auth/sessions/${phoneSession.id}`)
         .set('authorization', `Bearer ${other.accessToken}`)
         .expect(404);
     });
@@ -226,32 +226,32 @@ describe('Org setup (e2e)', () => {
     it('logout signs out only that session', async () => {
       const session = await signup();
       const second = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'correct-horse-battery' })
         .expect(200);
 
       await http()
-        .post('/api/auth/logout')
+        .post('/auth/logout')
         .set('cookie', refreshCookie(session.refreshToken))
         .expect(204);
 
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
       await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${session.accessToken}`)
         .expect(401);
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(refreshTokenOf(second)))
         .expect(200);
     });
 
     const login = (email: string, userAgent: string) =>
       http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .set('user-agent', userAgent)
         .send({ email, password: 'correct-horse-battery' });
 
@@ -262,7 +262,7 @@ describe('Org setup (e2e)', () => {
 
       // Device 2 refreshes, so device 1 becomes the least recently used.
       const refreshed = await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(secondTokens.refreshToken))
         .expect(200);
 
@@ -270,17 +270,17 @@ describe('Org setup (e2e)', () => {
 
       // Device 1 is evicted: access and refresh tokens both rejected.
       await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${first.accessToken}`)
         .expect(401);
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(first.refreshToken))
         .expect(401);
 
       // Devices 2 and 3 remain.
       const listed = await http()
-        .get('/api/auth/sessions')
+        .get('/auth/sessions')
         .set(
           'authorization',
           `Bearer ${third.body.data.tokens.accessToken as string}`,
@@ -292,7 +292,7 @@ describe('Org setup (e2e)', () => {
           .sort(),
       ).toEqual(['Device 2', 'Device 3']);
       await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set(
           'authorization',
           `Bearer ${refreshed.body.data.accessToken as string}`,
@@ -333,7 +333,7 @@ describe('Org setup (e2e)', () => {
       expect(blocked.body.error.code).toBe('no_organization');
 
       const me = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${staff.accessToken}`)
         .expect(200);
       expect(me.body.data.organization).toBeNull();
@@ -583,7 +583,7 @@ describe('Org setup (e2e)', () => {
       const token = /token=([\w-]+)/.exec(email.text)![1];
 
       const accepted = await http()
-        .post('/api/auth/invitations/accept')
+        .post('/auth/invitations/accept')
         .send({ token, name: 'Sam Staff', password: 'staff-password-1' })
         .expect(200);
       const staff = {
@@ -593,7 +593,7 @@ describe('Org setup (e2e)', () => {
 
       // The token is single-use.
       await http()
-        .post('/api/auth/invitations/accept')
+        .post('/auth/invitations/accept')
         .send({ token, name: 'Sam Staff', password: 'staff-password-1' })
         .expect(400);
 
@@ -627,12 +627,12 @@ describe('Org setup (e2e)', () => {
       const tokenB = await inviteToken(ownerB, email);
 
       await http()
-        .post('/api/auth/invitations/accept')
+        .post('/auth/invitations/accept')
         .send({ token: tokenA, name: 'Sam', password: 'staff-password-1' })
         .expect(200);
 
       const second = await http()
-        .post('/api/auth/invitations/accept')
+        .post('/auth/invitations/accept')
         .send({ token: tokenB })
         .expect(409);
       expect(second.body.error.code).toBe('email_belongs_to_another_org');
@@ -649,7 +649,7 @@ describe('Org setup (e2e)', () => {
     it('never lets the last owner demote or remove themselves', async () => {
       const owner = await signup();
       const me = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${owner.accessToken}`);
       const userId = me.body.data.user.id;
 
@@ -681,7 +681,7 @@ describe('Org setup (e2e)', () => {
       });
       const ownerId = (
         await http()
-          .get('/api/auth/me')
+          .get('/auth/me')
           .set('authorization', `Bearer ${owner.accessToken}`)
       ).body.data.user.id as string;
 
@@ -1098,7 +1098,7 @@ describe('Org setup (e2e)', () => {
       const pk = key.body.data.key as string;
 
       const res = await http()
-        .get('/api/v1/locations')
+        .get('/v1/locations')
         .set('authorization', `Bearer ${pk}`)
         .set('origin', 'https://www.filmhouse.test')
         .expect(200);
@@ -1110,9 +1110,9 @@ describe('Org setup (e2e)', () => {
         'https://www.filmhouse.test',
       );
 
-      await http().get('/api/v1/locations').expect(401);
+      await http().get('/v1/locations').expect(401);
       await http()
-        .get('/api/v1/locations')
+        .get('/v1/locations')
         .set('authorization', 'Bearer pk_test_doesnotexistdoesnotexist12345')
         .expect(401);
 
@@ -1120,14 +1120,14 @@ describe('Org setup (e2e)', () => {
         200,
       );
       await http()
-        .get('/api/v1/locations')
+        .get('/v1/locations')
         .set('authorization', `Bearer ${pk}`)
         .expect(401);
     });
 
     it('keeps dashboard routes restricted to the dashboard origin', async () => {
       const res = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('origin', 'https://evil.test');
 
       expect(res.headers['access-control-allow-origin']).toBe(
@@ -1138,7 +1138,7 @@ describe('Org setup (e2e)', () => {
 
   describe('password reset', () => {
     const forgot = (email: string) =>
-      http().post('/api/auth/password/forgot').send({ email }).expect(202);
+      http().post('/auth/password/forgot').send({ email }).expect(202);
 
     /** Requests a reset for `email` and returns the token from the captured email. */
     const resetToken = async (email: string) => {
@@ -1154,7 +1154,7 @@ describe('Org setup (e2e)', () => {
     };
 
     const reset = (token: string, password: string) =>
-      http().post('/api/auth/password/reset').send({ token, password });
+      http().post('/auth/password/reset').send({ token, password });
 
     it('answers the same for unknown emails, and only emails real accounts', async () => {
       const session = await signup();
@@ -1177,22 +1177,22 @@ describe('Org setup (e2e)', () => {
 
       // Old password no longer works; the new one does.
       await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'correct-horse-battery' })
         .expect(401);
       await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'brand-new-password' })
         .expect(200);
 
       // Every pre-reset session is signed out, including its still-valid access token.
       const revoked = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${session.accessToken}`)
         .expect(401);
       expect(revoked.body.error.code).toBe('session_revoked');
       await http()
-        .post('/api/auth/refresh')
+        .post('/auth/refresh')
         .set('cookie', refreshCookie(session.refreshToken))
         .expect(401);
 
@@ -1213,7 +1213,7 @@ describe('Org setup (e2e)', () => {
       // Simulate the cooldown passing, then request again.
       const redis = ctx.app.get<RedisClientType>(REDIS_CLIENT);
       const me = await http()
-        .get('/api/auth/me')
+        .get('/auth/me')
         .set('authorization', `Bearer ${session.accessToken}`);
       const userId = me.body.data.user.id as string;
       // TTL now 58 min = issued 2 min ago, past the 1-minute cooldown.
@@ -1235,16 +1235,16 @@ describe('Org setup (e2e)', () => {
       return /verify-email\?token=([\w-]+)/.exec(sent.text)![1];
     };
     const verify = (token: string) =>
-      http().post('/api/auth/email/verify').send({ token });
+      http().post('/auth/email/verify').send({ token });
     const resend = (session: { accessToken: string }) =>
       http()
-        .post('/api/auth/email/resend')
+        .post('/auth/email/resend')
         .set('authorization', `Bearer ${session.accessToken}`)
         .expect(202);
     const me = async (session: { accessToken: string }) =>
       (
         await http()
-          .get('/api/auth/me')
+          .get('/auth/me')
           .set('authorization', `Bearer ${session.accessToken}`)
           .expect(200)
       ).body.data.user as { id: string; emailVerifiedAt: string | null };
@@ -1289,7 +1289,7 @@ describe('Org setup (e2e)', () => {
       const session = await signup();
       ctx.platformMail.mockClear();
       await http()
-        .post('/api/auth/password/forgot')
+        .post('/auth/password/forgot')
         .send({ email: session.email })
         .expect(202);
       const [, sent] = ctx.platformMail.mock.lastCall as [
@@ -1302,11 +1302,11 @@ describe('Org setup (e2e)', () => {
 
       // Using the emailed reset link does prove ownership of the address.
       await http()
-        .post('/api/auth/password/reset')
+        .post('/auth/password/reset')
         .send({ token, password: 'brand-new-password' })
         .expect(204);
       const login = await http()
-        .post('/api/auth/login')
+        .post('/auth/login')
         .send({ email: session.email, password: 'brand-new-password' })
         .expect(200);
       expect(login.body.data.user.emailVerifiedAt).not.toBeNull();

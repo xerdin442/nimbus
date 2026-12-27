@@ -262,7 +262,7 @@ describe('Customer emails (e2e)', () => {
         ).toEqual(codes);
         const html = String(sent!.body.htmlContent);
         expect(html).toContain(reservation.code);
-        const [link, ...others] = html.match(/\/api\/qr\/[\w.-]+/g)!;
+        const [link, ...others] = html.match(/\/qr\/[\w.-]+/g)!;
         expect(others).toHaveLength(1);
 
         const picture = await request(ctx.app.getHttpServer())

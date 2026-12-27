@@ -22,7 +22,7 @@ const ticket = (
   type,
   price,
   code: `CODE${number}`,
-  qrUrl: `https://api.example.com/api/qr/token-${number}`,
+  qrUrl: `https://api.example.com/qr/token-${number}`,
 });
 
 const reservation: ReservationEmailInput = {
@@ -117,7 +117,7 @@ describe('reservation emails', () => {
     expect(refunded.text).toContain('the showtime was cancelled');
     expect(refunded.html).toContain('₦24,000');
     for (const { html } of [refunded, cancellationEmail(reservation)]) {
-      expect(html).not.toContain('/api/qr/');
+      expect(html).not.toContain('/qr/');
       expect(html).toContain('F7, F8, F9');
     }
   });

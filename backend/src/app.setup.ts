@@ -13,7 +13,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { Secrets } from './common/secrets';
 
 const corsFor = (req: Request): CorsOptions =>
-  /^\/api\/v\d+\//.test(req.url)
+  /^\/v\d+\//.test(req.url)
     ? { origin: true, credentials: false }
     : { origin: Secrets.DASHBOARD_URL, credentials: true };
 
@@ -32,7 +32,6 @@ export function configureApp(app: INestApplication): INestApplication {
   );
   app.use(helmet());
   app.use(cookieParser());
-  app.setGlobalPrefix('/api');
   app.enableShutdownHooks();
 
   // Public API controllers declare a version.
