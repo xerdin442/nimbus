@@ -11,7 +11,7 @@ export const platformSignInCodeEmail = (input: {
     intro: 'Enter it on the page where you asked for it.',
     pass: {
       value: input.code,
-      stub: { value: '10', label: 'minutes to use it' },
+      stub: { value: '10', label: 'minutes left' },
     },
     footnote:
       'It works once. If you didn’t ask for it, someone typed your email on the platform page. Don’t share the code with anyone.',
