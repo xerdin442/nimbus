@@ -25,7 +25,7 @@ export const payments = pgTable(
     id: id(),
     organizationId: organizationId(),
     livemode: livemode(),
-    /** Null for verification payments, online/cash/pos payments always have one. */
+    /** Online/cash/pos payments always have one. */
     reservationId: uuid('reservation_id').references(() => reservations.id, {
       onDelete: 'cascade',
     }),

@@ -126,6 +126,18 @@ describe('PaystackProvider', () => {
     );
   });
 
+  it('doesn’t blame the key when the account can’t manage webhooks', async () => {
+    respond(403, { status: false, message: 'Not available' });
+    await expect(
+      failureKind(provider.registerWebhook(key, 'https://api.example.com')),
+    ).resolves.toBe('rejected');
+
+    respond(401, { status: false, message: 'Invalid key' });
+    await expect(
+      failureKind(provider.registerWebhook(key, 'https://api.example.com')),
+    ).resolves.toBe('auth');
+  });
+
   describe('verifyWebhookSignature', () => {
     const body = Buffer.from('{"event":"charge.success","data":{"id":1}}');
     const sign = (secret: string, payload: Buffer) =>

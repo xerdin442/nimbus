@@ -25,7 +25,6 @@ describe('Customer emails (e2e)', () => {
     api,
     signup,
     connectPaystack,
-    verifyWebhook,
     paystackWebhook,
     subscribe,
     createApiKey,
@@ -49,8 +48,6 @@ describe('Customer emails (e2e)', () => {
 
     const secretKey = `sk_${mode}_${seq()}good`;
     await connectPaystack(owner, mode, secretKey);
-    // Online checkout needs a webhook-verified config (the verification payment itself).
-    await verifyWebhook(owner, mode, secretKey);
 
     const locationId = (
       await dash('post', '/locations', owner)

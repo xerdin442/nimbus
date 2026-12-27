@@ -21,7 +21,6 @@ describe('Email branding (e2e)', () => {
     api,
     signup,
     connectPaystack,
-    verifyWebhook,
     paystackWebhook,
     subscribe,
     createApiKey,
@@ -77,7 +76,6 @@ describe('Email branding (e2e)', () => {
     await connectMail(owner);
     const secretKey = `sk_${mode}_brandinggood`;
     await connectPaystack(owner, mode, secretKey);
-    await verifyWebhook(owner, mode, secretKey);
 
     const locationId = (
       await dash('post', '/locations', owner)

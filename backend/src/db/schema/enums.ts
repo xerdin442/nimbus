@@ -44,8 +44,7 @@ export const reservationChannelEnum = pgEnum('reservation_channel', [
 
 /**
  * `online` goes through a payment provider; `cash` and `pos` are box-office methods.
- * `verification` is a webhook-verification payment the org pays to prove its Paystack
- * webhook URL works.
+ * `verification` is no longer used, but Postgres can't drop an enum value.
  */
 export const paymentMethodEnum = pgEnum('payment_method', [
   'online',

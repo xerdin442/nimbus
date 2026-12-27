@@ -16,7 +16,6 @@ describe('Billing limits (e2e)', () => {
     signup,
     verify,
     connectPaystack,
-    verifyWebhook,
     createApiKey,
     location,
     seq,
@@ -66,8 +65,6 @@ describe('Billing limits (e2e)', () => {
     const owner = await signup();
     await verify(owner);
     await connectPaystack(owner, 'test', 'sk_test_good');
-    await verifyWebhook(owner, 'test', 'sk_test_good');
-    await verifyWebhook(owner, 'live', 'sk_live_good');
 
     await dash('patch', '/organization/settings', owner)
       .send({ adsMinutes: 10, cleanupMinutes: 10 })

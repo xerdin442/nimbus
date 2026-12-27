@@ -25,7 +25,6 @@ describe('Booking (e2e)', () => {
     joinAs,
     verify,
     connectPaystack,
-    verifyWebhook,
     subscribe,
     createApiKey,
     location,
@@ -64,8 +63,6 @@ describe('Booking (e2e)', () => {
     await subscribe(owner);
     // Online holds need a working Paystack key with a verified webhook in their mode.
     await connectPaystack(owner, 'test', 'sk_test_good');
-    await verifyWebhook(owner, 'test', 'sk_test_good');
-    await verifyWebhook(owner, 'live', 'sk_live_good');
 
     await dash('patch', '/organization/settings', owner)
       .send({ adsMinutes: 10, cleanupMinutes: 10 })

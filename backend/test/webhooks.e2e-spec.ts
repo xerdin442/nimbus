@@ -27,7 +27,6 @@ describe('Webhooks (e2e)', () => {
     api,
     signup,
     connectPaystack,
-    verifyWebhook,
     paystackWebhook,
     createApiKey,
     location,
@@ -93,8 +92,6 @@ describe('Webhooks (e2e)', () => {
     const owner = await signup();
     const testKey = `sk_test_${seq()}good`;
     await connectPaystack(owner, 'test', testKey);
-    // Online checkout needs a webhook-verified test config (the verification payment itself).
-    await verifyWebhook(owner, 'test', testKey);
 
     const locationId = (
       await dash('post', '/locations', owner)

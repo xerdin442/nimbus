@@ -1,256 +1,154 @@
-import { eventually, useE2eApp, type Session } from './utils/e2e-app';
+import { useE2eApp, type Mode, type Session } from './utils/e2e-app';
 
 /**
- * Phase 3a follow-up: the org's Paystack webhook URL (a dashboard setting Nimbus can't read) is
- * proven with a verification payment. Online payments stay blocked until its `charge.success`
- * arrives on the mode's webhook URL, signed with that mode's key.
+ * Connecting a Paystack key adds Nimbus's webhook to the cinema's account and pings it. Online
+ * payments stay blocked until a ping, signed with that mode's key, gets through.
  */
-describe('Webhook verification (e2e)', () => {
-  const {
-    ctx,
-    paystack,
-    seq,
-    dash,
-    api,
-    signup,
-    verify,
-    connectPaystack,
-    verifyWebhook,
-    paystackWebhook,
-    subscribe,
-    createApiKey,
-  } = useE2eApp();
+describe('Webhook setup (e2e)', () => {
+  const { paystack, seq, dash, api, signup, connectPaystack, createApiKey } =
+    useE2eApp();
 
-  const ALREADY_VERIFIED = {
-    status: 'already_verified',
-    reference: null,
-    authorizationUrl: null,
-    amount: null,
-    currency: null,
-  };
+  const newKey = (mode: Mode = 'test') => `sk_${mode}_${seq()}good`;
 
-  let transactionId = 10_000_000_000;
+  const config = async (owner: Session, mode: Mode = 'test') =>
+    (await dash('get', '/payments/config', owner, mode).expect(200)).body.data;
 
-  /**
-   * Delivers a signed `charge.success` for `reference`, as Paystack would. Use the mode's own
-   * key for a valid signature, or any other key to test rejection.
-   */
-  const pay = (
-    orgId: string,
-    mode: 'test' | 'live',
-    secretKey: string,
-    reference: string,
-    {
-      amount = 50_000,
-      currency = 'NGN',
-    }: { amount?: number; currency?: string } = {},
-  ) =>
-    paystackWebhook(orgId, mode, secretKey, {
-      event: 'charge.success',
-      data: {
-        id: ++transactionId,
-        status: 'success',
-        reference,
-        amount,
-        currency,
-        paid_at: new Date().toISOString(),
-      },
-    });
+  const verify = (owner: Session, mode: Mode = 'test') =>
+    dash('post', '/payments/config/webhooks/verify', owner, mode);
 
-  const config = (owner: Session, mode: 'test' | 'live' = 'test') =>
-    dash('get', '/payments/config', owner, mode).expect(200);
+  const endpointsOf = (secretKey: string) =>
+    paystack.webhookEndpoints.filter((item) => item.secretKey === secretKey);
 
-  /** POST the verify endpoint (200); returns its data. */
-  const requestVerify = async (
-    owner: Session,
-    mode: 'test' | 'live' = 'test',
-  ) =>
-    (
-      await dash(
-        'post',
-        '/payments/config/webhooks/verify',
-        owner,
-        mode,
-      ).expect(200)
-    ).body.data as {
-      status: 'started' | 'already_verified';
-      reference: string | null;
-      authorizationUrl: string | null;
-      amount: number | null;
-      currency: string | null;
-    };
+  afterEach(() => {
+    paystack.webhooksForbidden = false;
+    paystack.webhooksBlocked = false;
+  });
 
-  /** A connected test-mode config and its secret API key. */
-  const setup = async () => {
+  it('adds the webhook and opens online payments when a key is connected', async () => {
     const owner = await signup();
-    const testKey = `sk_test_${seq()}good`;
-    await connectPaystack(owner, 'test', testKey);
+    const key = newKey();
+
+    const { body } = await connectPaystack(owner, 'test', key);
+
+    expect(body.data.config).toMatchObject({
+      status: 'verified',
+      isWebhookVerified: true,
+      webhookVerifiedAt: expect.any(String),
+    });
+    expect(endpointsOf(key)).toEqual([
+      expect.objectContaining({
+        webhook_url: `http://localhost:3000/webhooks/paystack/${owner.orgId}/test`,
+        enabled: true,
+        events: [
+          'charge.success',
+          'refund.pending',
+          'refund.processing',
+          'refund.needs-attention',
+          'refund.processed',
+          'refund.failed',
+        ],
+      }),
+    ]);
+
+    // The guard passes, so the (invalid) body is what gets rejected.
     const sk = await createApiKey(owner, 'secret', 'test');
-    return { owner, testKey, sk };
-  };
+    await api('post', '/reservations', sk).send({}).expect(400);
+  });
 
-  describe('gating', () => {
-    it('refuses to start online payments before webhook verification', async () => {
-      const { owner, sk } = await setup();
+  it('gives each mode its own webhook', async () => {
+    const owner = await signup();
+    const [testKey, liveKey] = [newKey(), newKey('live')];
+    await connectPaystack(owner, 'test', testKey);
+    expect(await config(owner, 'live')).toBeNull();
+    await connectPaystack(owner, 'live', liveKey);
 
-      const res = await api('post', '/reservations', sk).send({}).expect(503);
-      expect(res.body.error.code).toBe('payment_webhook_not_verified');
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(false);
+    expect(endpointsOf(testKey)[0].webhook_url).toMatch(/\/test$/);
+    expect(endpointsOf(liveKey)[0].webhook_url).toMatch(/\/live$/);
+    expect((await config(owner, 'live')).isWebhookVerified).toBe(true);
+  });
+
+  it('repairs the webhook it added before, wherever it is in the list', async () => {
+    const owner = await signup();
+    const key = newKey();
+    for (let i = 0; i < 4; i++) {
+      paystack.webhookEndpoints.push({
+        secretKey: key,
+        webhook_url_code: `WHK_other_${seq()}`,
+        webhook_url: `https://other.example/${i}`,
+        enabled: true,
+        events: ['charge.failed'],
+      });
+    }
+    await connectPaystack(owner, 'test', key);
+    const own = endpointsOf(key)[4];
+    Object.assign(own, { enabled: false, events: ['charge.success'] });
+
+    await connectPaystack(owner, 'test', key);
+
+    expect(endpointsOf(key)).toHaveLength(5);
+    expect(own.enabled).toBe(true);
+    expect(own.events).toContain('refund.processed');
+    expect(endpointsOf(key)[0].events).toEqual(['charge.failed']);
+  });
+
+  it('keeps payments closed while Paystack can’t get through, then opens them on a retry', async () => {
+    const owner = await signup();
+    const key = newKey();
+    const sk = await createApiKey(owner, 'secret', 'test');
+    paystack.webhooksBlocked = true;
+
+    await connectPaystack(owner, 'test', key);
+
+    expect(await config(owner)).toMatchObject({
+      status: 'verified',
+      isWebhookVerified: false,
     });
+    const blocked = await api('post', '/reservations', sk).send({}).expect(503);
+    expect(blocked.body.error.code).toBe('payment_webhook_not_verified');
+    const failed = await verify(owner).expect(502);
+    expect(failed.body.error.code).toBe('payment_webhook_unreachable');
 
-    it('lets online payments start once verification completes', async () => {
-      const { owner, testKey, sk } = await setup();
-      const started = await requestVerify(owner);
-      const transaction = paystack.transactions.get(started.reference!)!;
-      await pay(owner.orgId, 'test', testKey, started.reference!, {
-        amount: transaction.amount,
-        currency: transaction.currency,
-      });
+    paystack.webhooksBlocked = false;
+    const { body } = await verify(owner).expect(200);
 
-      await eventually(async () => {
-        expect((await config(owner)).body.data.isWebhookVerified).toBe(true);
-      });
+    expect(body.data.isWebhookVerified).toBe(true);
+    expect(endpointsOf(key)).toHaveLength(1);
+    await api('post', '/reservations', sk).send({}).expect(400);
+  });
 
-      // The guard passes now; the pipeline rejects the (still invalid) body instead.
-      await api('post', '/reservations', sk).send({}).expect(400);
+  it('keeps a working key when the account can’t manage webhooks', async () => {
+    const owner = await signup();
+    paystack.webhooksForbidden = true;
+    await connectPaystack(owner, 'test', newKey());
+
+    const { body } = await verify(owner).expect(422);
+
+    expect(body.error).toMatchObject({
+      code: 'payment_provider_rejected',
+      message: expect.stringContaining('not available for this integration'),
+    });
+    expect(await config(owner)).toMatchObject({
+      status: 'verified',
+      isWebhookVerified: false,
     });
   });
 
-  describe('the verification payment', () => {
-    it('is a small own-key payment tagged as webhook verification', async () => {
-      const { owner, testKey } = await setup();
+  it('needs a connected key, and does nothing once it works', async () => {
+    const owner = await signup();
+    const early = await verify(owner).expect(409);
+    expect(early.body.error.code).toBe('payment_config_not_verified');
 
-      const started = await requestVerify(owner);
-
-      expect(started).toMatchObject({
-        status: 'started',
-        amount: 50_000,
-        currency: 'NGN',
-        reference: expect.stringMatching(/^nmb-[a-z0-9]{24}$/),
-        authorizationUrl: expect.stringContaining(
-          'https://checkout.paystack.com/',
-        ),
-      });
-      expect(paystack.transactions.get(started.reference!)).toMatchObject({
-        secretKey: testKey,
-        email: owner.email,
-        amount: 50_000,
-        currency: 'NGN',
-        callbackUrl: 'http://localhost:5173/settings/payments',
-        metadata: {
-          purpose: 'webhook_verification',
-          orgId: owner.orgId,
-          livemode: false,
-        },
-      });
-    });
-
-    it('stays pending, and the config unverified, without the webhook', async () => {
-      const { owner } = await setup();
-      await requestVerify(owner);
-
-      const pending = await ctx.ownerPool.query<{ status: string }>(
-        'select status from payments where method = $1 and organization_id = $2',
-        ['verification', owner.orgId],
-      );
-      expect(pending.rows).toHaveLength(1);
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(false);
-    });
-
-    it('verifies each mode through its own webhook URL, and only its own', async () => {
-      const { owner, testKey } = await setup();
-      await verify(owner);
-      await subscribe(owner);
-      const liveKey = `sk_live_${seq()}good`;
-      await connectPaystack(owner, 'live', liveKey);
-      await createApiKey(owner, 'secret', 'live');
-
-      const started = await requestVerify(owner);
-      await pay(owner.orgId, 'test', testKey, started.reference!);
-      await eventually(async () => {
-        expect((await config(owner)).body.data.isWebhookVerified).toBe(true);
-      });
-
-      // The test payment delivered on the live URL: valid signature (live key), unknown
-      // reference in the live mode → no verification.
-      await pay(owner.orgId, 'live', liveKey, started.reference!);
-      expect((await config(owner, 'live')).body.data.isWebhookVerified).toBe(
-        false,
-      );
-
-      const liveStarted = await requestVerify(owner, 'live');
-      await pay(owner.orgId, 'live', liveKey, liveStarted.reference!);
-      await eventually(async () => {
-        expect((await config(owner, 'live')).body.data.isWebhookVerified).toBe(
-          true,
-        );
-      });
-    });
+    await connectPaystack(owner, 'test', newKey());
+    paystack.webhooksBlocked = true;
+    const { body } = await verify(owner).expect(200);
+    expect(body.data.isWebhookVerified).toBe(true);
   });
 
-  describe('wrong evidence', () => {
-    it('rejects a webhook signed with a different key', async () => {
-      const { owner } = await setup();
-      const started = await requestVerify(owner);
-
-      await pay(
-        owner.orgId,
-        'test',
-        `sk_test_${seq()}bad`,
-        started.reference!,
-      ).expect(401);
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(false);
-    });
-
-    it('marks a mismatched verification payment failed without verifying', async () => {
-      const { owner, testKey } = await setup();
-      const started = await requestVerify(owner);
-
-      await pay(owner.orgId, 'test', testKey, started.reference!, {
-        amount: 1,
-      });
-
-      await eventually(async () => {
-        const row = await ctx.ownerPool.query<{ status: string }>(
-          'select status from payments where reference = $1',
-          [started.reference],
-        );
-        expect(row.rows[0].status).toBe('failed');
-      });
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(false);
-    });
-  });
-
-  describe('repeats and reconnects', () => {
-    it('answers already verified without another payment', async () => {
-      const { owner, testKey } = await setup();
-      await verifyWebhook(owner, 'test', testKey);
-
-      expect(await requestVerify(owner)).toMatchObject(ALREADY_VERIFIED);
-    });
-
-    it('refuses to verify without a connected config', async () => {
-      const owner = await signup();
-      const res = await dash(
-        'post',
-        '/payments/config/webhooks/verify',
-        owner,
-      ).expect(409);
-      expect(res.body.error.code).toBe('payment_config_not_verified');
-    });
-
-    it('requires a fresh verification after reconnecting the key', async () => {
-      const { owner, testKey, sk } = await setup();
-      await verifyWebhook(owner, 'test', testKey);
-
-      const newKey = `sk_test_${seq()}good`;
-      await connectPaystack(owner, 'test', newKey);
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(false);
-      const blocked = await api('post', '/reservations', sk).send({});
-      expect(blocked).toMatchObject({ status: 503 });
-
-      await verifyWebhook(owner, 'test', newKey);
-      expect((await config(owner)).body.data.isWebhookVerified).toBe(true);
-    });
+  it('checks again after the key is replaced', async () => {
+    const owner = await signup();
+    await connectPaystack(owner, 'test', newKey());
+    paystack.webhooksBlocked = true;
+    await connectPaystack(owner, 'test', newKey());
+    expect((await config(owner)).isWebhookVerified).toBe(false);
   });
 });

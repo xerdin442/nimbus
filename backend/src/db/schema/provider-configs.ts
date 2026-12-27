@@ -28,9 +28,8 @@ export const paymentConfigs = pgTable(
     /** When the key was last rejected: reconnection reconciles payments from around then. */
     brokenAt: timestamp('broken_at', { withTimezone: true }),
     /**
-     * The webhook URL lives on the Paystack dashboard, invisible to the API — so the org proves
-     * it works by initiating a verification payment that arrives on the webhook (per mode; each
-     * `(re)connect` resets this). Online payments are blocked until it is true.
+     * Whether Paystack's test event reached this mode's webhook URL. Each (re)connect checks again,
+     * and online payments are blocked until it is true.
      */
     isWebhookVerified: boolean('is_webhook_verified').notNull().default(false),
     webhookVerifiedAt: timestamp('webhook_verified_at', { withTimezone: true }),
