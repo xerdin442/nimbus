@@ -28,6 +28,7 @@ import { TicketsModule } from './tickets/tickets.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { ReportsModule } from './reports/reports.module';
+import { PlatformModule } from './platform/platform.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { ReportsModule } from './reports/reports.module';
     ReservationsModule,
     WebhooksModule,
     ReportsModule,
+    PlatformModule,
   ],
 
   providers: [
