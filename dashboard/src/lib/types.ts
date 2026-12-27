@@ -139,6 +139,8 @@ export interface Plan {
   /** Minor units. Null until Nimbus has connected the plan to Paystack. */
   amount: number | null;
   currency: Currency | null;
+  /** Off twelve monthly payments, for paying yearly. 1 is 100%. */
+  discount: number | null;
   entitlements: Entitlements;
 }
 

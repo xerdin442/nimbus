@@ -1,0 +1,2 @@
+ALTER TABLE "plans" ADD COLUMN "discount" numeric(4, 3);--> statement-breakpoint
+ALTER TABLE "plans" ADD CONSTRAINT "plans_discount_check" CHECK ("plans"."discount" IS NULL OR ("plans"."interval" = 'annually' AND "plans"."discount" > 0 AND "plans"."discount" <= 1));

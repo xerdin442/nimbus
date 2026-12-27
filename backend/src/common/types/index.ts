@@ -451,6 +451,7 @@ export type PlanView = Pick<
   | 'id'
   | 'amount'
   | 'currency'
+  | 'discount'
   | 'name'
   | 'key'
   | 'interval'

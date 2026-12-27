@@ -122,6 +122,17 @@ export const blockedMove = (
     : null;
 };
 
+const percent = new Intl.NumberFormat('en', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+});
+
+/** "Save 15% when you pay yearly", on plans with a discount. */
+export const discountTag = ({ interval, discount }: Plan) =>
+  interval === 'annually' && discount
+    ? `Save ${percent.format(discount)} when you pay yearly`
+    : null;
+
 /** What a year costs less than twelve months, or null when it doesn't. */
 export const yearlySaving = (plans: Plan[], tier: Plan['tier']) => {
   const amountOf = (interval: Plan['interval']) =>

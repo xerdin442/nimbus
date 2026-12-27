@@ -18,15 +18,17 @@ import {
 } from './context';
 import type { MockData, MockOrganization } from './data';
 
+/** Off twelve monthly payments, for paying yearly. */
+const YEARLY_DISCOUNT = 0.15;
+
 /** Made-up prices, and the same limits as the API's own plans. */
 const TIERS: Record<
   'basic' | 'pro',
-  { name: string; monthly: number; annually: number; includes: Entitlements }
+  { name: string; monthly: number; includes: Entitlements }
 > = {
   basic: {
     name: 'Basic',
-    monthly: 2_500_000,
-    annually: 25_000_000,
+    monthly: 7_500_000,
     includes: {
       'locations.max': 3,
       'screens.max': 15,
@@ -42,8 +44,7 @@ const TIERS: Record<
   },
   pro: {
     name: 'Pro',
-    monthly: 7_500_000,
-    annually: 75_000_000,
+    monthly: 25_000_000,
     includes: {
       'locations.max': 10,
       'screens.max': 50,
@@ -72,8 +73,12 @@ const PLANS: Plan[] = (['basic', 'pro'] as const).flatMap((tier) =>
     name: `${TIERS[tier].name} ${interval === 'monthly' ? 'monthly' : 'annual'}`,
     tier,
     interval,
-    amount: TIERS[tier][interval],
+    amount:
+      interval === 'monthly'
+        ? TIERS[tier].monthly
+        : Math.round(TIERS[tier].monthly * 12 * (1 - YEARLY_DISCOUNT)),
     currency: 'NGN' satisfies Currency,
+    discount: interval === 'annually' ? YEARLY_DISCOUNT : null,
     entitlements: TIERS[tier].includes,
   })),
 );
