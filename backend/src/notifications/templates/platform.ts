@@ -6,8 +6,8 @@ export const platformSignInCodeEmail = (input: {
   code: string;
 }): RenderedEmail =>
   nimbusEmail({
-    subject: 'Your Nimbus platform sign-in code',
-    title: 'Here’s your sign-in code.',
+    subject: 'Your Nimbus platform login code',
+    title: 'Here’s your login code.',
     intro: 'Enter it on the page where you asked for it.',
     pass: {
       value: input.code,
@@ -24,7 +24,7 @@ export const platformInvitationEmail = (input: {
   nimbusEmail({
     subject: 'You’ve been invited to run Nimbus',
     title: 'Join the team behind Nimbus.',
-    intro: `You’ve been invited to the platform, where the Nimbus team looks after every cinema. Sign in with ${input.email} and we’ll send you a code. There’s no password to set.`,
+    intro: `You’ve been invited to the platform, where the Nimbus team looks after every cinema. Sign in with ${input.email} and we’ll send you a login code.`,
     pass: {
       label: 'You’ll join as',
       value: 'Admin',
