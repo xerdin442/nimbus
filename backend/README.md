@@ -4,6 +4,7 @@ The API behind the dashboard and every cinema's website. Built with NestJS, Post
 
 - [Run it locally](#run-it-locally)
 - [Fill it with a sample cinema](#fill-it-with-a-sample-cinema)
+- [Run the platform](#run-the-platform)
 - [Plans and prices](#plans-and-prices)
 - [How it fits together](#how-it-fits-together)
 - [The tricky parts](#the-tricky-parts)
@@ -28,6 +29,7 @@ Fill in these values in `.env`:
 | `API_URL` | `http://localhost:3000` |
 | `DASHBOARD_URL` | `http://localhost:3001` |
 | `RATE_LIMITING_PER_SECOND`, `RATE_LIMITING_PER_MINUTE` | `20` and `300` |
+| `NIMBUS_SUPER_ADMIN_EMAIL` | Your email, to sign in at `/platform` |
 | `PLATFORM_MAIL_DRIVER` | `log`, which prints emails instead of sending them |
 | Database and Redis passwords | Anything, but the same in each setting and URL that uses them |
 | `JWT_SECRET`, `ENCRYPTION_KEY`, `TICKET_SIGNING_SECRET` | A long random value for each |
@@ -69,6 +71,17 @@ Use Test mode for the box office, the scanner and the storefront. Live mode also
 **Payments are left out.** Customers can browse the storefront, but can't book until the owner connects a Paystack test key in Settings. Nimbus then adds its webhook to that Paystack account and checks that Paystack can reach it, so on your own machine you need a tunnel, with its address as `API_URL`.
 
 Running it again replaces the sample cinema, along with anything you added to it, and prints new keys. Other cinemas are left alone. It won't run when `NODE_ENV` is `production`.
+
+## Run the platform
+
+The people who run Nimbus itself sign in at `/platform` on the dashboard. That page isn't linked from anywhere, and it has nothing to do with cinema accounts: signing in to one never opens the other.
+
+- **Super admin.** The person in `NIMBUS_SUPER_ADMIN_EMAIL`, and the only one who can invite, remove or unblock admins. To hand the role over, change the setting and restart the API. The previous super admin loses access.
+- **Admins** are invited by email. An invitation lasts 24 hours, and signing in accepts it.
+- **Signing in** takes a six-digit code sent by email, which lasts 10 minutes. There are no passwords, and people sign in again after six hours.
+- **Three wrong codes block the email** until the super admin unblocks it. The count starts over after a sign-in, or a day after the last wrong code. Anyone can type someone else's email, so a block doesn't end a session that is already open. If the super admin gets blocked, restarting the API lifts it.
+
+Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=log`, the code is printed in the API's output.
 
 ## Plans and prices
 
