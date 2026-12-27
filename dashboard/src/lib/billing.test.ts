@@ -3,6 +3,7 @@ import {
   billingAlert,
   blockedMove,
   moveTo,
+  discountTag,
   punchCard,
   ticketsResetOn,
   toRemove,
@@ -81,6 +82,16 @@ describe('changing plans', () => {
       'Archive 2 locations',
       'Archive 1 screen',
     ]);
+  });
+
+  it('tags yearly plans that have a discount', () => {
+    const tag = (interval: Plan['interval'], discount: number | null) =>
+      discountTag({ ...plan('pro', interval), discount });
+    expect(tag('annually', 0.15)).toBe('Save 15% when you pay yearly');
+    expect(tag('annually', 0.125)).toBe('Save 12.5% when you pay yearly');
+    expect(tag('annually', 1)).toBe('Save 100% when you pay yearly');
+    expect(tag('annually', null)).toBeNull();
+    expect(tag('monthly', 0.15)).toBeNull();
   });
 
   it('works out what a year saves', () => {

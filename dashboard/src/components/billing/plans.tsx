@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import {
   blockedMove,
+  discountTag,
   EVERY,
   moveTo,
   type PlanMove,
@@ -71,10 +72,16 @@ function PlanTicket({
   const blocked = blockedMove(move, subscription);
   const price = priceOf(plan);
   const name = TIER_NAMES[plan.tier];
+  const tag = discountTag(plan);
 
   return (
     <li className="flex flex-col md:row-span-2 md:grid md:grid-rows-subgrid md:gap-0">
-      <div className="grid flex-1 content-start gap-6 rounded-t-xl bg-card p-6 pb-8 tear-bottom">
+      <div className="relative grid flex-1 content-start gap-6 rounded-t-xl bg-card p-6 pb-8 tear-bottom">
+        {tag && (
+          <p className="absolute top-0 right-0 rounded-tr-xl rounded-bl-xl bg-tungsten px-3 py-1.5 text-xs font-semibold text-[#0d2b2f]">
+            {tag}
+          </p>
+        )}
         <div className="grid gap-3">
           <h3 className="type-heading text-4xl">{name}</h3>
           {price ? (
