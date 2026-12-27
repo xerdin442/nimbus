@@ -47,6 +47,21 @@ describe('Auth rate limits (e2e)', () => {
     await ownerPool?.end();
   });
 
+  it('counts visitors behind a proxy separately', async () => {
+    const login = (ip: string) =>
+      http()
+        .post('/api/auth/login')
+        .set('x-forwarded-for', ip)
+        .send({ email: 'nobody@example.com', password: 'wrong-password' });
+
+    for (let i = 0; i < AUTH_RATE_LIMITS.login; i++) {
+      await login('203.0.113.1').expect(401);
+    }
+
+    await login('203.0.113.1').expect(429);
+    await login('203.0.113.2').expect(401);
+  });
+
   it(`allows ${AUTH_RATE_LIMITS.login} login attempts per minute per IP, then 429`, async () => {
     const attempt = () =>
       http()
