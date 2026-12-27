@@ -42,15 +42,11 @@ export const reservationChannelEnum = pgEnum('reservation_channel', [
   'box_office',
 ]);
 
-/**
- * `online` goes through a payment provider; `cash` and `pos` are box-office methods.
- * `verification` is no longer used, but Postgres can't drop an enum value.
- */
+/** `online` goes through a payment provider; `cash` and `pos` are box-office methods. */
 export const paymentMethodEnum = pgEnum('payment_method', [
   'online',
   'cash',
   'pos',
-  'verification',
 ]);
 
 export const paymentStatusEnum = pgEnum('payment_status', [

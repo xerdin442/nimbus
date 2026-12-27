@@ -160,7 +160,7 @@ export class PaymentsService {
     const event: PaymentSucceededEvent = {
       ...ctx,
       paymentId: payment.id,
-      reservationId: payment.reservationId!,
+      reservationId: payment.reservationId,
     };
     await this.events.emitAsync(PAYMENT_SUCCEEDED, event);
   }

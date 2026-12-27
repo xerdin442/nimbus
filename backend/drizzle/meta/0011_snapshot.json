@@ -2686,7 +2686,7 @@
           "name": "reservation_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "provider": {
           "name": "provider",
@@ -3269,8 +3269,7 @@
       "values": [
         "online",
         "cash",
-        "pos",
-        "verification"
+        "pos"
       ]
     },
     "public.payment_provider": {
