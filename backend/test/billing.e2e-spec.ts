@@ -206,6 +206,45 @@ describe('Billing (e2e)', () => {
     });
   });
 
+  it('shows a yearly discount, which only annual plans can have', async () => {
+    const session = await signup();
+    const setDiscount = (key: string, discount: number | null) =>
+      ctx.ownerPool.query('update plans set discount = $1 where key = $2', [
+        discount,
+        key,
+      ]);
+    await setDiscount('pro_annual', 0.15);
+
+    try {
+      const { body } = await dash('get', '/billing', session).expect(200);
+      const { plans } = body.data as {
+        plans: { key: string; discount: number | null }[];
+      };
+      const discounts = Object.fromEntries(
+        plans.map(({ key, discount }) => [key, discount]),
+      );
+      expect(discounts).toEqual({
+        basic_monthly: null,
+        basic_annual: null,
+        pro_monthly: null,
+        pro_annual: 0.15,
+      });
+
+      await setDiscount('pro_annual', 1);
+      for (const [key, discount] of [
+        ['pro_monthly', 0.15],
+        ['pro_annual', 1.01],
+        ['pro_annual', 0],
+      ] as const) {
+        await expect(setDiscount(key, discount)).rejects.toThrow(
+          'plans_discount_check',
+        );
+      }
+    } finally {
+      await setDiscount('pro_annual', null);
+    }
+  });
+
   it('applies plan and override changes within the 60s cache window', async () => {
     const session = await signup();
     await subscribe(session.orgId);

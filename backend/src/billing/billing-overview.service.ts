@@ -140,9 +140,20 @@ export class BillingOverviewService {
     interval,
     amount,
     currency,
+    discount,
     entitlements,
   }: Plan): PlanView {
-    return { id, key, name, tier, interval, amount, currency, entitlements };
+    return {
+      id,
+      key,
+      name,
+      tier,
+      interval,
+      amount,
+      currency,
+      discount,
+      entitlements,
+    };
   }
 
   /** Paystack's tokens and authorization codes stay out of the response. */

@@ -1,9 +1,12 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   char,
+  check,
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -35,8 +38,19 @@ export const plans = pgTable(
     /** Mirrored from Paystack for display; the provider remains the source of truth. */
     amount: integer('amount'),
     currency: char('currency', { length: 3 }),
+    /**
+     * Annual plans only: what paying for the year takes off twelve monthly payments, where 1 is
+     * 100%. For display. The price charged is the one on the Paystack plan.
+     */
+    discount: numeric('discount', { precision: 4, scale: 3, mode: 'number' }),
     syncedAt: timestamp('synced_at', { withTimezone: true }),
     ...timestamps,
   },
-  (table) => [index('plans_tier_interval_idx').on(table.tier, table.interval)],
+  (table) => [
+    index('plans_tier_interval_idx').on(table.tier, table.interval),
+    check(
+      'plans_discount_check',
+      sql`${table.discount} IS NULL OR (${table.interval} = 'annually' AND ${table.discount} > 0 AND ${table.discount} <= 1)`,
+    ),
+  ],
 );
