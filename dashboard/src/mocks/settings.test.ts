@@ -73,14 +73,14 @@ describe('mock settings', () => {
     });
   });
 
-  it('hears from Paystack a moment after the verification payment', async () => {
-    const { authorizationUrl } = await api.payments.verifyWebhook('test');
-    expect(authorizationUrl).toMatch(/^\/settings\/payments\?/);
-    await expect(api.payments.get('test')).resolves.toMatchObject({
-      isWebhookVerified: false,
-    });
-    vi.setSystemTime(Date.now() + 5000);
-    await expect(api.payments.get('test')).resolves.toMatchObject({
+  it('opens online sales as soon as a key is connected', async () => {
+    await expect(api.payments.get('live')).resolves.toBeNull();
+    await expect(api.payments.verifyWebhook('live')).rejects.toMatchObject(
+      code('payment_config_not_verified'),
+    );
+
+    await api.payments.connect('live', 'sk_live_verysecret');
+    await expect(api.payments.verifyWebhook('live')).resolves.toMatchObject({
       isWebhookVerified: true,
     });
   });

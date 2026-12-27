@@ -1,30 +1,22 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ConnectPaystackDialog } from '@/components/onboarding/connect-paystack-dialog';
-import { CopyValue } from '@/components/shared/copy-value';
 import { FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogTrigger } from '@/components/ui/dialog';
-import { useSession } from '@/hooks/use-session';
 import { paymentsKey, usePaymentConfig } from '@/hooks/use-settings';
 import { api } from '@/lib/api';
-import { API_URL } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
 import { formatDay } from '@/lib/schedule';
-import { type Lamp, paystackWebhookUrl } from '@/lib/settings';
+import type { Lamp } from '@/lib/settings';
 import { useModeStore } from '@/lib/store';
 import type { Mode, PaymentConfig } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { LampLight } from './lamp';
 import { Loaded, Section, SettingsPage } from './section';
-
-const CHECK_EVERY_MS = 2000;
-const GIVE_UP_MS = 60_000;
 
 /** The three things online sales wait for, wired together. Each lights once the one before it has. */
 function SignalPath({ config }: { config: PaymentConfig | null }) {
@@ -125,85 +117,44 @@ function KeySection({
   );
 }
 
-function VerifyWebhook({ mode, hasPaid }: { mode: Mode; hasPaid: boolean }) {
-  const queryClient = useQueryClient();
-  const [hasGivenUp, setGivenUp] = useState(false);
-  const isWaiting = hasPaid && !hasGivenUp;
-
-  usePaymentConfig(isWaiting ? CHECK_EVERY_MS : undefined);
-  useEffect(() => {
-    if (!hasPaid) return;
-    const timer = setTimeout(() => setGivenUp(true), GIVE_UP_MS);
-    return () => clearTimeout(timer);
-  }, [hasPaid]);
-
-  const verify = useMutation({
-    mutationFn: () => api.payments.verifyWebhook(mode),
-    onSuccess: ({ authorizationUrl }) =>
-      authorizationUrl
-        ? window.location.assign(authorizationUrl)
-        : queryClient.invalidateQueries({ queryKey: paymentsKey(mode) }),
-  });
-
-  if (isWaiting) {
-    return (
-      <p role="status" className="flex items-center gap-3 font-semibold">
-        <Loader2 aria-hidden className="size-5 animate-spin" />
-        Waiting to hear from Paystack
-      </p>
-    );
-  }
-  return (
-    <div className="grid justify-items-start gap-4">
-      <p className="max-w-[60ch]">
-        {hasPaid
-          ? 'Paystack hasn’t called yet. Check that the address above is saved in Paystack exactly as it’s written here, then try again.'
-          : 'Once it’s saved in Paystack, make one small payment to check that it works. Online sales open when we’re able to confirm that Paystack can notify us about payments.'}{' '}
-        {mode === 'live' &&
-          'It’s real money, paid into your own Paystack account.'}
-      </p>
-      <FormError
-        message={verify.error ? errorMessage(verify.error) : undefined}
-      />
-      <LoadingButton
-        loading={verify.isPending || verify.isSuccess}
-        onClick={() => verify.mutate()}
-      >
-        {hasPaid ? 'Pay and check again' : 'Pay and check'}
-      </LoadingButton>
-    </div>
-  );
-}
-
 function WebhookSection({
-  organizationId,
   mode,
   config,
-  hasPaid,
 }: {
-  organizationId: string;
   mode: Mode;
   config: PaymentConfig;
-  hasPaid: boolean;
 }) {
+  const queryClient = useQueryClient();
+  const verify = useMutation({
+    mutationFn: () => api.payments.verifyWebhook(mode),
+    onSuccess: (updated) =>
+      queryClient.setQueryData(paymentsKey(mode), updated),
+  });
+
   return (
     <Section title="Webhook">
-      <p className="max-w-[60ch] text-muted-foreground">
-        Paystack tells Nimbus about each payment at this address. In Paystack,
-        open Settings, then API Keys & Webhooks, and paste it as your {mode}{' '}
-        webhook URL.
-      </p>
-      <CopyValue
-        value={paystackWebhookUrl(API_URL, organizationId, mode)}
-        label="webhook URL"
-      />
       {config.isWebhookVerified ? (
-        <p role="status" className="font-semibold">
-          It works. Paystack first reached Nimbus{' '}
-          {formatDay(config.webhookVerifiedAt!)}.
+        <p role="status" className="max-w-[60ch] text-muted-foreground">
+          Nimbus added its webhook to your Paystack account, and Paystack
+          reached it on {formatDay(config.webhookVerifiedAt!)}.
         </p>
       ) : (
-        <VerifyWebhook mode={mode} hasPaid={hasPaid} />
+        <div className="grid justify-items-start gap-4">
+          <p className="max-w-[60ch]">
+            Nimbus adds a webhook to your Paystack account, so it hears about
+            each payment. That didn’t work when you connected the key. Online
+            sales open once it does.
+          </p>
+          <FormError
+            message={verify.error ? errorMessage(verify.error) : undefined}
+          />
+          <LoadingButton
+            loading={verify.isPending}
+            onClick={() => verify.mutate()}
+          >
+            Try again
+          </LoadingButton>
+        </div>
       )}
     </Section>
   );
@@ -211,15 +162,7 @@ function WebhookSection({
 
 export function Payments() {
   const mode = useModeStore((state) => state.mode);
-  const { data: session } = useSession();
-  // Paystack adds this when it sends someone back from the verification payment.
-  const hasPaid = useSearchParams().has('reference');
   const config = usePaymentConfig();
-  const isVerified = config.data?.isWebhookVerified;
-
-  useEffect(() => {
-    if (hasPaid && isVerified) window.history.replaceState(null, '', '?');
-  }, [hasPaid, isVerified]);
 
   return (
     <SettingsPage
@@ -234,10 +177,8 @@ export function Payments() {
             {data?.status === 'verified' && (
               <WebhookSection
                 key={`webhook ${mode}`}
-                organizationId={session!.organization!.id}
                 mode={mode}
                 config={data}
-                hasPaid={hasPaid}
               />
             )}
           </>

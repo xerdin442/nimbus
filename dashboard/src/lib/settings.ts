@@ -8,7 +8,7 @@ import {
   Wallet,
   Webhook,
 } from 'lucide-react';
-import type { ConfigStatus, Mode, Role } from './types';
+import type { ConfigStatus, Role } from './types';
 
 /** Whether something is working. `attention` means it was set up and needs a hand. */
 export type Lamp = 'on' | 'attention' | 'off';
@@ -51,10 +51,3 @@ export const lampFor = (
     : config.status === 'broken' || config.isWebhookVerified === false
       ? 'attention'
       : 'on';
-
-/** Where Paystack sends word of each payment. Test and live have their own. */
-export const paystackWebhookUrl = (
-  apiUrl: string,
-  organizationId: string,
-  mode: Mode,
-) => `${apiUrl}/webhooks/paystack/${organizationId}/${mode}`;

@@ -74,18 +74,9 @@ interface ProviderConfig {
 
 export interface PaymentConfig extends ProviderConfig {
   last4: string;
-  /** Online payments stay closed until Paystack has reached Nimbus once. */
+  /** Online payments stay closed until Paystack has reached Nimbus. */
   isWebhookVerified: boolean;
   webhookVerifiedAt: string | null;
-}
-
-/** The payment that proves Paystack can reach Nimbus. The rest is null when that's already known. */
-export interface WebhookVerification {
-  status: 'started' | 'already_verified';
-  reference: string | null;
-  authorizationUrl: string | null;
-  amount: number | null;
-  currency: Currency | null;
 }
 
 export type MailProvider = 'resend' | 'brevo';

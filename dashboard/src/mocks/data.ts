@@ -28,12 +28,9 @@ export interface MockOrganization extends Organization {
   settings: OrganizationSettings;
   /** Test-mode emails from here on go to the notification email. */
   testEmailsSince: string | null;
-  payments: Partial<Record<Mode, MockPaymentConfig>>;
+  payments: Partial<Record<Mode, PaymentConfig>>;
   mail: MailConfig | null;
 }
-
-/** `paidAt` is when the verification payment was made. Paystack's call follows it. */
-export type MockPaymentConfig = PaymentConfig & { paidAt: string | null };
 
 export type MockEndpoint = Owned<WebhookEndpoint> & {
   mode: Mode;
@@ -266,9 +263,8 @@ export const seedData = (): MockData => ({
           lastError: null,
           verifiedAt: JOINED,
           last4: '4f2a',
-          isWebhookVerified: false,
-          webhookVerifiedAt: null,
-          paidAt: null,
+          isWebhookVerified: true,
+          webhookVerifiedAt: JOINED,
         },
       },
       mail: {
