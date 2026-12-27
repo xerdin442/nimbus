@@ -27,20 +27,10 @@ import {
   requireFeature,
   TEST_LIMITS,
 } from './billing';
-import type { MockPaymentConfig } from './data';
 import { canRetry, emailsFor, previewEmail } from './emails';
 import { deliveriesFor } from './webhooks';
 
 const INVITATION_MS = 7 * 24 * 60 * 60_000;
-/** Paystack's call comes a moment after the payment. */
-const WEBHOOK_DELAY_MS = 3500;
-const VERIFICATION_AMOUNTS = {
-  NGN: 50_000,
-  GHS: 1_000,
-  ZAR: 1_000,
-  KES: 10_000,
-  USD: 100,
-};
 
 const refreshVerification = (context: SignedInContext) => {
   const { verification } = organizationOf(context);
@@ -57,13 +47,7 @@ const refreshVerification = (context: SignedInContext) => {
 
 const paymentsOf = (context: SignedInContext) => {
   requireOwner(context);
-  const config = organizationOf(context).payments[context.mode];
-  if (!config) return null;
-  const { paidAt, ...view } = config;
-  if (!paidAt || Date.now() - Date.parse(paidAt) < WEBHOOK_DELAY_MS) {
-    return view;
-  }
-  return { ...view, isWebhookVerified: true, webhookVerifiedAt: paidAt };
+  return organizationOf(context).payments[context.mode] ?? null;
 };
 
 const colleagues = ({ data, user }: SignedInContext) =>
@@ -393,17 +377,15 @@ export const settingsRoutes: Route<SignedInContext>[] = [
     (context) => {
       requireOwner(context);
       const { payments, verification } = organizationOf(context);
-      const config: MockPaymentConfig = {
+      payments[context.mode] = {
         status: 'verified',
         lastError: null,
         verifiedAt: now(),
         // Not from the key that was typed in, which is never kept.
         last4: 'demo',
-        isWebhookVerified: false,
-        webhookVerifiedAt: null,
-        paidAt: null,
+        isWebhookVerified: true,
+        webhookVerifiedAt: now(),
       };
-      payments[context.mode] = config;
       verification.paymentConfig[context.mode] = 'verified';
       return refreshVerification(context);
     },
@@ -412,30 +394,19 @@ export const settingsRoutes: Route<SignedInContext>[] = [
     'POST',
     /^\/dashboard\/payments\/config\/webhooks\/verify$/,
     (context) => {
-      const { payments, currency } = organizationOf(context);
-      const view = paymentsOf(context);
-      if (!view) {
+      const config = paymentsOf(context);
+      if (!config) {
         throw new MockError(
           409,
           'payment_config_not_verified',
           'The payment config must be connected first',
         );
       }
-      if (view.isWebhookVerified) {
-        return { data: { status: 'already_verified' } };
+      if (!config.isWebhookVerified) {
+        config.isWebhookVerified = true;
+        config.webhookVerifiedAt = now();
       }
-      payments[context.mode]!.paidAt = now();
-      const reference = `nmb-${id().slice(0, 8)}`;
-      return {
-        data: {
-          status: 'started',
-          reference,
-          // Straight back to the page Paystack returns to, since the demo never leaves the browser.
-          authorizationUrl: `/settings/payments?reference=${reference}`,
-          amount: VERIFICATION_AMOUNTS[currency],
-          currency,
-        },
-      };
+      return { data: config };
     },
   ],
 

@@ -39,6 +39,9 @@ export const refreshTokenOf = (res: request.Response): string => {
 export const refreshCookie = (refreshToken: string) =>
   `${REFRESH_COOKIE}=${refreshToken}`;
 
+const signFor = (secretKey: string, body: string) =>
+  createHmac('sha512', secretKey).update(body).digest('hex');
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
@@ -53,6 +56,14 @@ export interface FakeTransaction {
   plan?: string;
   callbackUrl: string;
   metadata: Record<string, unknown>;
+}
+
+export interface FakeWebhookEndpoint {
+  secretKey: string;
+  webhook_url_code: string;
+  webhook_url: string;
+  enabled: boolean;
+  events: string[];
 }
 
 /**
@@ -72,16 +83,29 @@ export interface FakePaystack {
     startDate?: string;
   }[];
   revokedKeys: Set<string>;
+  webhookEndpoints: FakeWebhookEndpoint[];
+  /** The account may not manage webhook endpoints (HTTP 403). */
+  webhooksForbidden: boolean;
+  /** Pings don't get through. */
+  webhooksBlocked: boolean;
   /** Next refund call answers with this HTTP status instead of succeeding. */
   failNextRefund?: number;
 }
 
-const paystackResponse = (
+const WEBHOOK_PAGE_SIZE = 2;
+
+const paystackResponse = async (
   paystack: FakePaystack,
   url: URL,
   method: string,
   secretKey: string,
   body: Record<string, unknown>,
+  /** Sends a signed event to one of the app's webhook URLs. */
+  deliver: (
+    url: string,
+    secretKey: string,
+    payload: unknown,
+  ) => Promise<number>,
 ) => {
   if (!secretKey.endsWith('good') || paystack.revokedKeys.has(secretKey)) {
     return json(401, { status: false, message: 'Invalid key' });
@@ -106,6 +130,65 @@ const paystackResponse = (
         reference,
       },
     });
+  }
+
+  const webhook =
+    /^\/integration\/webhooks\/endpoints(?:\/([^/]+))?(\/ping)?$/.exec(
+      url.pathname,
+    );
+  if (webhook) {
+    if (paystack.webhooksForbidden) {
+      return json(403, {
+        status: false,
+        message:
+          'Webhook endpoint management is not available for this integration',
+      });
+    }
+    const [, code, isPing] = webhook;
+    const own = paystack.webhookEndpoints.filter(
+      (item) => item.secretKey === secretKey,
+    );
+    if (!code && method === 'GET') {
+      const start = Number(url.searchParams.get('next') ?? 0);
+      const end = start + WEBHOOK_PAGE_SIZE;
+      return json(200, {
+        status: true,
+        data: own.slice(start, end),
+        meta: { next: end < own.length ? String(end) : null },
+      });
+    }
+    if (!code) {
+      if (own.some((item) => item.webhook_url === body.url)) {
+        return json(409, { status: false, message: 'URL already exists' });
+      }
+      const created = {
+        secretKey,
+        webhook_url_code: `WHK_${paystack.webhookEndpoints.length + 1}`,
+        webhook_url: body.url as string,
+        enabled: true,
+        events: body.events as string[],
+      };
+      paystack.webhookEndpoints.push(created);
+      return json(201, { status: true, data: created });
+    }
+    const endpoint = own.find((item) => item.webhook_url_code === code);
+    if (!endpoint) {
+      return json(404, {
+        status: false,
+        message: 'Webhook endpoint not found',
+      });
+    }
+    if (isPing) {
+      const status = paystack.webhooksBlocked
+        ? 502
+        : await deliver(endpoint.webhook_url, secretKey, { event: 'ping' });
+      return json(200, {
+        status: true,
+        data: { ok: status === 200, http_status: status, latency_ms: 1 },
+      });
+    }
+    Object.assign(endpoint, body);
+    return json(200, { status: true, data: endpoint });
   }
 
   if (method === 'POST' && url.pathname === '/subscription/disable') {
@@ -207,6 +290,7 @@ const fakeFetch =
     realFetch: typeof fetch,
     paystack: FakePaystack,
     brevoSends: { apiKey: string; body: Record<string, unknown> }[],
+    appUrl: () => Promise<string>,
   ) =>
   async (input: string | URL | Request, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -221,6 +305,19 @@ const fakeFetch =
         init?.body
           ? (JSON.parse(init.body as string) as Record<string, unknown>)
           : {},
+        async (target, secretKey, payload) => {
+          const { pathname } = new URL(target);
+          const event = JSON.stringify(payload);
+          const res = await realFetch(`${await appUrl()}${pathname}`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'x-paystack-signature': signFor(secretKey, event),
+            },
+            body: event,
+          });
+          return res.status;
+        },
       );
     }
     if (url.startsWith('https://api.brevo.com/')) {
@@ -317,6 +414,9 @@ export function useE2eApp() {
     manageEmails: [],
     scheduledSubscriptions: [],
     revokedKeys: new Set(),
+    webhookEndpoints: [],
+    webhooksForbidden: false,
+    webhooksBlocked: false,
   };
   /** Every successful Brevo send (connection tests and org emails), in request order. */
   const brevoSends: { apiKey: string; body: Record<string, unknown> }[] = [];
@@ -332,7 +432,9 @@ export function useE2eApp() {
     deleted: string[];
   } = { uploads: [], deleted: [] };
   let uploadedAssets = 0;
-  const fake = fakeFetch(realFetch, paystack, brevoSends);
+  const fake = fakeFetch(realFetch, paystack, brevoSends, () =>
+    ctx.app.getUrl(),
+  );
 
   /** Set in `beforeAll`; read them inside tests and hooks only. */
   const ctx = {} as {
@@ -410,19 +512,19 @@ export function useE2eApp() {
     mode?: Mode,
   ) => {
     const req = http()
-      [method](`/api/dashboard${path}`)
+      [method](`/dashboard${path}`)
       .set('authorization', `Bearer ${session.accessToken}`);
     return mode ? req.set('x-nimbus-mode', mode) : req;
   };
 
   /** Public API request with an API key. */
   const api = (method: 'get' | 'post', path: string, key: string) =>
-    http()[method](`/api/v1${path}`).set('authorization', `Bearer ${key}`);
+    http()[method](`/v1${path}`).set('authorization', `Bearer ${key}`);
 
   const signup = async (orgName = 'Filmhouse'): Promise<Session> => {
     const email = `owner${seq()}@example.com`;
     const res = await http()
-      .post('/api/auth/signup')
+      .post('/auth/signup')
       .send({
         name: 'Ada Owner',
         email,
@@ -464,7 +566,7 @@ export function useE2eApp() {
   ): Promise<Session> => {
     const token = await inviteToken(inviter, email, options);
     const accepted = await http()
-      .post('/api/auth/invitations/accept')
+      .post('/auth/invitations/accept')
       .send({ token, name: 'Sam Member', password: 'member-password-1' })
       .expect(200);
 
@@ -492,56 +594,11 @@ export function useE2eApp() {
       .expect(200);
   };
 
-  /** Connects a Paystack key for `mode` (keys ending in "good" pass the connection test). */
+  /** Connects a Paystack key for `mode`, which opens online sales (keys ending in "good" pass the connection test). */
   const connectPaystack = (session: Session, mode: Mode, secretKey: string) =>
     dash('put', '/payments/config', session, mode)
       .send({ secretKey })
       .expect(200);
-
-  /**
-   * Runs the webhook-verification flow for `mode`: pays the verification payment the verify
-   * endpoint starts and delivers its signed `charge.success` webhook, so the org's config ends
-   * webhook-verified (skipped when it already is: `started` is `already_verified` then).
-   */
-  const verifyWebhook = async (
-    session: Session,
-    mode: Mode,
-    secretKey: string,
-  ) => {
-    const { data } = (
-      await dash(
-        'post',
-        '/payments/config/webhooks/verify',
-        session,
-        mode,
-      ).expect(200)
-    ).body as { data: { status: string; reference: string | null } };
-
-    if (!data.reference) return;
-
-    const transaction = paystack.transactions.get(data.reference)!;
-    await paystackWebhook(session.orgId, mode, secretKey, {
-      event: 'charge.success',
-      data: {
-        id: 9_000_000_000 + paystack.transactions.size,
-        status: 'success',
-        reference: data.reference,
-        amount: transaction.amount,
-        currency: transaction.currency,
-        paid_at: new Date().toISOString(),
-      },
-    }).expect(200);
-
-    await eventually(async () => {
-      const config = await dash(
-        'get',
-        '/payments/config',
-        session,
-        mode,
-      ).expect(200);
-      expect(config.body.data.isWebhookVerified).toBe(true);
-    });
-  };
 
   /** POST a Paystack webhook signed with `secretKey`, as Paystack would. */
   const paystackWebhook = (
@@ -552,12 +609,9 @@ export function useE2eApp() {
   ) => {
     const body = JSON.stringify(payload);
     return http()
-      .post(`/api/webhooks/paystack/${orgId}/${mode}`)
+      .post(`/webhooks/paystack/${orgId}/${mode}`)
       .set('content-type', 'application/json')
-      .set(
-        'x-paystack-signature',
-        createHmac('sha512', secretKey).update(body).digest('hex'),
-      )
+      .set('x-paystack-signature', signFor(secretKey, body))
       .send(body);
   };
 
@@ -565,7 +619,7 @@ export function useE2eApp() {
   const billingWebhook = (payload: Record<string, unknown>) => {
     const body = JSON.stringify(payload);
     return http()
-      .post('/api/webhooks/billing/paystack')
+      .post('/webhooks/billing/paystack')
       .set('content-type', 'application/json')
       .set(
         'x-paystack-signature',
@@ -622,7 +676,6 @@ export function useE2eApp() {
     joinAs,
     verify,
     connectPaystack,
-    verifyWebhook,
     paystackWebhook,
     billingWebhook,
     subscribe,

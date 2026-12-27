@@ -25,10 +25,9 @@ export const payments = pgTable(
     id: id(),
     organizationId: organizationId(),
     livemode: livemode(),
-    /** Null for verification payments, online/cash/pos payments always have one. */
-    reservationId: uuid('reservation_id').references(() => reservations.id, {
-      onDelete: 'cascade',
-    }),
+    reservationId: uuid('reservation_id')
+      .notNull()
+      .references(() => reservations.id, { onDelete: 'cascade' }),
     /** Null for box-office methods. */
     provider: paymentProviderEnum('provider'),
     method: paymentMethodEnum('method').notNull(),

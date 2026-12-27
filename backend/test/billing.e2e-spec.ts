@@ -732,7 +732,7 @@ describe('Billing (e2e)', () => {
     const checkout = await startCheckout(session);
 
     await http()
-      .post('/api/webhooks/billing/paystack')
+      .post('/webhooks/billing/paystack')
       .set('content-type', 'application/json')
       .set('x-paystack-signature', 'not-a-signature')
       .send(JSON.stringify({ event: 'charge.success', data: {} }))

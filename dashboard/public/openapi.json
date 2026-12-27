@@ -1984,7 +1984,7 @@
   ],
   "servers": [
     {
-      "url": "{host}/api/v1",
+      "url": "{host}/v1",
       "variables": {
         "host": {
           "default": "https://api.nimbus.example",

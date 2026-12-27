@@ -1,24 +1,14 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { eq } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import { organizations, paymentConfigs, payments } from '@src/db/schema';
+import { paymentConfigs } from '@src/db/schema';
 import type { PaymentConfig } from '@src/db/schema/types';
-import type {
-  Currency,
-  PaymentConfigView,
-  TenantContext,
-  WebhookVerificationView,
-} from '@src/common/types';
+import type { PaymentConfigView, TenantContext } from '@src/common/types';
 import type { ReconcilePaymentsJob } from '@src/common/types/job';
 import { EncryptionService } from '@src/common/helpers';
 import { CodedException } from '@src/common/errors';
-import {
-  randomAlphanumeric,
-  VERIFICATION_AMOUNTS,
-  DAY_MS,
-} from '@src/common/util';
+import { DAY_MS } from '@src/common/util';
 import { Secrets } from '@src/common/secrets';
 import { Logger } from '@src/common/logger';
 import { OrgVerificationService } from '@src/organizations/org-verification.service';
@@ -29,9 +19,6 @@ import { PAYMENTS_QUEUE, RECONCILE_JOB } from '@src/common/types/constants';
 
 /** Payments started this long before a key broke may have been paid while it was broken. */
 const RECONCILE_LOOKBACK_MS = DAY_MS;
-
-/** Where Paystack sends the browser after the verification payment. */
-const WEBHOOK_CALLBACK_PATH = '/settings/payments';
 
 @Injectable()
 export class PaymentConfigService {
@@ -95,8 +82,7 @@ export class PaymentConfigService {
       lastError: null,
       verifiedAt: new Date(),
       brokenAt: null,
-      // The webhook URL setting lives on the Paystack account, which Nimbus cannot inspect:
-      // a new key must prove it again with a fresh verification payment.
+      // The new key may belong to another Paystack account.
       isWebhookVerified: false,
       webhookVerifiedAt: null,
     };
@@ -109,7 +95,7 @@ export class PaymentConfigService {
         })
         .from(paymentConfigs);
 
-      const [config] = await tx
+      await tx
         .insert(paymentConfigs)
         .values({
           organizationId: ctx.orgId,
@@ -119,15 +105,14 @@ export class PaymentConfigService {
         .onConflictDoUpdate({
           target: [paymentConfigs.organizationId, paymentConfigs.livemode],
           set: values,
-        })
-        .returning();
+        });
 
       // Only the live key counts toward verification; test mode is open from signup.
       const isVerified = ctx.livemode
         ? await this.verification.refresh(tx, ctx.orgId)
         : false;
 
-      return { config: this.toView(config), isVerified, previous };
+      return { isVerified, previous };
     });
 
     await this.gateway.invalidate(ctx);
@@ -135,95 +120,61 @@ export class PaymentConfigService {
       await this.reconcile(ctx, result.previous.brokenAt);
     }
 
-    return { config: result.config, isVerified: result.isVerified };
+    try {
+      await this.verifyWebhook(ctx);
+    } catch (error) {
+      // The key is saved, and the owner can try this part again.
+      if (!(error instanceof CodedException)) throw error;
+      this.logger.warn(
+        `Paystack webhook setup failed for org ${ctx.orgId}: ${error.message}`,
+      );
+    }
+
+    return {
+      config: (await this.get(ctx))!,
+      isVerified: result.isVerified,
+    };
   }
 
-  async verifyWebhook(ctx: TenantContext): Promise<WebhookVerificationView> {
-    const [config] = await this.db.withTenant(ctx, (tx) =>
-      tx
-        .select({
-          status: paymentConfigs.status,
-          isWebhookVerified: paymentConfigs.isWebhookVerified,
-        })
-        .from(paymentConfigs),
-    );
+  /** Has Paystack send this mode's payment events to Nimbus, and checks that they arrive. */
+  async verifyWebhook(ctx: TenantContext): Promise<PaymentConfigView> {
+    const config = await this.get(ctx);
 
-    if (!config || config.status !== 'verified') {
+    if (config?.status !== 'verified') {
       throw new CodedException(
         HttpStatus.CONFLICT,
         'payment_config_not_verified',
         `The ${ctx.livemode ? 'live' : 'test'} payment config must be connected first`,
       );
     }
-    if (config.isWebhookVerified) {
-      return {
-        status: 'already_verified',
-        reference: null,
-        authorizationUrl: null,
-        amount: null,
-        currency: null,
-      };
-    }
+    if (config.isWebhookVerified) return config;
 
-    const [org] = await this.db.withTenant(ctx, (tx) =>
-      tx
-        .select({
-          currency: organizations.currency,
-          notificationEmail: organizations.notificationEmail,
-        })
-        .from(organizations)
-        .where(eq(organizations.id, ctx.orgId)),
-    );
-    const amount = VERIFICATION_AMOUNTS[org.currency as Currency];
-    const reference = `nmb-${randomAlphanumeric(24)}`;
-
-    const [payment] = await this.db.withTenant(ctx, (tx) =>
-      tx
-        .insert(payments)
-        .values({
-          organizationId: ctx.orgId,
-          livemode: ctx.livemode,
-          provider: 'paystack',
-          method: 'verification',
-          reference,
-          amount,
-          currency: org.currency,
-          status: 'pending',
-        })
-        .returning({ id: payments.id }),
+    const url = `${Secrets.API_URL}/webhooks/paystack/${ctx.orgId}/${ctx.livemode ? 'live' : 'test'}`;
+    const isReached = await this.gateway.withSecret(
+      ctx,
+      async (provider, secretKey) =>
+        provider.pingWebhook(
+          secretKey,
+          await provider.registerWebhook(secretKey, url),
+        ),
     );
 
-    try {
-      return this.gateway.withSecret(ctx, async (provider, secretKey) => {
-        const { authorizationUrl } = await provider.initialize(secretKey, {
-          email: org.notificationEmail,
-          amount,
-          currency: org.currency,
-          reference,
-          callbackUrl: `${Secrets.DASHBOARD_URL}${WEBHOOK_CALLBACK_PATH}`,
-          metadata: {
-            purpose: 'webhook_verification',
-            orgId: ctx.orgId,
-            livemode: ctx.livemode,
-          },
-        });
-        return {
-          status: 'started',
-          reference,
-          authorizationUrl,
-          amount,
-          currency: org.currency,
-        };
-      });
-    } catch (error) {
-      await this.db.withTenant(ctx, (tx) =>
-        tx
-          .update(payments)
-          .set({ status: 'failed' })
-          .where(eq(payments.id, payment.id)),
+    if (!isReached) {
+      throw new CodedException(
+        HttpStatus.BAD_GATEWAY,
+        'payment_webhook_unreachable',
+        `Paystack could not reach Nimbus at ${url}`,
       );
-      throw error;
     }
+
+    await this.db.withTenant(ctx, (tx) =>
+      tx
+        .update(paymentConfigs)
+        .set({ isWebhookVerified: true, webhookVerifiedAt: new Date() }),
+    );
+    await this.gateway.invalidate(ctx);
+
+    return (await this.get(ctx))!;
   }
 
   private async reconcile(ctx: TenantContext, brokenAt: Date | null) {

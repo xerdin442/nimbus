@@ -14,7 +14,20 @@ import {
   PAYSTACK_API_URL,
   PaystackEnvelope,
   PaystackInitializeData,
+  PaystackWebhookEndpoint,
 } from '@src/common/types';
+
+const WEBHOOK_ENDPOINTS_PATH = '/integration/webhooks/endpoints';
+
+/** What an endpoint on the cinema's Paystack account sends to Nimbus. */
+const PAYSTACK_WEBHOOK_EVENTS = [
+  'charge.success',
+  'refund.pending',
+  'refund.processing',
+  'refund.needs-attention',
+  'refund.processed',
+  'refund.failed',
+];
 
 export const toRefundStatus = (status: string): RefundStatus => {
   switch (status) {
@@ -97,6 +110,33 @@ export class PaystackProvider implements PaymentProvider {
     return { refundId: String(data.id), status: toRefundStatus(data.status) };
   }
 
+  async registerWebhook(secretKey: string, url: string): Promise<string> {
+    const existing = await this.findWebhook(secretKey, url);
+    const endpoint = existing
+      ? await this.request<PaystackWebhookEndpoint>(
+          secretKey,
+          'PATCH',
+          `${WEBHOOK_ENDPOINTS_PATH}/${existing}`,
+          { events: PAYSTACK_WEBHOOK_EVENTS, enabled: true },
+        )
+      : await this.request<PaystackWebhookEndpoint>(
+          secretKey,
+          'POST',
+          WEBHOOK_ENDPOINTS_PATH,
+          { name: 'Nimbus', url, events: PAYSTACK_WEBHOOK_EVENTS },
+        );
+    return endpoint.webhook_url_code;
+  }
+
+  async pingWebhook(secretKey: string, code: string): Promise<boolean> {
+    const { ok } = await this.request<{ ok: boolean }>(
+      secretKey,
+      'POST',
+      `${WEBHOOK_ENDPOINTS_PATH}/${code}/ping`,
+    );
+    return ok;
+  }
+
   verifyWebhookSignature(
     secretKey: string,
     rawBody: Buffer,
@@ -107,12 +147,38 @@ export class PaystackProvider implements PaymentProvider {
     return given.length === expected.length && timingSafeEqual(given, expected);
   }
 
-  private async request<T = unknown>(
+  private async findWebhook(
     secretKey: string,
-    method: 'GET' | 'POST',
+    url: string,
+  ): Promise<string | null> {
+    let next: string | null | undefined;
+    do {
+      const page = await this.send<PaystackWebhookEndpoint[]>(
+        secretKey,
+        'GET',
+        next
+          ? `${WEBHOOK_ENDPOINTS_PATH}?next=${encodeURIComponent(next)}`
+          : WEBHOOK_ENDPOINTS_PATH,
+      );
+      const match = page.data?.find(({ webhook_url }) => webhook_url === url);
+      if (match) return match.webhook_url_code;
+      next = page.meta?.next;
+    } while (next);
+    return null;
+  }
+
+  private async request<T = unknown>(
+    ...args: Parameters<PaystackProvider['send']>
+  ): Promise<T> {
+    return (await this.send<T>(...args)).data as T;
+  }
+
+  private async send<T>(
+    secretKey: string,
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
     body?: Record<string, unknown>,
-  ): Promise<T> {
+  ): Promise<PaystackEnvelope<T>> {
     let response: Response;
 
     try {
@@ -138,7 +204,10 @@ export class PaystackProvider implements PaymentProvider {
     const message =
       envelope.message ?? `Paystack returned HTTP ${response.status}`;
 
-    if (response.status === 401 || response.status === 403) {
+    // On the webhook routes, 403 is about what the account may do. The key still takes payments.
+    const isForbidden =
+      response.status === 403 && !path.startsWith(WEBHOOK_ENDPOINTS_PATH);
+    if (response.status === 401 || isForbidden) {
       throw new PaymentProviderError(
         'auth',
         'Paystack rejected the secret key',
@@ -151,6 +220,6 @@ export class PaystackProvider implements PaymentProvider {
       throw new PaymentProviderError('rejected', message);
     }
 
-    return envelope.data as T;
+    return envelope;
   }
 }

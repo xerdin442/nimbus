@@ -22,7 +22,6 @@ describe('OpenAPI document (e2e)', () => {
     signup,
     verify,
     connectPaystack,
-    verifyWebhook,
     subscribe,
     createApiKey,
     location,
@@ -94,7 +93,6 @@ describe('OpenAPI document (e2e)', () => {
     owner = await signup();
     await verify(owner);
     await connectPaystack(owner, 'test', PAYSTACK_KEY);
-    await verifyWebhook(owner, 'test', PAYSTACK_KEY);
     pk = await createApiKey(owner, 'publishable', 'test');
     sk = await createApiKey(owner, 'secret', 'test');
 

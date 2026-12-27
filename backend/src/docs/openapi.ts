@@ -22,7 +22,7 @@ import {
   TicketEventDataModel,
 } from './models';
 
-const PUBLIC_PREFIX = '/api/v1';
+const PUBLIC_PREFIX = '/v1';
 
 export const API_TAGS = {
   catalogue: 'Catalogue',

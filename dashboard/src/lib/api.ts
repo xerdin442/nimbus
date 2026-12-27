@@ -58,7 +58,6 @@ import type {
   WebhookEndpoint,
   WebhookEndpointInput,
   WebhookFilters,
-  WebhookVerification,
 } from './types';
 
 const signedOut = (
@@ -371,12 +370,12 @@ export const api = {
         mode,
         body: { secretKey },
       }),
-    /** Starts a small payment whose only job is to make Paystack call Nimbus. */
+    /** Connecting a key does this too. This is for when it didn’t work then. */
     verifyWebhook: (mode: Mode) =>
-      request<WebhookVerification>(
-        '/dashboard/payments/config/webhooks/verify',
-        { method: 'POST', mode },
-      ),
+      request<PaymentConfig>('/dashboard/payments/config/webhooks/verify', {
+        method: 'POST',
+        mode,
+      }),
   },
 
   emails: {

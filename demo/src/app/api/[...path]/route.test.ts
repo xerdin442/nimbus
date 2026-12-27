@@ -8,7 +8,7 @@ const SITE = 'https://lagoon.example';
 const upstream = vi.fn<typeof fetch>();
 
 beforeEach(() => {
-  vi.stubEnv('NIMBUS_API_URL', 'https://nimbus.example/api');
+  vi.stubEnv('NIMBUS_API_URL', 'https://nimbus.example');
   vi.stubEnv('NIMBUS_PUBLISHABLE_KEY', 'pk_test_1');
   vi.stubEnv('NIMBUS_SECRET_KEY', 'sk_test_1');
   vi.stubGlobal('fetch', upstream);
@@ -45,7 +45,7 @@ const sent = () => {
 it('reads the programme with the publishable key', async () => {
   await call(`/locations/${ID}/showtimes?date=2026-12-27`);
   expect(sent().url).toBe(
-    `https://nimbus.example/api/v1/locations/${ID}/showtimes?date=2026-12-27`,
+    `https://nimbus.example/v1/locations/${ID}/showtimes?date=2026-12-27`,
   );
   expect(sent().headers.Authorization).toBe('Bearer pk_test_1');
 });

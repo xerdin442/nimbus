@@ -65,7 +65,7 @@ This adds Lagoon Pictures, the cinema from the demos, in under a minute:
 
 Use Test mode for the box office, the scanner and the storefront. Live mode also has ten days of past sales, because reports only count live ones.
 
-**Payments are left out.** Customers can browse the storefront, but can't book until the owner connects a Paystack test key in Settings and verifies its webhook. Paystack has to reach that webhook, so on your own machine you need a tunnel.
+**Payments are left out.** Customers can browse the storefront, but can't book until the owner connects a Paystack test key in Settings. Nimbus then adds its webhook to that Paystack account and checks that Paystack can reach it, so on your own machine you need a tunnel, with its address as `API_URL`.
 
 Running it again replaces the sample cinema, along with anything you added to it, and prints new keys. Other cinemas are left alone. It won't run when `NODE_ENV` is `production`.
 
@@ -73,9 +73,9 @@ Running it again replaces the sample cinema, along with anything you added to it
 
 ```mermaid
 flowchart TB
-  site["Cinema's website"] -- "/api/v1, API key" --> guards
-  dashboard["Dashboard"] -- "/api/dashboard, access token" --> guards
-  paystack["Paystack"] -- "/api/webhooks, signed" --> events
+  site["Cinema's website"] -- "/v1, API key" --> guards
+  dashboard["Dashboard"] -- "/dashboard, access token" --> guards
+  paystack["Paystack"] -- "/webhooks, signed" --> events
 
   subgraph api["Nimbus API"]
     guards["Who is this, which cinema, which mode?"]

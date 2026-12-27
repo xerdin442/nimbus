@@ -25,7 +25,6 @@ describe('Customer emails (e2e)', () => {
     api,
     signup,
     connectPaystack,
-    verifyWebhook,
     paystackWebhook,
     subscribe,
     createApiKey,
@@ -49,8 +48,6 @@ describe('Customer emails (e2e)', () => {
 
     const secretKey = `sk_${mode}_${seq()}good`;
     await connectPaystack(owner, mode, secretKey);
-    // Online checkout needs a webhook-verified config (the verification payment itself).
-    await verifyWebhook(owner, mode, secretKey);
 
     const locationId = (
       await dash('post', '/locations', owner)
@@ -262,7 +259,7 @@ describe('Customer emails (e2e)', () => {
         ).toEqual(codes);
         const html = String(sent!.body.htmlContent);
         expect(html).toContain(reservation.code);
-        const [link, ...others] = html.match(/\/api\/qr\/[\w.-]+/g)!;
+        const [link, ...others] = html.match(/\/qr\/[\w.-]+/g)!;
         expect(others).toHaveLength(1);
 
         const picture = await request(ctx.app.getHttpServer())

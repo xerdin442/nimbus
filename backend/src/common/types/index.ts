@@ -390,6 +390,8 @@ export interface PaystackEnvelope<T> {
   status?: boolean;
   message?: string;
   data?: T;
+  /** On lists that come in pages. */
+  meta?: { next?: string | null };
 }
 
 export interface PaystackInitializeData {
@@ -398,17 +400,14 @@ export interface PaystackInitializeData {
   reference: string;
 }
 
+export interface PaystackWebhookEndpoint {
+  webhook_url_code: string;
+  webhook_url: string;
+}
+
 export interface CheckoutView {
   authorizationUrl: string;
   reference: string;
-}
-
-export interface WebhookVerificationView {
-  status: 'started' | 'already_verified';
-  reference: string | null;
-  authorizationUrl: string | null;
-  amount: number | null;
-  currency: string | null;
 }
 
 export interface StartCheckoutInput {

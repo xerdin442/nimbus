@@ -33,12 +33,11 @@ export const useBilling = (enabled = true, refreshMs?: number) =>
     enabled,
   });
 
-export const usePaymentConfig = (refreshMs?: number, enabled = true) => {
+export const usePaymentConfig = (enabled = true) => {
   const mode = useCurrentMode();
   return useQuery({
     queryKey: paymentsKey(mode),
     queryFn: () => api.payments.get(mode),
-    refetchInterval: refreshMs,
     enabled,
   });
 };
@@ -112,7 +111,7 @@ export const useWebhookDeliveries = (filters: WebhookFilters) => {
 export const useLamps = (
   enabled: boolean,
 ): Record<string, Lamp | undefined> => {
-  const payments = usePaymentConfig(undefined, enabled);
+  const payments = usePaymentConfig(enabled);
   const mail = useMailConfig(enabled);
   const keys = useApiKeys(enabled);
   const endpoints = useWebhookEndpoints(enabled);

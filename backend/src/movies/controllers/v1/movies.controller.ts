@@ -10,7 +10,7 @@ import { API_TAGS } from '@src/docs/openapi';
 import { ApiData } from '@src/docs/responses';
 import { MoviesService } from '../../movies.service';
 
-/** GET /api/v1/movies — publishable or secret key. */
+/** GET /v1/movies — publishable or secret key. */
 @ApiTags(API_TAGS.catalogue)
 @Controller({ path: 'movies', version: '1' })
 @PublicApi()

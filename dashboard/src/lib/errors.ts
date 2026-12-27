@@ -21,6 +21,8 @@ const MESSAGES: Record<string, string> = {
     'Live sales open once your live Paystack key and email provider are connected.',
   subscription_inactive: 'Live sales need an active subscription.',
   payment_config_not_verified: 'Connect a working Paystack key first.',
+  payment_webhook_unreachable:
+    'Paystack couldn’t reach Nimbus. Try again in a minute.',
   email_provider_broken:
     'Email isn’t working right now. Ask an owner to reconnect it in Settings, then try again.',
   email_not_retryable: 'Trying again won’t fix this one.',
