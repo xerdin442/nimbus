@@ -4,6 +4,7 @@ The API behind the dashboard and every cinema's website. Built with NestJS, Post
 
 - [Run it locally](#run-it-locally)
 - [Fill it with a sample cinema](#fill-it-with-a-sample-cinema)
+- [Plans and prices](#plans-and-prices)
 - [How it fits together](#how-it-fits-together)
 - [The tricky parts](#the-tricky-parts)
 - [Deploy it](#deploy-it)
@@ -68,6 +69,20 @@ Use Test mode for the box office, the scanner and the storefront. Live mode also
 **Payments are left out.** Customers can browse the storefront, but can't book until the owner connects a Paystack test key in Settings and verifies its webhook. Paystack has to reach that webhook, so on your own machine you need a tunnel.
 
 Running it again replaces the sample cinema, along with anything you added to it, and prints new keys. Other cinemas are left alone. It won't run when `NODE_ENV` is `production`.
+
+## Plans and prices
+
+Cinemas pay for Nimbus through its own Paystack account. Prices live on the four plans there, and the API copies them each time it starts.
+
+An annual plan can show a discount, saved as a decimal: `0.15` is 15% and `1` is 100%. It is taken from twelve monthly payments, and the plan's card shows "Save 15% when you pay yearly". Leave it empty for no discount.
+
+**The discount doesn't change what people pay.** Work out the new annual price, monthly price × 12 × (1 − discount), and change it on the annual plan in the Paystack dashboard. Then save the discount and restart the API:
+
+```sql
+UPDATE plans SET discount = 0.15 WHERE key IN ('basic_annual', 'pro_annual');
+```
+
+With a monthly price of ₦75,000 and 15% off, the annual price is ₦765,000.
 
 ## How it fits together
 
