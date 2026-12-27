@@ -285,6 +285,10 @@ describe('Billing (e2e)', () => {
     await setOverride(session.orgId, 'api.rate_limit_per_sec', 1);
     await clearBillingCaches(session.orgId);
 
+    // The limit counts by clock second, so both requests have to land in the same one.
+    await new Promise((resolve) =>
+      setTimeout(resolve, 1000 - (Date.now() % 1000)),
+    );
     await api('get', '/locations', key).expect(200);
     const limited = await api('get', '/locations', key).expect(429);
     expect(limited.body.error.code).toBe('rate_limit_exceeded');
