@@ -7,7 +7,6 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Screen, useAudience } from '@/components/auth/screen';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { TextLink } from '@/components/shared/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEnterPlatform } from '@/hooks/use-platform';
@@ -83,12 +82,7 @@ function EmailStep({
   return (
     <Screen
       title="The projection booth."
-      description="For the people who run Nimbus. We’ll email you a code to sign in."
-      footer={
-        <>
-          Run a cinema? <TextLink href="/login">Sign in here</TextLink>
-        </>
-      }
+      description="For the people who run Nimbus. We’ll email you a login code."
     >
       {DemoAdmins && <DemoAdmins onPick={send} />}
       <form
@@ -105,7 +99,7 @@ function EmailStep({
         </Field>
         <FormError message={errors.root?.message} />
         <LoadingButton type="submit" size="lg" loading={isSubmitting}>
-          Email me a code
+          Get login code
         </LoadingButton>
       </form>
     </Screen>
