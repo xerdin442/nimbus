@@ -4,6 +4,7 @@ import {
   VersioningType,
 } from '@nestjs/common';
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -17,6 +18,12 @@ const corsFor = (req: Request): CorsOptions =>
     : { origin: Secrets.DASHBOARD_URL, credentials: true };
 
 export function configureApp(app: INestApplication): INestApplication {
+  // Behind a proxy on a private network, take the visitor's address from it. Rate limits need it.
+  (app as NestExpressApplication).set('trust proxy', [
+    'loopback',
+    'uniquelocal',
+  ]);
+
   app.enableCors(
     (
       req: Request,

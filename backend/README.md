@@ -6,6 +6,7 @@ The API behind the dashboard and every cinema's website. Built with NestJS, Post
 - [Fill it with a sample cinema](#fill-it-with-a-sample-cinema)
 - [How it fits together](#how-it-fits-together)
 - [The tricky parts](#the-tricky-parts)
+- [Deploy it](#deploy-it)
 - [Tests](#tests)
 - [API docs](#api-docs)
 
@@ -160,6 +161,29 @@ Each cinema uses its own Paystack account, and its key can be changed there at a
 ### Tickets nobody can forge
 
 A QR code carries the ticket's id and mode with a signature, so an edited one is turned away without a database lookup. Checking in is also a conditional update, so one ticket scanned at two doors gets one person in. See [`tickets.service.ts`](src/tickets/tickets.service.ts).
+
+## Deploy it
+
+The [`Dockerfile`](Dockerfile) builds the API for production. On every start it creates the `nimbus_app` database user if needed, applies any new migrations, and then runs the API as that user.
+
+It needs the settings in [`.env.example`](.env.example), except for the database ones. Give it these two instead:
+
+| Setting | Value |
+| --- | --- |
+| `MIGRATION_DATABASE_URL` | The database owner's URL |
+| `NIMBUS_APP_DB_PASSWORD` | A long random password for `nimbus_app` |
+
+`API_URL` is the API's public address, and `DASHBOARD_URL` the dashboard's. Both need HTTPS and the same parent domain, or people can't stay signed in.
+
+### On Orbit
+
+[Orbit](https://github.com/xerdin442/orbit) builds the image and runs the databases next to it:
+
+1. Create a project from this repository, with `backend` as the build directory and no start command.
+2. Set the health check to port `3000` and path `/`.
+3. Add the settings, with `NODE_ENV` as `production`. Orbit fills in `MIGRATION_DATABASE_URL` and `REDIS_URL` in the next step.
+4. Attach Postgres and rename its `DATABASE_URL` variable to `MIGRATION_DATABASE_URL`. Attach Redis and keep `REDIS_URL`. Then deploy.
+5. Add the API's domain.
 
 ## Tests
 

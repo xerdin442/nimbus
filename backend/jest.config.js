@@ -11,6 +11,7 @@ module.exports = {
     '!src/__tests__/**',
     '!src/db/schema/**',
     '!src/main.ts',
+    '!src/start.ts',
   ],
   coverageDirectory: 'coverage',
   coverageThreshold: {
