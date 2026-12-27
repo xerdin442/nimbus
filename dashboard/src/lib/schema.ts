@@ -23,6 +23,11 @@ export const signupSchema = z.object({
 });
 export type SignupForm = z.infer<typeof signupSchema>;
 
+export const platformEmailSchema = z.object({ email });
+export const platformCodeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Enter all six digits'),
+});
+
 export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({ password: newPassword });
 export const newMemberSchema = z.object({

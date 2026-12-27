@@ -38,6 +38,11 @@ const MESSAGES: Record<string, string> = {
     'Paystack is still setting up your plan. Try again in a minute.',
   subscription_not_cancellable:
     'Paystack is still setting up your plan. Try again in a minute.',
+  platform_code_expired:
+    'This code has expired or was already used. Send a new one.',
+  platform_admin_exists: 'They’re already an admin.',
+  platform_admin_blocked: 'This email is blocked. Unblock it first.',
+  super_admin_only: 'Only the super admin can do this.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
