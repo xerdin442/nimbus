@@ -6,6 +6,8 @@ import type {
   AuthenticatedUser,
   DashboardRequest,
   MembershipContext,
+  PlatformAdminContext,
+  PlatformRequest,
   TenantContext,
 } from '@src/common/types';
 
@@ -17,6 +19,11 @@ export const CurrentUser = createParamDecorator(
 export const CurrentMembership = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): MembershipContext =>
     ctx.switchToHttp().getRequest<DashboardRequest>().membership,
+);
+
+export const CurrentPlatformAdmin = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): PlatformAdminContext =>
+    ctx.switchToHttp().getRequest<PlatformRequest>().platformAdmin,
 );
 
 export const CurrentApiKey = createParamDecorator(

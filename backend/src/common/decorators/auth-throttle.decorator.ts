@@ -13,6 +13,8 @@ export const AUTH_RATE_LIMITS = {
   resetPassword: 5,
   verifyEmail: 10,
   resendVerification: 5,
+  platformCode: 5,
+  platformSignIn: 10,
 } as const;
 
 export const AuthThrottle = (limitPerMinute: number) =>

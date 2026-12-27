@@ -30,6 +30,7 @@ import type {
   WebhookDelivery,
   WebhookEndpoint,
 } from '@src/db/schema/types';
+import type { PlatformAdmin } from '@src/db/schema/platform';
 import type {
   BASIC_ENTITLEMENTS,
   TEST_MODE_LIMITS,
@@ -118,6 +119,16 @@ export interface AuthenticatedRequest extends Request {
 export interface DashboardRequest extends AuthenticatedRequest {
   membership: MembershipContext;
   livemode: boolean;
+}
+
+/** Someone who runs Nimbus itself, signed in at /platform. */
+export type PlatformAdminContext = Pick<
+  PlatformAdmin,
+  'id' | 'email' | 'isSuperAdmin'
+> & { sessionExpiresAt: Date };
+
+export interface PlatformRequest extends Request {
+  platformAdmin: PlatformAdminContext;
 }
 
 export interface ApiKeyContext {
