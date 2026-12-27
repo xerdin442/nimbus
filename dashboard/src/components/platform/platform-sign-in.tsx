@@ -99,7 +99,7 @@ function EmailStep({
         </Field>
         <FormError message={errors.root?.message} />
         <LoadingButton type="submit" size="lg" loading={isSubmitting}>
-          Get login code
+          Sign in
         </LoadingButton>
       </form>
     </Screen>
@@ -208,7 +208,7 @@ function CodeStep({
             size="lg"
             loading={pending === 'sign-in'}
           >
-            Sign in
+            Verify
           </LoadingButton>
           <Button
             variant="ghost"
