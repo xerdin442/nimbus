@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { isEmail } from 'class-validator';
 import * as dotenv from 'dotenv';
 
 dotenv.config({ quiet: true });
@@ -15,6 +16,8 @@ interface SecretsConfig {
   EMAIL_ALERT_DELAY_MS: number;
   API_URL: string;
   DASHBOARD_URL: string;
+  /** Lowercase, like every platform admin's email. */
+  NIMBUS_SUPER_ADMIN_EMAIL: string;
   JWT_SECRET: string;
   ENCRYPTION_KEY: string;
   PLATFORM_MAIL_DRIVER: 'resend' | 'log';
@@ -42,6 +45,7 @@ export const Secrets: SecretsConfig = {
   EMAIL_ALERT_DELAY_MS: getNumber('EMAIL_ALERT_DELAY_MS'),
   API_URL: getString('API_URL').replace(/\/+$/, ''),
   DASHBOARD_URL: getString('DASHBOARD_URL').replace(/\/+$/, ''),
+  NIMBUS_SUPER_ADMIN_EMAIL: getEmail('NIMBUS_SUPER_ADMIN_EMAIL'),
   JWT_SECRET: getString('JWT_SECRET'),
   ENCRYPTION_KEY: getString('ENCRYPTION_KEY'),
   PLATFORM_MAIL_DRIVER: getOneOf('PLATFORM_MAIL_DRIVER', ['resend', 'log']),
@@ -65,6 +69,16 @@ function getString(key: string): string {
 
 function getNumber(key: string): number {
   return Number(config.getOrThrow<string>(key));
+}
+
+function getEmail(key: string): string {
+  const value = getString(key).trim().toLowerCase();
+
+  if (!isEmail(value)) {
+    throw new Error(`${key} must be an email address`);
+  }
+
+  return value;
 }
 
 function getOneOf<T extends string>(key: string, allowed: readonly T[]): T {
