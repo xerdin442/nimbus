@@ -12,6 +12,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import type { PlanTier } from '@src/db/schema/types';
 import type { Entitlements, PlanStatus } from '@src/common/types';
 
 const LIMIT_MAX = 10_000_000;
@@ -87,7 +88,7 @@ export class PlanEntitlementsDto implements Entitlements {
 
 export class CreatePlanDto extends PlanCodeDto {
   @IsIn(['basic', 'pro'])
-  tier: 'basic' | 'pro';
+  tier: Exclude<PlanTier, 'enterprise'>;
 
   @IsDefined()
   @ValidateNested()

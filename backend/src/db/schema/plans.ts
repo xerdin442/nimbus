@@ -30,7 +30,7 @@ export const plans = pgTable(
     name: text('name').notNull(),
     tier: planTierEnum('tier').notNull(),
     interval: planIntervalEnum('interval').notNull(),
-    /** On sale when both of these are true, hidden when it's only active, and retired when it's neither. */
+    // On sale when both of these are true, hidden when it's only active, and retired when it's neither.
     isPublic: boolean('is_public').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     /** Default entitlements for subscribers; per-org overrides are merged over these. */
