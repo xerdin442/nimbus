@@ -2,22 +2,18 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { and, eq, gt, lte, sql } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import {
-  platformAdmins,
-  platformSessions,
-  type PlatformAdmin,
-} from '@src/db/schema';
+import { platformAdmins, platformSessions } from '@src/db/schema';
+import type { PlatformAdmin } from '@src/db/schema/types';
 import { EncryptionService } from '@src/common/helpers';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
+import { USER_AGENT_MAX } from '@src/common/util';
 import type { ClientInfo, PlatformAdminContext } from '@src/common/types';
 import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import { platformSignInCodeEmail } from '@src/notifications/templates';
 import { PLATFORM_SESSION_TTL_MS } from './platform.constants';
 import { PlatformLogsService } from './platform-logs.service';
 import { SignInCodesService } from './sign-in-codes.service';
-
-const USER_AGENT_MAX = 512;
 
 const canSignIn = (admin: PlatformAdmin | undefined): admin is PlatformAdmin =>
   admin !== undefined &&
@@ -89,7 +85,7 @@ export class PlatformAuthService {
         throw new CodedException(
           HttpStatus.BAD_REQUEST,
           'platform_code_wrong',
-          'This code is not right',
+          'This code is not correct',
           { triesLeft: check.triesLeft },
         );
       case 'out_of_tries':

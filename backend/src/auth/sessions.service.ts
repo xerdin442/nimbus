@@ -19,7 +19,12 @@ import type {
   SessionView,
   Transaction,
 } from '@src/common/types';
-import { DAY_MS, MINUTE_SECONDS, SECOND_MS } from '@src/common/util';
+import {
+  DAY_MS,
+  MINUTE_SECONDS,
+  SECOND_MS,
+  USER_AGENT_MAX,
+} from '@src/common/util';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * MINUTE_SECONDS;
 export const REFRESH_TOKEN_TTL_MS = 30 * DAY_MS;
@@ -28,7 +33,6 @@ export const REFRESH_TOKEN_TTL_MS = 30 * DAY_MS;
  * cookie (page reloaded mid-request), and two tabs may refresh at once; neither is theft.
  */
 export const REFRESH_REUSE_GRACE_MS = 10 * SECOND_MS;
-const USER_AGENT_MAX = 512;
 export const MAX_SESSIONS_PER_USER = 2;
 
 @Injectable()

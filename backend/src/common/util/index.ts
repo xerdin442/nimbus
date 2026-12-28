@@ -14,6 +14,9 @@ export const DAY_SECONDS = 24 * HOUR_SECONDS;
 
 export const REQUEST_TIMEOUT_MS = 10 * SECOND_MS;
 
+/** Longer user agents are cut before a session is saved. */
+export const USER_AGENT_MAX = 512;
+
 export const randomAlphanumeric = (length: number): string => {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const bytes = randomBytes(length);
