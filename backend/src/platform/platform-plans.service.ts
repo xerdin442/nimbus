@@ -317,7 +317,7 @@ export class PlatformPlansService {
     throw new CodedException(
       HttpStatus.CONFLICT,
       'plan_has_subscribers',
-      `${subscribers} ${pluralize('cinema', subscribers)} on this plan; add a new plan and retire this one`,
+      `${subscribers} ${pluralize('cinema', subscribers)} subscribed; add a new plan and retire this one`,
       { subscribers },
     );
   }

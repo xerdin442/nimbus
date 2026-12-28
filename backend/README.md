@@ -87,7 +87,7 @@ Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=
 
 Cinemas pay for Nimbus through its own Paystack account. Prices live on the plans there, and the API copies them each time it starts, once a day, and when an admin presses "Refresh prices".
 
-Everything else about a plan is set at `/platform`, by any admin:
+Everything else about a plan is set at `/platform`, by the super admin. Other admins can see the plans and refresh prices.
 
 - **Paystack codes.** The database starts with four plans: Basic and Pro, monthly and annual. They can't be bought until each has its code from Paystack. Test and live mode have different codes.
 - **New plans.** Create the plan in Paystack, then paste its code. Nimbus fetches the name, price and interval, and you set the limits. It stays hidden until you put it on sale.

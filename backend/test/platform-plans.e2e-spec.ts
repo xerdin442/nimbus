@@ -22,17 +22,17 @@ describe('Platform plans (e2e)', () => {
   const { ctx, http, signup, dash, paystack } = useE2eApp();
   let cookie: string;
 
-  const signIn = async () => {
+  const signIn = async (email = SUPER_ADMIN) => {
     const redis = ctx.app.get<RedisClientType>(REDIS_CLIENT);
-    await redis.del(`platform:code:${SUPER_ADMIN}`);
+    await redis.del(`platform:code:${email}`);
     ctx.platformMail.mockClear();
-    await http().post('/platform/auth/code').send({ email: SUPER_ADMIN });
+    await http().post('/platform/auth/code').send({ email });
     const [[, { text }]] = ctx.platformMail.mock.calls as [
       [string, { text: string }],
     ];
     const res = await http()
       .post('/platform/auth/sign-in')
-      .send({ email: SUPER_ADMIN, code: /\b\d{6}\b/.exec(text)![0] })
+      .send({ email, code: /\b\d{6}\b/.exec(text)![0] })
       .expect(204);
     return (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
   };
@@ -84,6 +84,31 @@ describe('Platform plans (e2e)', () => {
       .get('/platform/plans')
       .set('authorization', `Bearer ${owner.accessToken}`)
       .expect(401);
+  });
+
+  it('lets other admins look and refresh, but not add or change', async () => {
+    const email = 'plans-viewer@nimbus.test';
+    await http()
+      .post('/platform/admins')
+      .set('cookie', cookie)
+      .send({ email })
+      .expect(201);
+    const { id } = await planOf('pro_annual');
+    const superAdmin = cookie;
+    cookie = await signIn(email);
+    try {
+      await send('get').expect(200);
+      await send('post', '/refresh').expect(200);
+      for (const res of [
+        await add('PLN_new'),
+        await send('patch', `/${id}`, { discount: 0.2 }),
+      ]) {
+        expect(res.status).toBe(403);
+        expect(errorOf(res)).toBe('super_admin_only');
+      }
+    } finally {
+      cookie = superAdmin;
+    }
   });
 
   describe('adding a plan', () => {

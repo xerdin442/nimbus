@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { PlatformOnly } from '@src/common/decorators/auth.decorators';
 import { CurrentPlatformAdmin } from '@src/common/decorators/request.decorators';
+import { SuperAdminOnly } from '@src/common/decorators/super-admin.decorator';
 import type { PlatformAdminContext } from '@src/common/types';
 import {
   CreatePlanDto,
@@ -43,6 +44,7 @@ export class PlatformPlansController {
   }
 
   @Post()
+  @SuperAdminOnly()
   create(
     @Body() dto: CreatePlanDto,
     @CurrentPlatformAdmin() admin: PlatformAdminContext,
@@ -51,6 +53,7 @@ export class PlatformPlansController {
   }
 
   @Patch(':id')
+  @SuperAdminOnly()
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdatePlanDto,
