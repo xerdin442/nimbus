@@ -127,10 +127,13 @@ const percent = new Intl.NumberFormat('en', {
   maximumFractionDigits: 1,
 });
 
+/** 0.155 is "15.5%". */
+export const discountText = (discount: number) => percent.format(discount);
+
 /** "Save 15% when you pay yearly", on plans with a discount. */
 export const discountTag = ({ interval, discount }: Plan) =>
   interval === 'annually' && discount
-    ? `Save ${percent.format(discount)} when you pay yearly`
+    ? `Save ${discountText(discount)} when you pay yearly`
     : null;
 
 /** What a year costs less than twelve months, or null when it doesn't. */

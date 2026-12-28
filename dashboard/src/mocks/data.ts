@@ -14,11 +14,17 @@ import type {
   PaymentConfig,
   SeatLayout,
   SeatType,
+  PlatformPlan,
   Reservation,
   User,
   WebhookEndpoint,
 } from '@/lib/types';
-import { type MockBilling, sampleBilling } from './billing';
+import {
+  loadPlans,
+  type MockBilling,
+  sampleBilling,
+  seedPlans,
+} from './billing';
 import { seedMovies } from './movies';
 import type { ReservationChange } from './reservations';
 import type { MockShowtime } from './showtimes';
@@ -76,6 +82,7 @@ export interface MockData {
   /** The last day the sample programme covers in each mode. */
   programmedUntil: Partial<Record<Mode, string>>;
   platform: MockPlatform;
+  plans: PlatformPlan[];
 }
 
 export const DEMO_USERS = {
@@ -239,6 +246,7 @@ const user = (
 
 export const seedData = (): MockData => ({
   platform: seedPlatform(),
+  plans: loadPlans(seedPlans()),
   signedInAs: null,
   users: [
     user('owner', 'Ada Obi'),
