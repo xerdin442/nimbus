@@ -435,7 +435,13 @@ export class BillingService {
     const [plan] = await this.db.client
       .select()
       .from(plans)
-      .where(and(eq(plans.id, planId), eq(plans.isActive, true)));
+      .where(
+        and(
+          eq(plans.id, planId),
+          eq(plans.isPublic, true),
+          eq(plans.isActive, true),
+        ),
+      );
     if (!plan) {
       throw new NotFoundException('Plan not found');
     }
