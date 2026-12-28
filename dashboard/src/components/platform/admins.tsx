@@ -77,8 +77,8 @@ function InviteDialog() {
         <DialogHeader>
           <DialogTitle>Invite an admin</DialogTitle>
           <DialogDescription>
-            They’ll have 24 hours to sign in. Admins can do everything here
-            except manage other admins.
+            They’ll have 24 hours to sign in. Admins can see plans and refresh
+            prices, but only you can change plans or manage admins.
           </DialogDescription>
         </DialogHeader>
         <form

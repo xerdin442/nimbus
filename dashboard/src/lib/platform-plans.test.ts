@@ -7,6 +7,7 @@ import {
   parseDiscount,
   parseLimits,
   planStatus,
+  subscribedText,
   realDiscount,
 } from './platform-plans';
 import type { PlanEntitlements, PlatformPlan } from './types';
@@ -130,6 +131,14 @@ describe('the list', () => {
     expect(
       byTier(plans).map((group) => group.plans.map(({ id }) => id)),
     ).toEqual([['a', 'b', 'old'], ['pro']]);
+  });
+
+  it('counts the cinemas on a plan', () => {
+    expect([0, 1, 6].map(subscribedText)).toEqual([
+      'No cinemas are subscribed',
+      '1 cinema is subscribed',
+      '6 cinemas are subscribed',
+    ]);
   });
 
   it('says when a plan still needs its code', () => {

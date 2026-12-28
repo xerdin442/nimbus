@@ -91,7 +91,7 @@ export const seedPlatform = (): MockPlatform => {
     ],
     logs: [
       log('admin.invited', zainab, superAdmin, 5 * HOUR_MS),
-      log('plan.added', 'Pro monthly 2027', femi, 2 * DAY_MS),
+      log('plan.added', 'Pro monthly 2027', superAdmin, 2 * DAY_MS),
       log('admin.blocked', stranger, null, 3 * DAY_MS),
       log('plan.discount_changed', 'Pro annual', superAdmin, 6 * DAY_MS, {
         from: 0.1,
@@ -124,7 +124,7 @@ export const signedIn =
     return handler(context, me);
   };
 
-const superAdminOnly = (handler: AdminHandler): Handler =>
+export const superAdminOnly = (handler: AdminHandler): Handler =>
   signedIn((context, me) => {
     if (!me.isSuperAdmin) {
       throw new MockError(

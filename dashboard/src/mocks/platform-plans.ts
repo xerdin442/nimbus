@@ -7,7 +7,7 @@ import type {
   PlatformPlan,
 } from '@/lib/types';
 import { type Context, id, MockError, now, type Route } from './context';
-import { record, signedIn } from './platform';
+import { record, signedIn, superAdminOnly } from './platform';
 
 /** Prices that changed in Paystack since the sample data was copied from it. */
 const NEW_PRICES: Record<string, number> = {
@@ -156,7 +156,7 @@ export const platformPlanRoutes: Route<Context>[] = [
   [
     'POST',
     /^\/platform\/plans$/,
-    signedIn((context, me) => {
+    superAdminOnly((context, me) => {
       const { planCode, tier, entitlements, discount } =
         context.body as NewPlan;
       const plan: PlatformPlan = {
@@ -177,7 +177,7 @@ export const platformPlanRoutes: Route<Context>[] = [
   [
     'PATCH',
     /^\/platform\/plans\/([^/]+)$/,
-    signedIn((context, me) => {
+    superAdminOnly((context, me) => {
       const plan = context.data.plans.find(
         (item) => item.id === context.params[0],
       );

@@ -14,9 +14,11 @@ export const parseDiscount = (text: string): number | null | undefined => {
   return Number((Number(plain) / 100).toFixed(3));
 };
 
-/** "1 cinema is", "6 cinemas are" */
-export const cinemasOn = (count: number) =>
-  count === 1 ? '1 cinema is' : `${count} cinemas are`;
+/** "1 cinema is subscribed", "6 cinemas are subscribed" */
+export const subscribedText = (count: number) =>
+  count === 1
+    ? '1 cinema is subscribed'
+    : `${count || 'No'} cinemas are subscribed`;
 
 const byInterval = (plans: PlatformPlan[]) =>
   [...plans].sort((a, b) => b.interval.localeCompare(a.interval));

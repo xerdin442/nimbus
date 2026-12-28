@@ -50,7 +50,7 @@ const MESSAGES: Record<string, string> = {
     'This code is billed at a different interval. Add it as a new plan instead.',
   plan_not_connected: 'Add its Paystack code first.',
   plan_has_subscribers:
-    'A cinema is on this plan now, so its code and limits are locked.',
+    'A cinema is subscribed to this plan now, so its code and limits are locked.',
   billing_key_rejected:
     'Paystack didn’t accept Nimbus’s own key. Check PAYSTACK_BILLING_SECRET_KEY on the API.',
   invalid_verification_token: 'This link has expired or was already used.',

@@ -18,12 +18,12 @@ import { usePlatformChange } from '@/hooks/use-platform';
 import { errorMessage } from '@/lib/errors';
 import { platformApi } from '@/lib/platform-api';
 import {
-  cinemasOn,
   discountInput,
   draftOf,
   parseDiscount,
   parseLimits,
   realDiscount,
+  subscribedText,
 } from '@/lib/platform-plans';
 import type { PlanChanges, PlatformPlan } from '@/lib/types';
 import {
@@ -33,20 +33,20 @@ import {
   showFirstError,
 } from './plan-fields';
 
-/** Only a yearly plan's discount can change once it's locked. */
-const isReadOnly = ({ subscribers, interval }: PlatformPlan) =>
-  subscribers > 0 && interval === 'monthly';
-
 function EditForm({
   plan,
   plans,
+  canEdit,
+  isReadOnly,
   onDone,
 }: {
   plan: PlatformPlan;
   plans: PlatformPlan[];
+  canEdit: boolean;
+  isReadOnly: boolean;
   onDone: () => void;
 }) {
-  const isLocked = plan.subscribers > 0;
+  const isLocked = !canEdit || plan.subscribers > 0;
   const [code, setCode] = useState(plan.planCode ?? '');
   const [discount, setDiscount] = useState(discountInput(plan.discount));
   const [draft, setDraft] = useState(() => draftOf(plan.entitlements));
@@ -93,10 +93,10 @@ function EditForm({
         showFirstError(event.currentTarget);
       }}
     >
-      {isLocked && (
+      {canEdit && isLocked && (
         <p className="rounded-lg bg-secondary p-4">
-          {cinemasOn(plan.subscribers)} on this plan, so its code and limits are
-          locked. To change them, add a new plan and retire this one.
+          {subscribedText(plan.subscribers)} to this plan, so its code and
+          limits are locked. To change them, add a new plan and retire this one.
         </p>
       )}
       {plan.interval === 'annually' && (
@@ -104,6 +104,7 @@ function EditForm({
           value={discount}
           real={realDiscount(plan, plans)}
           error={errors.discount}
+          disabled={isReadOnly}
           onChange={setDiscount}
         />
       )}
@@ -132,7 +133,7 @@ function EditForm({
         onChange={setDraft}
       />
       <FormError message={save.error ? errorMessage(save.error) : undefined} />
-      {!isReadOnly(plan) && (
+      {!isReadOnly && (
         <LoadingButton type="submit" loading={save.isPending}>
           Save changes
         </LoadingButton>
@@ -144,12 +145,18 @@ function EditForm({
 export function EditPlan({
   plan,
   plans,
+  canEdit,
 }: {
   plan: PlatformPlan;
   plans: PlatformPlan[];
+  /** Other admins only look. */
+  canEdit: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const verb = isReadOnly(plan) ? 'View' : 'Edit';
+  // Only a yearly plan's discount can change once it's locked.
+  const isReadOnly =
+    !canEdit || (plan.subscribers > 0 && plan.interval === 'monthly');
+  const verb = isReadOnly ? 'View' : 'Edit';
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -168,10 +175,18 @@ export function EditPlan({
         <DialogHeader>
           <DialogTitle>{plan.name}</DialogTitle>
           <DialogDescription>
-            Prices are changed in Paystack, not here.
+            {canEdit
+              ? 'Prices are changed in Paystack, not here.'
+              : 'Only the super admin can change plans.'}
           </DialogDescription>
         </DialogHeader>
-        <EditForm plan={plan} plans={plans} onDone={() => setOpen(false)} />
+        <EditForm
+          plan={plan}
+          plans={plans}
+          canEdit={canEdit}
+          isReadOnly={isReadOnly}
+          onDone={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   );

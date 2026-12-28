@@ -8,15 +8,19 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { StatusDot } from '@/components/shared/status-dot';
 import { Button } from '@/components/ui/button';
-import { usePlatformChange, usePlatformPlans } from '@/hooks/use-platform';
+import {
+  usePlatformChange,
+  usePlatformPlans,
+  usePlatformSession,
+} from '@/hooks/use-platform';
 import { discountText, EVERY, priceOf, TIER_NAMES } from '@/lib/billing';
 import { errorMessage } from '@/lib/errors';
 import { platformApi } from '@/lib/platform-api';
 import {
   byTier,
-  cinemasOn,
   discountMismatch,
   planStatus,
+  subscribedText,
 } from '@/lib/platform-plans';
 import type { PlanStatus, PlatformPlan } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -105,8 +109,8 @@ function RetireButton({
       title={`Retire ${name}?`}
       description={
         subscribers
-          ? `No one new can choose it. ${cinemasOn(subscribers)} on it now, and nothing changes for them.`
-          : 'No one can choose it. You can bring it back later.'
+          ? `No one new can choose it. ${subscribedText(subscribers)}, and nothing changes for them.`
+          : 'No one can choose it. You can restore it later.'
       }
       action="Retire"
       error={retire.error ? errorMessage(retire.error) : undefined}
@@ -125,9 +129,11 @@ function RetireButton({
 function MismatchWarning({
   plan: { id, name, discount },
   real,
+  canEdit,
 }: {
   plan: PlatformPlan;
   real: number;
+  canEdit: boolean;
 }) {
   const fix = usePlatformChange(platformApi.changePlan, () =>
     toast.success(
@@ -148,16 +154,18 @@ function MismatchWarning({
           prices.
         </span>
       </p>
-      <LoadingButton
-        variant="outline"
-        size="sm"
-        loading={fix.isPending}
-        onClick={() =>
-          fix.mutate({ id, discount: real || null }, { onError: toastError })
-        }
-      >
-        {real ? `Show ${discountText(real)}` : 'Take the discount off'}
-      </LoadingButton>
+      {canEdit && (
+        <LoadingButton
+          variant="outline"
+          size="sm"
+          loading={fix.isPending}
+          onClick={() =>
+            fix.mutate({ id, discount: real || null }, { onError: toastError })
+          }
+        >
+          {real ? `Show ${discountText(real)}` : 'Take the discount off'}
+        </LoadingButton>
+      )}
     </div>
   );
 }
@@ -165,10 +173,12 @@ function MismatchWarning({
 function PlanRow({
   plan,
   plans,
+  canEdit,
   turn,
 }: {
   plan: PlatformPlan;
   plans: PlatformPlan[];
+  canEdit: boolean;
   turn: number;
 }) {
   const { name, interval, status, planCode, discount, subscribers } = plan;
@@ -200,19 +210,17 @@ function PlanRow({
           )}
         </p>
         <p className="text-sm text-muted-foreground">
-          {subscribers
-            ? `${subscribers} ${subscribers === 1 ? 'cinema' : 'cinemas'} on it`
-            : 'No cinemas on it'}
+          {subscribedText(subscribers)}
           {plan.syncedAt && `, price checked ${ago(plan.syncedAt)}`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 max-sm:-ml-2.5">
-        {status === 'retired' ? (
+        {!canEdit ? null : status === 'retired' ? (
           <StatusButton
             plan={plan}
             to="hidden"
-            label="Bring back"
-            done="is back, and hidden for now"
+            label="Restore"
+            done="is restored, and hidden for now"
           />
         ) : (
           <>
@@ -236,25 +244,30 @@ function PlanRow({
             <RetireButton plan={plan} />
           </>
         )}
-        <EditPlan plan={plan} plans={plans} />
+        <EditPlan plan={plan} plans={plans} canEdit={canEdit} />
       </div>
-      {real !== null && <MismatchWarning plan={plan} real={real} />}
+      {real !== null && (
+        <MismatchWarning plan={plan} real={real} canEdit={canEdit} />
+      )}
     </li>
   );
 }
 
 export function Plans() {
+  const { data: session } = usePlatformSession();
   const query = usePlatformPlans();
+  if (!session) return null;
+  const canEdit = session.isSuperAdmin;
 
   return (
     <SettingsPage
       title="Plans"
-      intro="What cinemas pay to use Nimbus. Prices come from Paystack, and only plans on sale can be chosen."
+      intro={`What cinemas pay to use Nimbus. Prices come from Paystack, and only plans on sale can be chosen.${canEdit ? '' : ' Only the super admin can change plans.'}`}
       action={
         query.data && (
           <div className="flex flex-wrap gap-3">
             <RefreshPrices />
-            <AddPlan plans={query.data} />
+            {canEdit && <AddPlan plans={query.data} />}
           </div>
         )
       }
@@ -271,6 +284,7 @@ export function Plans() {
                     key={plan.id}
                     plan={plan}
                     plans={plans}
+                    canEdit={canEdit}
                     turn={turns.indexOf(plan)}
                   />
                 ))}

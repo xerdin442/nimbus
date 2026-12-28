@@ -10,6 +10,15 @@ import { resetMockData } from './server';
 const planOf = async (id: string) =>
   (await platformApi.plans()).find((plan) => plan.id === id)!;
 const lastLog = async () => (await platformApi.logs(1)).data[0];
+const enter = async (email: string) => {
+  await platformApi.requestCode(email);
+  const { code } = await request<{ code: string }>(
+    `/demo/platform/code?email=${email}`,
+    { auth: false },
+  );
+  await platformApi.signIn(email, code);
+};
+
 beforeEach(async () => {
   vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
   vi.stubGlobal('fetch', () => {
@@ -18,13 +27,7 @@ beforeEach(async () => {
   resetMockData();
   setAccessToken(null);
 
-  const email = DEMO_ADMINS.admin;
-  await platformApi.requestCode(email);
-  const { code } = await request<{ code: string }>(
-    `/demo/platform/code?email=${email}`,
-    { auth: false },
-  );
-  await platformApi.signIn(email, code);
+  await enter(DEMO_ADMINS.superAdmin);
 });
 
 describe('mock platform plans', () => {
@@ -53,6 +56,19 @@ describe('mock platform plans', () => {
     expect(plans).toHaveLength(4);
     expect(plans.map(({ id }) => id)).toContain(added.id);
     expect(plans[0]).not.toHaveProperty('planCode');
+  });
+
+  it('lets other admins look and refresh, but not add or change', async () => {
+    const { id, entitlements } = await planOf('plan-pro-annually');
+    await enter(DEMO_ADMINS.admin);
+    await expect(platformApi.plans()).resolves.toHaveLength(6);
+    await platformApi.refreshPrices();
+    for (const change of [
+      platformApi.changePlan({ id, discount: 0.1 }),
+      platformApi.addPlan({ planCode: 'PLN_new', tier: 'pro', entitlements }),
+    ]) {
+      await expect(change).rejects.toMatchObject({ code: 'super_admin_only' });
+    }
   });
 
   it('turns down codes that are unknown or taken', async () => {

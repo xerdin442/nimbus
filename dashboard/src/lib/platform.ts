@@ -61,6 +61,6 @@ export const describeLog = (
     case 'plan.retired':
       return `${actor} retired ${target}`;
     case 'plan.restored':
-      return `${actor} brought back ${target}`;
+      return `${actor} restored ${target}`;
   }
 };

@@ -22,12 +22,14 @@ export function DiscountField({
   value,
   real,
   error,
+  disabled,
   onChange,
 }: {
   value: string;
   /** What paying yearly saves at today's prices, if there's a monthly plan to compare with. */
   real: number | null;
   error?: string;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   const typed = parseDiscount(value);
@@ -52,10 +54,15 @@ export function DiscountField({
     );
 
   return (
-    <Field label="Discount shown, %" hint={hint} error={error}>
+    <Field
+      label="Discount shown, %"
+      hint={disabled ? undefined : hint}
+      error={error}
+    >
       <Input
         inputMode="decimal"
         autoComplete="off"
+        disabled={disabled}
         value={value}
         onChange={({ target }) => onChange(target.value)}
       />
