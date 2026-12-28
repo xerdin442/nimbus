@@ -85,17 +85,17 @@ Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=
 
 ## Plans and prices
 
-Cinemas pay for Nimbus through its own Paystack account. Prices live on the four plans there, and the API copies them each time it starts.
+Cinemas pay for Nimbus through its own Paystack account. Prices live on the plans there, and the API copies them each time it starts, once a day, and when an admin presses "Refresh prices".
 
-An annual plan can show a discount, saved as a decimal: `0.15` is 15% and `1` is 100%. It is taken from twelve monthly payments, and the plan's card shows "Save 15% when you pay yearly". Leave it empty for no discount.
+Everything else about a plan is set at `/platform`, by any admin:
 
-**The discount doesn't change what people pay.** Work out the new annual price, monthly price × 12 × (1 − discount), and change it on the annual plan in the Paystack dashboard. Then save the discount and restart the API:
+- **Paystack codes.** The database starts with four plans: Basic and Pro, monthly and annual. They can't be bought until each has its code from Paystack. Test and live mode have different codes.
+- **New plans.** Create the plan in Paystack, then paste its code. Nimbus fetches the name, price and interval, and you set the limits. It stays hidden until you put it on sale.
+- **Limits** can change until a cinema is on the plan. After that, the limits and the code are locked. Add a new plan, retire the old one and put the new one on sale. Cinemas on the old plan keep it.
+- **On sale, hidden or retired.** Only plans on sale can be bought, one for each tier and interval.
+- **Annual discounts** show on the plan's card as "Save 15% when you pay yearly", taken from twelve monthly payments.
 
-```sql
-UPDATE plans SET discount = 0.15 WHERE key IN ('basic_annual', 'pro_annual');
-```
-
-With a monthly price of ₦75,000 and 15% off, the annual price is ₦765,000.
+**The discount doesn't change what people pay.** Work out the new annual price, monthly price × 12 × (1 − discount), and change it on the annual plan in the Paystack dashboard. Then refresh prices and save the discount. The page says so when the two don't match. With a monthly price of ₦75,000 and 15% off, the annual price is ₦765,000.
 
 ## How it fits together
 
