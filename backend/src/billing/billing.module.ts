@@ -34,7 +34,12 @@ import { UsageService } from './usage.service';
     BillingOverviewService,
     UsageService,
   ],
-  exports: [PaystackBillingClient, SubscriptionsService, UsageService],
+  exports: [
+    PaystackBillingClient,
+    PlanSyncService,
+    SubscriptionsService,
+    UsageService,
+  ],
 })
 export class BillingModule implements OnModuleInit {
   constructor(@InjectQueue(BILLING_QUEUE) private readonly queue: Queue) {}

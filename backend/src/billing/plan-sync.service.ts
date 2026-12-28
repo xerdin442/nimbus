@@ -1,19 +1,12 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import { plans } from '@src/db/schema';
-import { PLAN_INTERVALS, type PlanInterval } from '@src/db/schema/types';
 import { Logger } from '@src/common/logger';
-import { Secrets } from '@src/common/secrets';
+import type { PlanSyncFailure } from '@src/common/types';
 import { PaystackBillingClient } from './paystack-billing.client';
 
-const PLAN_CODES = [
-  { key: 'basic_monthly', code: () => Secrets.PAYSTACK_PLAN_BASIC_MONTHLY },
-  { key: 'basic_annual', code: () => Secrets.PAYSTACK_PLAN_BASIC_ANNUAL },
-  { key: 'pro_monthly', code: () => Secrets.PAYSTACK_PLAN_PRO_MONTHLY },
-  { key: 'pro_annual', code: () => Secrets.PAYSTACK_PLAN_PRO_ANNUAL },
-];
-
+/** Copies names and prices from Paystack: at start, once a day, and when a platform admin asks. */
 @Injectable()
 export class PlanSyncService implements OnApplicationBootstrap {
   private readonly logger = Logger(PlanSyncService.name);
@@ -29,53 +22,43 @@ export class PlanSyncService implements OnApplicationBootstrap {
     );
   }
 
-  async run(): Promise<void> {
-    await this.db.client.transaction(async (tx) => {
-      // Clear first so two plan codes swapped between environments don't trip the unique index.
-      for (const { key } of PLAN_CODES) {
-        await tx
-          .update(plans)
-          .set({ planCode: null })
-          .where(eq(plans.key, key));
-      }
-      for (const { key, code } of PLAN_CODES) {
-        await tx
-          .update(plans)
-          .set({ planCode: code() })
-          .where(eq(plans.key, key));
-      }
-    });
-
+  /** Retired plans are included, since cinemas can still be paying for them. */
+  async run(): Promise<{ changed: number; failures: PlanSyncFailure[] }> {
     if (!this.billingClient.configured) {
       this.logger.warn(
         'PAYSTACK_BILLING_SECRET_KEY is not set; skipped plan price sync',
       );
-      return;
+      return { changed: 0, failures: [] };
     }
 
     const rows = await this.db.client
       .select()
       .from(plans)
-      .where(and(isNotNull(plans.planCode), eq(plans.isActive, true)));
+      .where(isNotNull(plans.planCode));
 
+    let changed = 0;
+    const failures: PlanSyncFailure[] = [];
     for (const row of rows) {
       try {
         const remote = await this.billingClient.getPlan(row.planCode!);
+        if (remote.interval !== row.interval) {
+          throw new Error(
+            `Paystack bills it ${remote.interval}, not ${row.interval}`,
+          );
+        }
+        const { name, amount, currency } = remote;
         await this.db.client
           .update(plans)
-          .set({
-            ...remote,
-            interval: PLAN_INTERVALS.includes(remote.interval as PlanInterval)
-              ? (remote.interval as PlanInterval)
-              : row.interval,
-            syncedAt: new Date(),
-          })
+          .set({ name, amount, currency, syncedAt: new Date() })
           .where(eq(plans.id, row.id));
+        if (amount !== row.amount || currency !== row.currency) changed++;
       } catch (error) {
+        failures.push({ plan: row, error });
         this.logger.warn(
           `Failed to sync Paystack plan ${row.planCode}: ${String(error)}`,
         );
       }
     }
+    return { changed, failures };
   }
 }

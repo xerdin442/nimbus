@@ -10,12 +10,3 @@ export const USAGE_KEY = 'tickets';
 
 /** The dashboard/email warning fires at this share of the monthly ticket limit. */
 export const USAGE_WARNING_RATIO = 0.8;
-
-export const BILLING_PLAN_KEYS = [
-  'basic_monthly',
-  'basic_annual',
-  'pro_monthly',
-  'pro_annual',
-] as const;
-
-export type BillingPlanKey = (typeof BILLING_PLAN_KEYS)[number];
