@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { Entitlements } from '@src/common/types';
 import { id, timestamps } from './columns';
@@ -17,8 +18,8 @@ import { planIntervalEnum, planTierEnum } from './enums';
 
 /**
  * A Paystack plan registered in Nimbus. Global table: no RLS. `key` is Nimbus's stable
- * identifier (e.g. `basic_monthly`); `planCode` is filled from the deployment's env mapping and
- * kept in sync with Paystack by PlanSyncService.
+ * identifier (e.g. `basic_monthly`). Platform admins set `planCode`, and PlanSyncService copies the
+ * price from Paystack.
  */
 export const plans = pgTable(
   'plans',
@@ -29,6 +30,7 @@ export const plans = pgTable(
     name: text('name').notNull(),
     tier: planTierEnum('tier').notNull(),
     interval: planIntervalEnum('interval').notNull(),
+    /** On sale when both of these are true, hidden when it's only active, and retired when it's neither. */
     isPublic: boolean('is_public').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     /** Default entitlements for subscribers; per-org overrides are merged over these. */
@@ -48,6 +50,9 @@ export const plans = pgTable(
   },
   (table) => [
     index('plans_tier_interval_idx').on(table.tier, table.interval),
+    uniqueIndex('plans_one_on_sale')
+      .on(table.tier, table.interval)
+      .where(sql`${table.isPublic} AND ${table.isActive}`),
     check(
       'plans_discount_check',
       sql`${table.discount} IS NULL OR (${table.interval} = 'annually' AND ${table.discount} > 0 AND ${table.discount} <= 1)`,

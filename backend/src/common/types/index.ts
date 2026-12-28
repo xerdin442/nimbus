@@ -518,6 +518,26 @@ export type BillingOverview = {
   billingEmail: string | null;
 };
 
+export type PlanStatus = 'on_sale' | 'hidden' | 'retired';
+
+/** A plan as platform admins see it. */
+export type PlatformPlanView = PlanView &
+  Pick<Plan, 'planCode' | 'syncedAt'> & {
+    status: PlanStatus;
+    /** Cinemas on it or moving to it. With any, its code and limits can't change. */
+    subscribers: number;
+  };
+
+export type PlatformLogDetails = {
+  from: string | number | null;
+  to: string | number | null;
+};
+
+export interface PlanSyncFailure {
+  plan: Plan;
+  error: unknown;
+}
+
 export interface PaystackPlan {
   name: string;
   plan_code: string;

@@ -1,6 +1,7 @@
 import {
   boolean,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -8,6 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { PlatformLogDetails } from '@src/common/types';
 import { createdAt, id, timestamps } from './columns';
 import { platformActionEnum } from './enums';
 
@@ -66,8 +68,10 @@ export const platformLogs = pgTable(
     action: platformActionEnum('action').notNull(),
     /** Null when Nimbus did it by itself. */
     actorEmail: text('actor_email'),
-    /** What it was done to, such as an admin's email. */
+    /** What it was done to: an admin's email, or a plan's name. */
     target: text('target').notNull(),
+    /** The old and new values, where they fit on one line. */
+    details: jsonb('details').$type<PlatformLogDetails>(),
     createdAt: createdAt(),
   },
   (table) => [index('platform_logs_created_at_idx').on(table.createdAt)],

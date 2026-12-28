@@ -13,7 +13,8 @@ export class PlatformLogsService {
   /** Pass the transaction of the change, so neither is saved without the other. */
   async record(
     db: Database | Transaction,
-    entry: Pick<PlatformLog, 'action' | 'actorEmail' | 'target'>,
+    entry: Pick<PlatformLog, 'action' | 'actorEmail' | 'target'> &
+      Partial<Pick<PlatformLog, 'details'>>,
   ): Promise<void> {
     await db.insert(platformLogs).values(entry);
   }
