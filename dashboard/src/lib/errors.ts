@@ -42,7 +42,7 @@ const MESSAGES: Record<string, string> = {
     'This code has expired or was already used. Send a new one.',
   platform_admin_exists: 'They’re already an admin.',
   platform_admin_blocked: 'This email is blocked. Unblock it first.',
-  super_admin_only: 'Only the super admin can do this.',
+  super_admin_only: 'Only the super admin can perform this action.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 

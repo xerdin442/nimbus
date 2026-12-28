@@ -122,7 +122,7 @@ const superAdminOnly = (handler: AdminHandler): Handler =>
       throw new MockError(
         403,
         'super_admin_only',
-        'Only the super admin can do this',
+        'Only the super admin can perform this action',
       );
     }
     return handler(context, me);
@@ -221,7 +221,7 @@ export const platformRoutes: Route<Context>[] = [
             error: new MockError(
               400,
               'platform_code_wrong',
-              'This code is not right',
+              'This code is not correct',
               { triesLeft: MAX_TRIES - tries },
             ),
           };
