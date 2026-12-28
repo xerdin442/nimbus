@@ -12,6 +12,7 @@ import {
   paymentStatusEnum,
   planIntervalEnum,
   planTierEnum,
+  platformActionEnum,
   refundReasonEnum,
   refundStatusEnum,
   reservationChannelEnum,
@@ -47,6 +48,7 @@ import { paymentEvents, payments } from './payments';
 import { idempotencyKeys } from './idempotency-keys';
 import { refunds } from './refunds';
 import { plans } from './plans';
+import { platformAdmins, platformLogs } from './platform';
 import {
   billingEvents,
   entitlementOverrides,
@@ -125,6 +127,9 @@ export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 export const ACTIVITY_ENTITIES = activityEntityEnum.enumValues;
 export type ActivityEntity = (typeof ACTIVITY_ENTITIES)[number];
 
+export const PLATFORM_ACTIONS = platformActionEnum.enumValues;
+export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
+
 /** Minor units per seat type. A showtime prices every seat type its layout uses. */
 export type SeatPrices = Partial<Record<SeatType, number>>;
 
@@ -197,3 +202,7 @@ export type UsageCounter = typeof usageCounters.$inferSelect;
 export type BillingEvent = typeof billingEvents.$inferSelect;
 
 export type ActivityLog = typeof activityLogs.$inferSelect;
+
+export type PlatformAdmin = typeof platformAdmins.$inferSelect;
+
+export type PlatformLog = typeof platformLogs.$inferSelect;

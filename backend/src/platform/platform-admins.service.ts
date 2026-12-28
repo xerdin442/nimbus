@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import { platformAdmins, type PlatformAdmin } from '@src/db/schema';
+import { platformAdmins } from '@src/db/schema';
+import type { PlatformAdmin } from '@src/db/schema/types';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
 import { Secrets } from '@src/common/secrets';

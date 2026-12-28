@@ -147,3 +147,12 @@ export const activityEntityEnum = pgEnum('activity_entity', [
   'api_key',
   'email_delivery',
 ]);
+
+/** Changes recorded in the platform's own log. */
+export const platformActionEnum = pgEnum('platform_action', [
+  'admin.invited',
+  'admin.joined',
+  'admin.removed',
+  'admin.blocked',
+  'admin.unblocked',
+]);

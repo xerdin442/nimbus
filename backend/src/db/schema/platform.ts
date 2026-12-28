@@ -1,7 +1,6 @@
 import {
   boolean,
   index,
-  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -10,6 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { createdAt, id, timestamps } from './columns';
+import { platformActionEnum } from './enums';
 
 /**
  * The people who run Nimbus itself. Nothing here links to `users`: a cinema account and platform
@@ -58,14 +58,6 @@ export const platformSessions = pgTable(
   ],
 );
 
-export const platformActionEnum = pgEnum('platform_action', [
-  'admin.invited',
-  'admin.joined',
-  'admin.removed',
-  'admin.blocked',
-  'admin.unblocked',
-]);
-
 /** Who did what. Emails are copied in, so a line still reads right after its admin is removed. */
 export const platformLogs = pgTable(
   'platform_logs',
@@ -80,7 +72,3 @@ export const platformLogs = pgTable(
   },
   (table) => [index('platform_logs_created_at_idx').on(table.createdAt)],
 );
-
-export type PlatformAdmin = typeof platformAdmins.$inferSelect;
-export type PlatformLog = typeof platformLogs.$inferSelect;
-export type PlatformAction = PlatformLog['action'];

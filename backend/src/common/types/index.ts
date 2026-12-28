@@ -14,6 +14,7 @@ import type {
   OrgSettings,
   PaymentConfig,
   Plan,
+  PlatformAdmin,
   Refund,
   RefundReason,
   Reservation,
@@ -30,7 +31,6 @@ import type {
   WebhookDelivery,
   WebhookEndpoint,
 } from '@src/db/schema/types';
-import type { PlatformAdmin } from '@src/db/schema/platform';
 import type {
   BASIC_ENTITLEMENTS,
   TEST_MODE_LIMITS,

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { desc } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import { platformLogs, type PlatformLog } from '@src/db/schema';
+import { platformLogs } from '@src/db/schema';
+import type { PlatformLog } from '@src/db/schema/types';
 import type { PaginationDto } from '@src/common/dto/pagination.dto';
 import type { Database, PaginatedResult, Transaction } from '@src/common/types';
 
