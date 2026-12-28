@@ -14,6 +14,7 @@ jest.mock('@src/common/secrets', () => ({
     EMAIL_ALERT_DELAY_MS: 3000,
     API_URL: 'http://localhost:3000',
     DASHBOARD_URL: 'http://localhost:5173',
+    NIMBUS_SUPER_ADMIN_EMAIL: 'super@nimbus.test',
     JWT_SECRET: 'test-jwt-secret',
     ENCRYPTION_KEY:
       '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',

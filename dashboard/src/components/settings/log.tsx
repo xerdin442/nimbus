@@ -28,7 +28,7 @@ export function Log<T>({
   one: string;
   many: string;
   empty: string;
-  children: (item: T) => React.ReactNode;
+  children: (item: T, index: number) => React.ReactNode;
 }) {
   if (!list.data) {
     return list.error ? (

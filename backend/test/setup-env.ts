@@ -10,6 +10,7 @@ process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.PLATFORM_MAIL_DRIVER = 'log';
 process.env.EMAIL_ALERT_DELAY_MS = '3000';
+process.env.NIMBUS_SUPER_ADMIN_EMAIL = 'super@nimbus.test';
 
 const defaults: Record<string, string> = {
   PORT: '3000',

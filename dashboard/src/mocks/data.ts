@@ -1,4 +1,5 @@
 import { rowLabels, seatNumber } from '@/lib/seat-grid';
+import { type MockPlatform, seedPlatform } from './platform';
 import type {
   ApiKey,
   CinemaScreen,
@@ -74,6 +75,7 @@ export interface MockData {
   checkIns: Record<string, string>;
   /** The last day the sample programme covers in each mode. */
   programmedUntil: Partial<Record<Mode, string>>;
+  platform: MockPlatform;
 }
 
 export const DEMO_USERS = {
@@ -236,6 +238,7 @@ const user = (
 });
 
 export const seedData = (): MockData => ({
+  platform: seedPlatform(),
   signedInAs: null,
   users: [
     user('owner', 'Ada Obi'),

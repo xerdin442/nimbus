@@ -31,6 +31,8 @@ export interface Reply {
   data?: unknown;
   meta?: unknown;
   csv?: string;
+  /** Fails the request but keeps the changes, where throwing drops them. */
+  error?: MockError;
 }
 
 export const now = () => new Date().toISOString();

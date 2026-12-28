@@ -18,6 +18,7 @@ import {
   soldAtCounter,
   takenSeats,
 } from './reservations';
+import { platformRoutes } from './platform';
 import {
   extendProgramme,
   type MockShowtime,
@@ -66,7 +67,7 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-9';
+const STORAGE_KEY = 'nimbus-mock-10';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 
 const fallback = { value: null as string | null };
@@ -1027,7 +1028,9 @@ const respond = (
     mode: headers.get('X-Nimbus-Mode') === 'test' ? 'test' : 'live',
   } as const;
 
-  const open = match(publicRoutes, method, url.pathname);
+  const open =
+    match(publicRoutes, method, url.pathname) ??
+    match(platformRoutes, method, url.pathname);
   let reply: Reply;
   if (open) {
     reply = open.handler({ ...context, params: open.params });
@@ -1043,6 +1046,7 @@ const respond = (
   }
 
   if (method !== 'GET') save(data);
+  if (reply.error) throw reply.error;
   return reply;
 };
 

@@ -625,3 +625,38 @@ export type ReportShowtime = Sales & {
   seatsSold: number;
   occupancyPct: number;
 };
+
+/** Someone who runs Nimbus itself, signed in at /platform. */
+export interface PlatformSession {
+  id: string;
+  email: string;
+  isSuperAdmin: boolean;
+  sessionExpiresAt: string;
+}
+
+export interface PlatformAdmin {
+  id: string;
+  email: string;
+  isSuperAdmin: boolean;
+  isBlocked: boolean;
+  blockedAt: string | null;
+  /** Null once they join, and for blocked strangers. */
+  inviteExpiresAt: string | null;
+  joinedAt: string | null;
+  lastSignInAt: string | null;
+  createdAt: string;
+}
+
+export interface PlatformLog {
+  id: string;
+  action:
+    | 'admin.invited'
+    | 'admin.joined'
+    | 'admin.removed'
+    | 'admin.blocked'
+    | 'admin.unblocked';
+  /** Null when Nimbus did it by itself. */
+  actorEmail: string | null;
+  target: string;
+  createdAt: string;
+}
