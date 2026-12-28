@@ -79,7 +79,7 @@ The people who run Nimbus itself sign in at `/platform` on the dashboard. That p
 - **Super admin.** The person in `NIMBUS_SUPER_ADMIN_EMAIL`, and the only one who can invite, remove or unblock admins. To hand the role over, change the setting and restart the API. The previous super admin loses access.
 - **Admins** are invited by email. An invitation lasts 24 hours, and signing in accepts it.
 - **Signing in** takes a six-digit code sent by email, which lasts 10 minutes. There are no passwords, and people sign in again after six hours.
-- **Three wrong codes block the email** until the super admin unblocks it. The count starts over after a sign-in, or a day after the last wrong code. Anyone can type someone else's email, so a block doesn't end a session that is already open. If the super admin gets blocked, restarting the API lifts it.
+- **Three wrong codes block the email** until the super admin unblocks it. The count starts over after a sign-in, or a week after the last wrong code. Anyone can type someone else's email, so a block doesn't end a session that is already open. If the super admin gets blocked, restarting the API lifts it.
 
 Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=log`, the code is printed in the API's output.
 

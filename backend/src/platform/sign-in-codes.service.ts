@@ -11,7 +11,7 @@ import {
   TRIES_TTL_SECONDS,
 } from './platform.constants';
 
-export type CodeCheck =
+type CodeCheck =
   | { result: 'right' }
   | { result: 'expired' }
   | { result: 'wrong'; triesLeft: number }
