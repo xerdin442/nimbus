@@ -113,7 +113,9 @@ function PlanTicket({
       <div className="grid gap-2 rounded-b-xl content-start border-t-2 border-dashed border-input bg-card p-6 tear-top">
         {move === 'current' ? (
           <p className="flex h-12 items-center justify-center font-semibold">
-            You’re on this plan
+            {plan.id === subscription?.plan.id
+              ? 'You’re on this plan'
+              : 'You’re on an earlier version'}
           </p>
         ) : (
           <>
