@@ -83,6 +83,8 @@ export interface FakePaystack {
     startDate?: string;
   }[];
   revokedKeys: Set<string>;
+  /** Plans that differ from the usual one, by code. Null for a code Paystack doesn't know. */
+  plans: Map<string, { amount?: number; interval?: string } | null>;
   webhookEndpoints: FakeWebhookEndpoint[];
   /** The account may not manage webhook endpoints (HTTP 403). */
   webhooksForbidden: boolean;
@@ -233,6 +235,10 @@ const paystackResponse = async (
   const plan = /^\/plan\/(.+)$/.exec(url.pathname);
   if (method === 'GET' && plan) {
     const planCode = decodeURIComponent(plan[1]);
+    const known = paystack.plans.get(planCode);
+    if (known === null) {
+      return json(404, { status: false, message: 'Plan not found' });
+    }
     return json(200, {
       status: true,
       data: {
@@ -241,6 +247,7 @@ const paystackResponse = async (
         amount: 250_000,
         interval: planCode.includes('annual') ? 'annually' : 'monthly',
         currency: 'NGN',
+        ...known,
       },
     });
   }
@@ -414,6 +421,7 @@ export function useE2eApp() {
     manageEmails: [],
     scheduledSubscriptions: [],
     revokedKeys: new Set(),
+    plans: new Map(),
     webhookEndpoints: [],
     webhooksForbidden: false,
     webhooksBlocked: false,
