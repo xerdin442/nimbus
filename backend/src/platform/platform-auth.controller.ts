@@ -13,6 +13,7 @@ import {
   AUTH_RATE_LIMITS,
   AuthThrottle,
 } from '@src/common/decorators/auth-throttle.decorator';
+import { PlatformOnly } from '@src/common/decorators/auth.decorators';
 import { CurrentPlatformAdmin } from '@src/common/decorators/request.decorators';
 import type { PlatformAdminContext } from '@src/common/types';
 import { PlatformEmailDto, PlatformSignInDto } from './dto/platform.dto';
@@ -22,7 +23,6 @@ import {
   readPlatformCookie,
   setPlatformCookie,
 } from './platform-cookie';
-import { PlatformOnly } from './platform.guard';
 
 @Controller('platform/auth')
 export class PlatformAuthController {

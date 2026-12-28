@@ -7,6 +7,7 @@ import { ApiKeyRateLimitGuard } from '@src/common/guards/api-key-rate-limit.guar
 import { OrgVerifiedGuard } from '@src/common/guards/org-verified.guard';
 import { SubscriptionActiveGuard } from '@src/common/guards/subscription-active.guard';
 import { FeatureGuard } from '@src/common/guards/feature.guard';
+import { PlatformGuard } from '@src/common/guards/platform.guard';
 import { Roles } from './roles.decorator';
 import { RequiresSubscription } from './requires-subscription.decorator';
 import type { Role } from '@src/db/schema/types';
@@ -32,3 +33,6 @@ export const PublicApi = () =>
     UseGuards(ApiKeyGuard, ApiKeyRateLimitGuard, SubscriptionActiveGuard),
     RequiresSubscription(),
   );
+
+/** Signed-in platform admins only. Cinema sign-ins are rejected. */
+export const PlatformOnly = () => applyDecorators(UseGuards(PlatformGuard));

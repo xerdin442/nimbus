@@ -1,21 +1,17 @@
 import {
-  applyDecorators,
   CanActivate,
   ExecutionContext,
   HttpStatus,
   Injectable,
-  SetMetadata,
   UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { SUPER_ADMIN_KEY } from '@src/common/decorators/super-admin.decorator';
 import { CodedException } from '@src/common/errors';
 import { Secrets } from '@src/common/secrets';
 import type { PlatformRequest } from '@src/common/types';
-import { PlatformAuthService } from './platform-auth.service';
-import { readPlatformCookie } from './platform-cookie';
-
-const SUPER_ADMIN_KEY = 'platform:super-admin';
+import { PlatformAuthService } from '@src/platform/platform-auth.service';
+import { readPlatformCookie } from '@src/platform/platform-cookie';
 
 @Injectable()
 export class PlatformGuard implements CanActivate {
@@ -48,7 +44,7 @@ export class PlatformGuard implements CanActivate {
       throw new CodedException(
         HttpStatus.FORBIDDEN,
         'super_admin_only',
-        'Only the super admin can do this',
+        'Only the super admin can perform this action',
       );
     }
 
@@ -56,8 +52,3 @@ export class PlatformGuard implements CanActivate {
     return true;
   }
 }
-
-/** Signed-in platform admins only. Cinema sign-ins don't count. */
-export const PlatformOnly = () => applyDecorators(UseGuards(PlatformGuard));
-
-export const SuperAdminOnly = () => SetMetadata(SUPER_ADMIN_KEY, true);

@@ -10,13 +10,14 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { PlatformOnly } from '@src/common/decorators/auth.decorators';
 import { CurrentPlatformAdmin } from '@src/common/decorators/request.decorators';
+import { SuperAdminOnly } from '@src/common/decorators/super-admin.decorator';
 import { PaginationDto } from '@src/common/dto/pagination.dto';
 import type { PlatformAdminContext } from '@src/common/types';
 import { PlatformEmailDto } from './dto/platform.dto';
 import { PlatformAdminsService } from './platform-admins.service';
 import { PlatformLogsService } from './platform-logs.service';
-import { PlatformOnly, SuperAdminOnly } from './platform.guard';
 
 @PlatformOnly()
 @Controller('platform')
