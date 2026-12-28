@@ -72,7 +72,7 @@ function PlatformNav() {
   return (
     <nav
       aria-label="Platform"
-      className="max-sm:order-last max-sm:-mx-3 max-sm:w-full max-sm:pb-2 sm:flex-1"
+      className="max-sm:order-last max-sm:w-full max-sm:pb-2 sm:flex-1 sm:pl-4"
     >
       <ul className="flex gap-1">
         {PAGES.map(({ href, label }) => (
