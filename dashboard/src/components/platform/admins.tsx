@@ -1,7 +1,6 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formatDistanceToNowStrict } from 'date-fns';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -26,6 +25,7 @@ import {
   usePlatformAdmins,
   usePlatformChange,
   usePlatformLogs,
+  usePlatformSession,
 } from '@/hooks/use-platform';
 import { errorMessage } from '@/lib/errors';
 import { describeLog, isExpired, isInvited, isStranger } from '@/lib/platform';
@@ -33,18 +33,7 @@ import { platformApi } from '@/lib/platform-api';
 import { platformEmailSchema } from '@/lib/schema';
 import type { PlatformAdmin, PlatformLog, PlatformSession } from '@/lib/types';
 import { cn } from '@/lib/utils';
-
-/** Rows come in one after another. Later ones don't keep people waiting. */
-const ARRIVES =
-  'animate-in fade-in-0 slide-in-from-bottom-2 fill-mode-backwards duration-300';
-const turnDelay = (turn: number) => ({
-  animationDelay: `${Math.min(turn, 12) * 60}ms`,
-});
-
-const ago = (at: string) =>
-  formatDistanceToNowStrict(new Date(at), { addSuffix: true });
-
-const toastError = (error: Error) => toast.error(errorMessage(error));
+import { ago, ARRIVES, toastError, turnDelay } from './rows';
 
 const announce = ({
   emailSent,
@@ -353,8 +342,10 @@ function Activity({ me }: { me: PlatformSession }) {
   );
 }
 
-export function Admins({ session }: { session: PlatformSession }) {
+export function Admins() {
+  const { data: session } = usePlatformSession();
   const admins = usePlatformAdmins();
+  if (!session) return null;
 
   return (
     <SettingsPage
