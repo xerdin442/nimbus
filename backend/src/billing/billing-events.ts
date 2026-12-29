@@ -11,6 +11,8 @@ export interface PaystackBillingEventData {
   subscription_code?: string;
   email_token?: string;
   invoice_code?: string;
+  /** On expiring cards, e.g. "12/2026". */
+  expiry_date?: string;
   authorization?: {
     authorization_code?: string;
   };
@@ -34,6 +36,12 @@ export interface PaystackBillingEventData {
     /** The Paystack subscription this checkout takes over from. */
     replaces?: string;
   };
+}
+
+/** As it arrives: subscription.expiring_cards lists every affected subscription in one event. */
+export interface PaystackBillingWebhook {
+  event?: string;
+  data?: PaystackBillingEventData | PaystackBillingEventData[];
 }
 
 export interface PaystackBillingEvent {

@@ -45,6 +45,7 @@ import { BILLING_GRACE_PERIOD_MS } from './billing.constants';
 import type {
   PaystackBillingEvent,
   PaystackBillingEventData,
+  PaystackBillingWebhook,
 } from './billing-events';
 import { PaystackBillingClient } from './paystack-billing.client';
 import { SubscriptionsService } from './subscriptions.service';
@@ -95,17 +96,27 @@ export class BillingWebhooksService {
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    let payload: PaystackBillingEvent;
+    let payload: PaystackBillingWebhook;
     try {
-      payload = JSON.parse(rawBody.toString('utf8')) as PaystackBillingEvent;
+      payload = JSON.parse(rawBody.toString('utf8')) as PaystackBillingWebhook;
     } catch {
       throw new BadRequestException('Invalid webhook payload');
     }
 
-    if (!payload.event) {
+    const { event, data } = payload;
+    if (!event) {
       throw new BadRequestException('Missing webhook event type');
     }
 
+    for (const item of Array.isArray(data) ? data : [data]) {
+      await this.store({ event, data: item }, rawBody);
+    }
+  }
+
+  private async store(
+    payload: PaystackBillingEvent,
+    rawBody: Buffer,
+  ): Promise<void> {
     const data = payload.data ?? {};
     const eventId = await this.insertEvent(payload, data, rawBody);
     if (!eventId) return;
@@ -215,7 +226,7 @@ export class BillingWebhooksService {
         : data.invoice_code
           ? data.invoice_code
           : subscriptionCode
-            ? subscriptionCode
+            ? [subscriptionCode, data.expiry_date].filter(Boolean).join(':')
             : createHash('sha256').update(rawBody).digest('hex');
 
     const [inserted] = await this.db.client
@@ -290,7 +301,7 @@ export class BillingWebhooksService {
         await this.onSubscriptionDisable(orgId, data);
         break;
       case 'subscription.expiring_cards':
-        await this.onCardExpiring(orgId);
+        await this.onCardExpiring(orgId, data);
         break;
       default:
         this.logger.warn(`Unhandled billing event ${eventType}`);
@@ -677,7 +688,21 @@ export class BillingWebhooksService {
     );
   }
 
-  private async onCardExpiring(orgId: string): Promise<void> {
+  private async onCardExpiring(
+    orgId: string,
+    data: PaystackBillingEventData,
+  ): Promise<void> {
+    const existing = await this.findSubscription(orgId, data);
+    const code = subscriptionCodeOf(data);
+    if (
+      !existing ||
+      existing.status === 'cancelled' ||
+      (this.isForAnother(existing, data) &&
+        code !== existing.pendingSubscriptionCode)
+    ) {
+      return;
+    }
+
     await this.notify(orgId, (org) =>
       cardExpiringEmail({
         orgName: org.name,
