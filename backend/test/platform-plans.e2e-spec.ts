@@ -283,8 +283,16 @@ describe('Platform plans (e2e)', () => {
         .send({ planId: id, billingEmail: 'b@example.com' })
         .expect(404);
 
+      const retiredAt = async () =>
+        (
+          await ctx.ownerPool.query<{ retired_at: Date | null }>(
+            "select retired_at from plans where key = 'pro_monthly'",
+          )
+        ).rows[0].retired_at;
+      expect(await retiredAt()).toBeInstanceOf(Date);
       await change('pro_monthly', { status: 'hidden' });
       expect(await latestLog()).toMatchObject({ action: 'plan.restored' });
+      expect(await retiredAt()).toBeNull();
     });
 
     it('sells one plan per tier and interval', async () => {

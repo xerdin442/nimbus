@@ -55,6 +55,10 @@ export const subscriptions = pgTable(
       .defaultNow(),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    /** The last email saying this plan is discontinued. */
+    discontinuedEmailAt: timestamp('discontinued_email_at', {
+      withTimezone: true,
+    }),
     ...timestamps,
   },
   (table) => [

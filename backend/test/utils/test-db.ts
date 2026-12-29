@@ -26,7 +26,7 @@ export async function resetPlans(pool: Pool): Promise<void> {
   for (const { key, entitlements } of PUBLIC_PLANS) {
     await pool.query(
       `update plans set plan_code = $2, entitlements = $3, discount = null,
-         is_public = true, is_active = true where key = $1`,
+         is_public = true, is_active = true, retired_at = null where key = $1`,
       [key, `PLN_${key}_test`, entitlements],
     );
   }

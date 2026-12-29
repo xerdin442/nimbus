@@ -210,7 +210,9 @@ export class PlatformPlansService {
         if (status === 'on_sale') {
           await this.assertCanSell(tx, { ...plan, ...changes });
         }
-        Object.assign(changes, STATUS_COLUMNS[status]);
+        Object.assign(changes, STATUS_COLUMNS[status], {
+          retiredAt: status === 'retired' ? new Date() : null,
+        });
         actions.push({ action: statusAction(statusOf(plan), status) });
       }
       if (!actions.length) return this.view(plan, subscribers);

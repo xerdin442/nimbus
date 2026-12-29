@@ -51,8 +51,8 @@ export class DbService implements OnModuleDestroy {
   }
 
   /**
-   * For platform admins: runs `fn` in a transaction that can also read every cinema's subscriptions,
-   * and nothing else of theirs.
+   * For platform admins and the retired plans job: runs `fn` in a transaction that can also read
+   * every cinema's subscriptions, and nothing else of theirs.
    */
   async withPlatform<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
     return this.client.transaction(async (tx) => {
