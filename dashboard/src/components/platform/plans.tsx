@@ -109,7 +109,7 @@ function RetireButton({
       title={`Retire ${name}?`}
       description={
         subscribers
-          ? `No one new can choose it. ${subscribedText(subscribers)}, and nothing changes for them.`
+          ? `No one new can choose it. ${subscribedText(subscribers)}. We’ll email them to switch to its replacement, and their plan ends at their next renewal date.`
           : 'No one can choose it. You can restore it later.'
       }
       action="Retire"
