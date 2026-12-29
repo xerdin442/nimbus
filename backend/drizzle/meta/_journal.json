@@ -204,6 +204,13 @@
       "when": 1798525554189,
       "tag": "0028_retired_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798527409939,
+      "tag": "0029_pending_subscription",
+      "breakpoints": true
     }
   ]
 }

@@ -60,6 +60,12 @@ const toDate = (value?: string | null): Date | null => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
+const NO_PENDING_PLAN = {
+  pendingPlanId: null,
+  pendingSubscriptionCode: null,
+  pendingEmailToken: null,
+} satisfies Partial<NewSubscription>;
+
 const subscriptionCodeOf = (data?: PaystackBillingEventData): string | null =>
   data?.subscription_code ?? data?.subscription?.subscription_code ?? null;
 
@@ -302,6 +308,14 @@ export class BillingWebhooksService {
     const existing = await this.findSubscription(orgId, data);
     const incomingCode = subscriptionCodeOf(data);
 
+    if (existing && this.startsLater(existing, data, plan)) {
+      await this.updateSubscription(existing, {
+        pendingSubscriptionCode: incomingCode,
+        pendingEmailToken:
+          data.email_token ?? data.subscription?.email_token ?? null,
+      });
+      return;
+    }
     if (existing && this.isStaleCreate(existing, data, plan)) {
       this.logger.warn(
         `Ignored late subscription.create ${incomingCode} for org ${orgId}`,
@@ -344,7 +358,7 @@ export class BillingWebhooksService {
       graceEndsAt,
       cancelAtPeriodEnd: state.cancelAtPeriodEnd,
       // A new subscription is authoritative: any scheduled downgrade is superseded.
-      pendingPlanId: null,
+      ...NO_PENDING_PLAN,
       ...(state.status === 'active'
         ? { suspendedAt: null, cancelledAt: null }
         : {}),
@@ -371,6 +385,17 @@ export class BillingWebhooksService {
       );
       if (supersededCode && supersededToken) {
         await this.disableSuperseded(supersededCode, supersededToken);
+      }
+      const { pendingSubscriptionCode, pendingEmailToken } = existing;
+      if (
+        pendingSubscriptionCode &&
+        pendingEmailToken &&
+        pendingSubscriptionCode !== incomingCode
+      ) {
+        await this.disableSuperseded(
+          pendingSubscriptionCode,
+          pendingEmailToken,
+        );
       }
       if (state.status === 'past_due') {
         await this.scheduleSuspension(orgId, {
@@ -402,7 +427,10 @@ export class BillingWebhooksService {
     orgId: string,
     data: PaystackBillingEventData,
   ): Promise<void> {
-    const existing = await this.findSubscription(orgId, data);
+    const existing = await this.startPendingIfPaid(
+      await this.findSubscription(orgId, data),
+      data,
+    );
     if (
       existing &&
       !data.metadata?.planId &&
@@ -532,7 +560,10 @@ export class BillingWebhooksService {
     orgId: string,
     data: PaystackBillingEventData,
   ): Promise<void> {
-    const existing = await this.findSubscription(orgId, data);
+    const existing = await this.startPendingIfPaid(
+      await this.findSubscription(orgId, data),
+      data,
+    );
     if (
       !existing ||
       existing.status === 'cancelled' ||
@@ -590,8 +621,8 @@ export class BillingWebhooksService {
     );
 
     const plan = await this.planById(existing.planId);
-    // RetiredPlansService has already told them when it ends.
-    if (plan && !plan.isActive) return;
+    // They're moving to another plan, or RetiredPlansService has told them when this one ends.
+    if (existing.pendingPlanId || (plan && !plan.isActive)) return;
     await this.notify(orgId, (org) =>
       subscriptionCancellationScheduledEmail({
         orgName: org.name,
@@ -608,7 +639,22 @@ export class BillingWebhooksService {
     data: PaystackBillingEventData,
   ): Promise<void> {
     const existing = await this.findSubscription(orgId, data);
-    if (!existing || this.isSuperseded(existing, data)) return;
+    if (!existing) return;
+    if (
+      existing.pendingSubscriptionCode &&
+      subscriptionCodeOf(data) === existing.pendingSubscriptionCode
+    ) {
+      await this.updateSubscription(existing, NO_PENDING_PLAN);
+      return;
+    }
+    if (this.isSuperseded(existing, data)) return;
+    // The old plan's end is the new one's start, so there is no gap to cancel for.
+    if (existing.pendingPlanId) {
+      if (existing.pendingSubscriptionCode && !this.isPaidUp(existing)) {
+        await this.startPending(existing);
+      }
+      return;
+    }
 
     await this.db.withTenant({ orgId, livemode: true }, (tx) =>
       tx
@@ -618,7 +664,6 @@ export class BillingWebhooksService {
           cancelAtPeriodEnd: false,
           cancelledAt: new Date(),
           graceEndsAt: null,
-          pendingPlanId: null,
         })
         .where(eq(subscriptions.id, existing.id)),
     );
@@ -673,6 +718,70 @@ export class BillingWebhooksService {
       removeOnComplete: true,
       removeOnFail: 1000,
     });
+  }
+
+  private isPaidUp({
+    nextPaymentDate,
+    currentPeriodEnd,
+  }: Subscription): boolean {
+    const endsAt = nextPaymentDate ?? currentPeriodEnd;
+    return endsAt !== null && endsAt.getTime() > Date.now();
+  }
+
+  /**
+   * True for a pending plan's subscription.create while the old plan is still paid for. Paystack
+   * can send it as soon as the change is scheduled, long before the first charge.
+   */
+  private startsLater(
+    existing: Subscription,
+    data: PaystackBillingEventData,
+    incomingPlan: Plan,
+  ): boolean {
+    return (
+      !data.metadata?.planId &&
+      existing.pendingPlanId === incomingPlan.id &&
+      this.isPaidUp(existing)
+    );
+  }
+
+  /** The pending plan starts with its first payment, whether that goes through or not. */
+  private async startPendingIfPaid(
+    existing: Subscription | null,
+    data: PaystackBillingEventData,
+  ): Promise<Subscription | null> {
+    if (!existing?.pendingPlanId || data.metadata?.planId) return existing;
+
+    const code = subscriptionCodeOf(data);
+    const isPending = code
+      ? code === existing.pendingSubscriptionCode
+      : (await this.findPlan(data))?.id === existing.pendingPlanId;
+    return isPending ? this.startPending(existing) : existing;
+  }
+
+  private startPending(existing: Subscription): Promise<Subscription> {
+    return this.updateSubscription(existing, {
+      planId: existing.pendingPlanId!,
+      providerSubscriptionCode: existing.pendingSubscriptionCode,
+      providerEmailToken: existing.pendingEmailToken,
+      cancelAtPeriodEnd: false,
+      ...NO_PENDING_PLAN,
+    });
+  }
+
+  private async updateSubscription(
+    { id, organizationId }: Subscription,
+    values: Partial<NewSubscription>,
+  ): Promise<Subscription> {
+    const [updated] = await this.db.withTenant(
+      { orgId: organizationId, livemode: true },
+      (tx) =>
+        tx
+          .update(subscriptions)
+          .set(values)
+          .where(eq(subscriptions.id, id))
+          .returning(),
+    );
+    return updated;
   }
 
   /**

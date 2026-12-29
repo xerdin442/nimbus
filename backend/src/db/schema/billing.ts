@@ -30,10 +30,13 @@ export const subscriptions = pgTable(
     planId: uuid('plan_id')
       .notNull()
       .references(() => plans.id, { onDelete: 'restrict' }),
-    /** Set for a scheduled downgrade; takes effect on the old plan's next payment date. */
+    /** Set for a scheduled change; takes effect on the old plan's next payment date. */
     pendingPlanId: uuid('pending_plan_id').references(() => plans.id, {
       onDelete: 'set null',
     }),
+    /** The pending plan's own subscription in Paystack, kept here until it starts. */
+    pendingSubscriptionCode: text('pending_subscription_code'),
+    pendingEmailToken: text('pending_email_token'),
     provider: paymentProviderEnum('provider').notNull().default('paystack'),
     providerCustomerCode: text('provider_customer_code'),
     providerSubscriptionCode: text('provider_subscription_code').unique(),

@@ -161,14 +161,15 @@ describe('Billing (e2e)', () => {
         chargeId,
       ),
     ).expect(200);
-    await billingWebhook(
-      subscriptionCreateEvent(
-        checkout,
-        provider,
-        session.orgId,
-        nextPaymentDate,
-      ),
-    ).expect(200);
+    const created = subscriptionCreateEvent(
+      checkout,
+      provider,
+      session.orgId,
+      nextPaymentDate,
+    );
+    await billingWebhook(created).expect(200);
+    // The charge alone makes it active; this links the subscription.
+    await processed(created.data.id);
 
     await eventually(async () => {
       const res = await dash('get', '/billing', session).expect(200);
@@ -177,6 +178,55 @@ describe('Billing (e2e)', () => {
 
     return { checkout, provider, nextPaymentDate, chargeId };
   };
+
+  /** Paystack's messages about a plan that starts when the current one runs out. */
+  const scheduledPlan = (
+    { checkout, provider }: Awaited<ReturnType<typeof activate>>,
+    planCode: string,
+  ) => {
+    const { subscriptionCode: code, emailToken: token } = providerDetails();
+    const data = {
+      customer: { email: checkout.email, customer_code: provider.customerCode },
+      plan: { plan_code: planCode },
+      authorization: { authorization_code: provider.authorizationCode },
+    };
+    return {
+      code,
+      token,
+      created: {
+        event: 'subscription.create',
+        data: {
+          ...data,
+          id: `subevt_${seq()}`,
+          subscription_code: code,
+          email_token: token,
+          status: 'active',
+          created_at: new Date().toISOString(),
+          next_payment_date: futureDate().toISOString(),
+        },
+      },
+      paid: {
+        event: 'charge.success',
+        data: { ...data, id: `charge_${seq()}`, status: 'success' },
+      },
+    };
+  };
+
+  const processed = (eventId: string) =>
+    eventually(async () => {
+      const { rows } = await ctx.ownerPool.query<{ processed_at: Date | null }>(
+        'select processed_at from billing_events where provider_event_id = $1',
+        [eventId],
+      );
+      expect(rows[0].processed_at).not.toBeNull();
+    });
+
+  const endPeriod = (orgId: string) =>
+    ctx.ownerPool.query(
+      `update subscriptions set next_payment_date = now() - interval '1 minute',
+         current_period_end = now() - interval '1 minute' where organization_id = $1`,
+      [orgId],
+    );
 
   const sentTo = (email: string) =>
     ctx.platformMail.mock.calls
@@ -719,31 +769,129 @@ describe('Billing (e2e)', () => {
       'reports.history_days': 730,
     });
 
-    // On the switch date Paystack starts the target subscription.
+    // Paystack may announce the new subscription long before it starts.
+    const next = scheduledPlan(active, basic.plan_code);
+    await billingWebhook(next.created).expect(200);
+    await processed(next.created.data.id);
+    const waiting = (await dash('get', '/billing', session).expect(200)).body
+      .data;
+    expect(waiting.subscription).toMatchObject({
+      status: 'active',
+      pendingPlanId: basic.id,
+      plan: { key: 'pro_monthly' },
+    });
+    expect(waiting.entitlements['tickets.monthly']).toBe(50_000);
+
+    // On the switch date the old one ends and the new one is paid for.
+    await endPeriod(session.orgId);
     await billingWebhook({
-      event: 'subscription.create',
+      event: 'subscription.disable',
       data: {
-        id: `subevt_${seq()}`,
-        customer: {
-          email: active.checkout.email,
-          customer_code: active.provider.customerCode,
-        },
-        plan: { plan_code: basic.plan_code },
-        subscription_code: `sub_down_${seq()}`,
-        email_token: `tok_down_${seq()}`,
-        authorization: {
-          authorization_code: active.provider.authorizationCode,
-        },
-        status: 'active',
-        created_at: new Date().toISOString(),
-        next_payment_date: futureDate().toISOString(),
+        ...providerPayload(active.checkout, active.provider, session.orgId),
+        id: `disable_${seq()}`,
       },
     }).expect(200);
+    await billingWebhook(next.paid).expect(200);
+    await processed(next.paid.data.id);
+    const after = (await dash('get', '/billing', session).expect(200)).body
+      .data;
+    expect(after.subscription).toMatchObject({
+      status: 'active',
+      pendingPlanId: null,
+      cancelAtPeriodEnd: false,
+      plan: { key: 'basic_monthly' },
+    });
+    expect(
+      sentTo(active.checkout.email).some(({ subject }) =>
+        /cancelled|will end/.test(subject),
+      ),
+    ).toBe(false);
 
-    await eventually(async () => {
-      const after = await dash('get', '/billing', session).expect(200);
-      expect(after.body.data.subscription.plan.key).toBe('basic_monthly');
-      expect(after.body.data.subscription.pendingPlanId).toBeNull();
+    // The new subscription is the linked one from here on.
+    await dash('post', '/billing/cancel', session).expect(200);
+    expect(paystack.disabledSubscriptions.at(-1)).toEqual({
+      code: next.code,
+      token: next.token,
+    });
+  });
+
+  describe('moving to a smaller plan', () => {
+    const schedule = async () => {
+      const session = await signup();
+      const active = await activate(session, 'pro_monthly');
+      const basic = await planDetails('basic_monthly');
+      await dash('post', '/billing/downgrade', session)
+        .send({ planId: basic.id })
+        .expect(201);
+      const next = scheduledPlan(active, basic.plan_code);
+      const subscription = async () =>
+        (await dash('get', '/billing', session).expect(200)).body.data
+          .subscription as object;
+      return { session, active, next, subscription };
+    };
+
+    it('starts it when Paystack only announces it on the day', async () => {
+      const { session, active, next, subscription } = await schedule();
+      await endPeriod(session.orgId);
+      const ended = {
+        event: 'subscription.disable',
+        data: {
+          ...providerPayload(active.checkout, active.provider, session.orgId),
+          id: `disable_${seq()}`,
+        },
+      };
+      await billingWebhook(ended).expect(200);
+      await processed(ended.data.id);
+      expect(await subscription()).toMatchObject({ status: 'active' });
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      expect(await subscription()).toMatchObject({
+        status: 'active',
+        pendingPlanId: null,
+        plan: { key: 'basic_monthly' },
+      });
+    });
+
+    it('starts it unpaid when its first payment fails', async () => {
+      const { session, next, subscription } = await schedule();
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      await endPeriod(session.orgId);
+      const failed = {
+        event: 'invoice.payment_failed',
+        data: { ...next.paid.data, id: `failed_${seq()}`, status: 'failed' },
+      };
+      await billingWebhook(failed).expect(200);
+      await processed(failed.data.id);
+      expect(await subscription()).toMatchObject({
+        status: 'past_due',
+        pendingPlanId: null,
+        plan: { key: 'basic_monthly' },
+      });
+    });
+
+    it('drops it for an upgrade made in the meantime', async () => {
+      const { session, active, next, subscription } = await schedule();
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      const annual = await planDetails('pro_annual');
+      const event = subscriptionCreateEvent(
+        { ...active.checkout, planId: annual.id, planCode: annual.plan_code },
+        providerDetails(),
+        session.orgId,
+        futureDate(),
+      );
+      event.data.customer.customer_code = active.provider.customerCode;
+      await billingWebhook(event).expect(200);
+      await processed(event.data.id);
+      expect(await subscription()).toMatchObject({
+        pendingPlanId: null,
+        plan: { key: 'pro_annual' },
+      });
+      expect(paystack.disabledSubscriptions).toContainEqual({
+        code: next.code,
+        token: next.token,
+      });
     });
   });
 
@@ -871,7 +1019,8 @@ describe('Billing (e2e)', () => {
 
     it('switches at renewal on the same card, and is left alone after that', async () => {
       const session = await signup();
-      const { checkout, provider } = await activate(session, 'basic_monthly');
+      const active = await activate(session, 'basic_monthly');
+      const { checkout, provider } = active;
       const early = await dash('post', '/billing/switch', session).expect(409);
       expect(early.body.error.code).toBe('plan_not_discontinued');
 
@@ -901,18 +1050,15 @@ describe('Billing (e2e)', () => {
       await run();
       expect(sentTo(checkout.email)).toHaveLength(sent);
 
-      await billingWebhook({
-        event: 'subscription.create',
-        data: {
-          ...providerPayload(checkout, provider, session.orgId),
-          metadata: undefined,
-          id: `subevt_${seq()}`,
-          plan: { plan_code: 'PLN_basic_v2' },
-          subscription_code: `sub_v2_${seq()}`,
-          status: 'active',
-          next_payment_date: futureDate().toISOString(),
-        },
-      }).expect(200);
+      const next = scheduledPlan(active, 'PLN_basic_v2');
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      expect((await overview(session)).subscription).toMatchObject({
+        isDiscontinued: true,
+        pendingPlanId: replacementId,
+      });
+      await endPeriod(session.orgId);
+      await billingWebhook(next.paid).expect(200);
       await eventually(async () => {
         const { subscription } = await overview(session);
         expect(subscription).toMatchObject({
