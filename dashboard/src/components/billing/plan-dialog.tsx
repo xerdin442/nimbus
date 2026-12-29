@@ -20,7 +20,14 @@ import { useCheckout } from '@/hooks/use-checkout';
 import { useSession } from '@/hooks/use-session';
 import { BILLING_KEY } from '@/hooks/use-setup';
 import { api } from '@/lib/api';
-import { EVERY, planName, priceOf, TIER_NAMES, toRemove } from '@/lib/billing';
+import {
+  EVERY,
+  planName,
+  type PlanMove,
+  priceOf,
+  TIER_NAMES,
+  toRemove,
+} from '@/lib/billing';
 import { errorMessage } from '@/lib/errors';
 import { formatDay } from '@/lib/schedule';
 import { billingEmailSchema } from '@/lib/schema';
@@ -31,15 +38,22 @@ import type {
   Subscription,
 } from '@/lib/types';
 
+const PAY_TITLES = {
+  subscribe: 'Start',
+  switch: 'Switch to',
+  upgrade: 'Upgrade to',
+};
+
 /** Subscribing and upgrading are both paid for on Paystack's page. */
 function Pay({
   plan,
-  from,
+  move,
+  current,
   billingEmail,
 }: {
   plan: Plan;
-  /** The plan being upgraded. */
-  from?: Plan;
+  move: keyof typeof PAY_TITLES;
+  current?: Plan;
   billingEmail: string | null;
 }) {
   const { data: session } = useSession();
@@ -52,7 +66,9 @@ function Pay({
     billingEmail: form.getValues('billingEmail'),
   });
   const checkout = useCheckout(plan.id, () =>
-    from ? api.billing.upgrade(choice()) : api.billing.subscribe(choice()),
+    move === 'subscribe'
+      ? api.billing.subscribe(choice())
+      : api.billing.upgrade(choice()),
   );
   const price = priceOf(plan)!;
 
@@ -60,12 +76,12 @@ function Pay({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>
-          {from ? `Upgrade to ${planName(plan)}` : `Start ${planName(plan)}`}
+          {PAY_TITLES[move]} {planName(plan)}
         </DialogTitle>
         <DialogDescription>
           {price} today, then {price} {EVERY[plan.interval]} until you cancel.{' '}
-          {from &&
-            `It starts as soon as you pay. What’s left of ${planName(from)} isn’t refunded.`}
+          {move === 'upgrade' &&
+            `It starts as soon as you pay. What’s left of ${planName(current!)} isn’t refunded.`}
         </DialogDescription>
       </DialogHeader>
       <form
@@ -98,14 +114,16 @@ function Pay({
   );
 }
 
-/** A smaller plan starts when this one runs out, and only if the cinema fits it. */
-function Downgrade({
+/** A smaller or replacement plan starts when this one runs out, if the cinema fits it. */
+function MoveLater({
   plan,
+  isSwitch,
   subscription,
   usage,
   onDone,
 }: {
   plan: Plan;
+  isSwitch: boolean;
   subscription: Subscription;
   usage: BillingOverview['usage'];
   onDone: () => void;
@@ -113,8 +131,9 @@ function Downgrade({
   const queryClient = useQueryClient();
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: BILLING_KEY });
-  const downgrade = useMutation({
-    mutationFn: () => api.billing.downgrade(plan.id),
+  const change = useMutation({
+    mutationFn: () =>
+      isSwitch ? api.billing.switchPlan() : api.billing.downgrade(plan.id),
     onSuccess: async ({ startsAt }) => {
       await refresh();
       toast.success(`${planName(plan)} starts ${formatDay(startsAt)}`);
@@ -149,26 +168,25 @@ function Downgrade({
   }
 
   const isSmaller = plan.tier !== current.tier;
+  const title = `${isSwitch ? 'Switch' : 'Move'} to ${planName(plan)}`;
   return (
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>Move to {planName(plan)}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          You keep {planName(current)}
+          You keep {isSwitch ? 'your current plan' : planName(current)}
           {currentPeriodEnd && ` until ${formatDay(currentPeriodEnd)}`}, then
-          pay {priceOf(plan)} {EVERY[plan.interval]}.{' '}
+          pay {priceOf(plan)} {EVERY[plan.interval]}
+          {isSwitch && ' with the same card'}.{' '}
           {isSmaller &&
             `You can’t add more than ${TIER_NAMES[plan.tier]} allows from today, and importing from TMDB, report downloads and email styling stop when it starts.`}
         </DialogDescription>
       </DialogHeader>
       <FormError
-        message={downgrade.error ? errorMessage(downgrade.error) : undefined}
+        message={change.error ? errorMessage(change.error) : undefined}
       />
-      <LoadingButton
-        loading={downgrade.isPending}
-        onClick={() => downgrade.mutate()}
-      >
-        Move to {planName(plan)}
+      <LoadingButton loading={change.isPending} onClick={() => change.mutate()}>
+        {title}
       </LoadingButton>
     </DialogContent>
   );
@@ -181,13 +199,18 @@ export function PlanDialog({
   onDone,
 }: {
   plan: Plan;
-  move: 'subscribe' | 'upgrade' | 'downgrade';
+  move: Exclude<PlanMove, 'current'>;
   overview: BillingOverview;
   onDone: () => void;
 }) {
-  return move === 'downgrade' ? (
-    <Downgrade
+  // A plan with a missed payment has no renewal to move at.
+  const isLater =
+    move === 'downgrade' ||
+    (move === 'switch' && subscription?.status === 'active');
+  return isLater ? (
+    <MoveLater
       plan={plan}
+      isSwitch={move === 'switch'}
       subscription={subscription!}
       usage={usage}
       onDone={onDone}
@@ -195,7 +218,8 @@ export function PlanDialog({
   ) : (
     <Pay
       plan={plan}
-      from={move === 'upgrade' ? subscription!.plan : undefined}
+      move={move}
+      current={subscription?.plan}
       billingEmail={billingEmail}
     />
   );

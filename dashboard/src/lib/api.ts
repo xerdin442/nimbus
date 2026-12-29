@@ -467,6 +467,12 @@ export const api = {
         '/dashboard/billing/downgrade',
         { method: 'POST', body: { planId } },
       ),
+    /** From a discontinued plan to its replacement, when the paid period ends. */
+    switchPlan: () =>
+      request<{ pendingPlanId: string; startsAt: string }>(
+        '/dashboard/billing/switch',
+        { method: 'POST' },
+      ),
     cancel: () =>
       request<{ cancelAtPeriodEnd: boolean }>('/dashboard/billing/cancel', {
         method: 'POST',

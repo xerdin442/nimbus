@@ -154,10 +154,12 @@ export interface Subscription {
   /** After a failed payment, live sales stop here. */
   graceEndsAt: string | null;
   startedAt: string;
-  /** Also true while a move to a lower plan is waiting. */
+  /** Also true while a move to another plan is waiting. */
   cancelAtPeriodEnd: boolean;
-  /** The lower plan it moves to when this period ends. */
+  /** The plan it moves to when this period ends. */
   pendingPlanId: string | null;
+  /** Its plan is retired, so it ends instead of renewing. */
+  isDiscontinued: boolean;
 }
 
 export interface TicketUsage {

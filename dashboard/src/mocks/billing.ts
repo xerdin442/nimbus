@@ -157,7 +157,9 @@ const planView = ({
   entitlements,
 });
 
-export type MockSubscription = Omit<Subscription, 'plan'> & { planId: string };
+export type MockSubscription = Omit<Subscription, 'plan' | 'isDiscontinued'> & {
+  planId: string;
+};
 
 export interface MockBilling {
   subscription: MockSubscription | null;
@@ -206,6 +208,8 @@ export const BILLING_SAMPLES = {
   busy: 'Close to the ticket limit',
   past_due: 'Payment failed',
   suspended: 'Live sales off',
+  discontinued: 'Plan discontinued',
+  ended: 'Discontinued plan ended',
   none: 'No plan yet',
 } as const;
 export type BillingSample = keyof typeof BILLING_SAMPLES;
@@ -215,6 +219,23 @@ export const sampleBilling = (
   email: string,
 ): MockBilling => {
   if (sample === 'none') return NO_BILLING;
+  if (sample === 'discontinued' || sample === 'ended') {
+    const old = startOf('plan-basic-first', daysFrom(-20));
+    return {
+      email,
+      checkout: null,
+      ticketsSold: 1_840,
+      subscription:
+        sample === 'ended'
+          ? {
+              ...old,
+              status: 'cancelled',
+              currentPeriodEnd: daysFrom(-1),
+              nextPaymentDate: daysFrom(-1),
+            }
+          : old,
+    };
+  }
   const subscription = startOf('plan-pro-monthly', daysFrom(-12));
   return {
     email,
@@ -242,7 +263,12 @@ const subscriptionOf = ({
 }: MockOrganization): Subscription | null => {
   if (!subscription) return null;
   const { planId, ...rest } = subscription;
-  return { ...rest, plan: planView(planOf(planId)) };
+  const plan = planOf(planId);
+  return {
+    ...rest,
+    plan: planView(plan),
+    isDiscontinued: plan.status === 'retired',
+  };
 };
 
 export const requireLivePlan = (context: SignedInContext) => {
@@ -308,7 +334,10 @@ export const settleBilling = ({ organizations }: MockData) => {
       Date.parse(current.currentPeriodEnd!) <= Date.now()
     ) {
       const end = current.currentPeriodEnd!;
-      if (current.cancelAtPeriodEnd && !current.pendingPlanId) {
+      const isEnding =
+        current.cancelAtPeriodEnd ||
+        planOf(current.planId).status === 'retired';
+      if (isEnding && !current.pendingPlanId) {
         current = { ...current, status: 'cancelled', cancelAtPeriodEnd: false };
       } else {
         const { startedAt } = current;
@@ -450,7 +479,13 @@ export const billingRoutes: Route<SignedInContext>[] = [
         if (isLive(subscription)) {
           throw conflict('subscription_exists', 'You already have a plan');
         }
-      } else if (moveTo(plan, currentOf(organization)) !== 'upgrade') {
+      } else if (
+        moveTo(plan, currentOf(organization)) !== 'upgrade' &&
+        !(
+          subscription?.status === 'past_due' &&
+          moveTo(plan, subscription) === 'switch'
+        )
+      ) {
         throw conflict(
           'not_an_upgrade',
           'Choose a plan above your current one',
@@ -470,12 +505,21 @@ export const billingRoutes: Route<SignedInContext>[] = [
   ],
   [
     'POST',
-    /^\/dashboard\/billing\/downgrade$/,
+    /^\/dashboard\/billing\/(downgrade|switch)$/,
     (context) => {
       const organization = ownBilling(context);
-      const { plan } = chosen(context);
       const current = currentOf(organization);
-      if (moveTo(plan, current) !== 'downgrade') {
+      const isSwitch = context.params[0] === 'switch';
+      const plan = isSwitch
+        ? catalog.find(
+            (other) =>
+              other.status === 'on_sale' && moveTo(other, current) === 'switch',
+          )
+        : chosen(context).plan;
+      if (!plan) {
+        throw conflict('plan_not_available', 'Nothing has replaced it yet');
+      }
+      if (!isSwitch && moveTo(plan, current) !== 'downgrade') {
         throw conflict(
           'not_a_downgrade',
           'Choose a plan below your current one',
@@ -496,7 +540,7 @@ export const billingRoutes: Route<SignedInContext>[] = [
       subscription.pendingPlanId = plan.id;
       subscription.cancelAtPeriodEnd = true;
       return {
-        status: 201,
+        status: isSwitch ? 200 : 201,
         data: { pendingPlanId: plan.id, startsAt: current.nextPaymentDate },
       };
     },
@@ -522,6 +566,9 @@ export const billingRoutes: Route<SignedInContext>[] = [
         subscription?.status !== 'suspended'
       ) {
         throw conflict('subscription_current', 'Your plan is already paid for');
+      }
+      if (planOf(subscription.planId).status === 'retired') {
+        throw conflict('plan_discontinued', 'Choose another plan');
       }
       return checkoutFor(organization, subscription.planId);
     },

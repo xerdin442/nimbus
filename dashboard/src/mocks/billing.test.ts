@@ -98,6 +98,27 @@ describe('mock billing', () => {
     expect((await api.billing.get()).subscription?.status).toBe('active');
   });
 
+  it('switches a discontinued plan at renewal, or lets it end', async () => {
+    await show('discontinued');
+    const old = (await api.billing.get()).subscription!;
+    expect(old).toMatchObject({ status: 'active', isDiscontinued: true });
+    const { startsAt } = await api.billing.switchPlan();
+    expect(startsAt).toBe(old.currentPeriodEnd);
+    vi.setSystemTime(Date.parse(startsAt) + 1000);
+    expect((await api.billing.get()).subscription).toMatchObject({
+      status: 'active',
+      isDiscontinued: false,
+      plan: { id: 'plan-basic-monthly' },
+    });
+    await expect(api.billing.switchPlan()).rejects.toMatchObject(
+      code('plan_not_available'),
+    );
+
+    await show('discontinued');
+    vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60_000);
+    expect((await api.billing.get()).subscription?.status).toBe('cancelled');
+  });
+
   it('is for owners only', async () => {
     await api.auth.login({ email: DEMO_USERS.manager, password: 'anything' });
     await expect(api.billing.get()).rejects.toMatchObject({ status: 403 });

@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   billing_email_taken:
     'Another cinema already uses this billing email. Use a different one.',
   plan_not_available: 'This plan can’t be bought just yet. Try again later.',
+  plan_discontinued: 'This plan has been discontinued. Choose another one.',
   subscription_exists: 'You already have a plan. Reload the page to see it.',
   subscription_not_linked:
     'Paystack is still setting up your plan. Try again in a minute.',

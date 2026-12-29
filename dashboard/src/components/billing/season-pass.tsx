@@ -29,6 +29,7 @@ const statusOf = (
     nextPaymentDate,
     graceEndsAt,
     cancelAtPeriodEnd,
+    isDiscontinued,
   }: Subscription,
   pending: Plan | undefined,
 ): string => {
@@ -43,8 +44,13 @@ const statusOf = (
     case 'cancelled':
       return end ? `Ended ${end}.` : 'This plan has ended.';
   }
-  if (pending) return `Moves to ${planName(pending)} on ${end}.`;
-  if (cancelAtPeriodEnd) return `Ends ${end} and won’t renew.`;
+  if (pending) {
+    return isDiscontinued && planName(pending) === planName(plan)
+      ? `Switches to the current plan on ${end}.`
+      : `Moves to ${planName(pending)} on ${end}.`;
+  }
+  if (cancelAtPeriodEnd || isDiscontinued)
+    return `Ends ${end} and won’t renew.`;
   const price = priceOf(plan);
   return nextPaymentDate
     ? `Renews ${formatDay(nextPaymentDate)}${price ? ` for ${price}` : ''}.`
