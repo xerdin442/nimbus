@@ -660,18 +660,19 @@ describe('Billing (e2e)', () => {
 
     const paid = await dash('post', '/billing/pay-now', session).expect(200);
     expect(paid.body.data.authorizationUrl).toContain('checkout.paystack.com');
-    expect(paystack.disabledSubscriptions).toContainEqual({
+    const { reference } = paid.body.data as { reference: string };
+    expect(paystack.transactions.get(reference)!.channels).toEqual(['card']);
+
+    // Nothing is cancelled until it is paid, so leaving checkout and coming back works.
+    const old = {
       code: active.provider.subscriptionCode,
       token: active.provider.emailToken,
-    });
+    };
+    expect(paystack.disabledSubscriptions).not.toContainEqual(old);
+    await dash('post', '/billing/pay-now', session).expect(200);
 
     await billingWebhook(
-      chargeEvent(
-        active.checkout,
-        active.provider,
-        session.orgId,
-        paid.body.data.reference as string,
-      ),
+      chargeEvent(active.checkout, active.provider, session.orgId, reference),
     ).expect(200);
 
     await eventually(async () => {
@@ -679,6 +680,62 @@ describe('Billing (e2e)', () => {
       expect(overview.body.data.subscription.status).toBe('active');
       expect(overview.body.data.entitlements['locations.max']).toBe(10);
     });
+    expect(paystack.disabledSubscriptions).toContainEqual(old);
+  });
+
+  it('tells each cinema on the list that its card is expiring', async () => {
+    const cinemas: Awaited<ReturnType<typeof activate>>[] = [];
+    for (let i = 0; i < 2; i++) {
+      cinemas.push(await activate(await signup(), 'basic_monthly'));
+    }
+    const replacedCode = `sub_old_${seq()}`;
+    const listed = (expiry: string) => ({
+      event: 'subscription.expiring_cards',
+      data: [
+        ...cinemas.map(({ checkout, provider }) => ({
+          expiry_date: expiry,
+          subscription: { subscription_code: provider.subscriptionCode },
+          customer: {
+            email: checkout.email,
+            customer_code: provider.customerCode,
+          },
+        })),
+        // Replaced since, so its card no longer matters.
+        {
+          expiry_date: expiry,
+          subscription: { subscription_code: replacedCode },
+          customer: {
+            email: cinemas[0].checkout.email,
+            customer_code: cinemas[0].provider.customerCode,
+          },
+        },
+      ],
+    });
+    const warnings = () =>
+      cinemas.map(
+        ({ checkout }) =>
+          sentTo(checkout.email).filter(({ text }) =>
+            text.includes('about to expire'),
+          ).length,
+      );
+    const isDone = async (count: number) => {
+      const { rows } = await ctx.ownerPool.query<{ done: number }>(
+        `select count(*)::int as done from billing_events
+         where event_type = 'subscription.expiring_cards'
+           and processed_at is not null`,
+      );
+      expect(rows[0].done).toBe(count);
+    };
+
+    // Resent by Paystack: still one email each.
+    await billingWebhook(listed('12/2026')).expect(200);
+    await billingWebhook(listed('12/2026')).expect(200);
+    await eventually(() => isDone(3));
+    expect(warnings()).toEqual([1, 1]);
+
+    await billingWebhook(listed('06/2029')).expect(200);
+    await eventually(() => isDone(6));
+    expect(warnings()).toEqual([2, 2]);
   });
 
   it('upgrades to a higher plan and disables the superseded subscription', async () => {

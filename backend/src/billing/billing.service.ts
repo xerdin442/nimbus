@@ -261,7 +261,7 @@ export class BillingService {
       throw new CodedException(
         HttpStatus.BAD_REQUEST,
         'billing_email_required',
-        'Add a billing email before making paymet',
+        'Add a billing email before making a payment',
       );
     }
     if (!subscription.plan.planCode) {
@@ -272,16 +272,7 @@ export class BillingService {
       );
     }
 
-    if (
-      subscription.providerSubscriptionCode &&
-      subscription.providerEmailToken
-    ) {
-      await this.billingClient.disableSubscription(
-        subscription.providerSubscriptionCode,
-        subscription.providerEmailToken,
-      );
-    }
-
+    // The old subscription is cancelled once this is paid, so checkout can be left and reopened.
     const reference = `${BILLING_REFERENCE_PREFIX}${randomAlphanumeric(24)}`;
     return this.billingClient.initialize({
       email: org.billingEmail,
