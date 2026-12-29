@@ -47,6 +47,8 @@ export class PaystackBillingClient {
           plan: input.planCode,
           reference: input.reference,
           callback_url: input.callbackUrl,
+          // Other channels would take one payment without starting a subscription.
+          channels: ['card'],
           metadata: JSON.stringify(input.metadata),
         },
       },

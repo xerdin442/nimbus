@@ -54,6 +54,7 @@ export interface FakeTransaction {
   amount: number;
   currency: string;
   plan?: string;
+  channels?: string[];
   callbackUrl: string;
   metadata: Record<string, unknown>;
 }
@@ -123,6 +124,7 @@ const paystackResponse = async (
       amount: body.amount as number,
       currency: body.currency as string,
       plan: body.plan as string | undefined,
+      channels: body.channels as string[] | undefined,
       callbackUrl: body.callback_url as string,
       metadata: JSON.parse(body.metadata as string) as Record<string, unknown>,
     });
