@@ -14,11 +14,12 @@ import {
 } from 'class-validator';
 import type { PlanTier } from '@src/db/schema/types';
 import type { Entitlements, PlanStatus } from '@src/common/types';
+import { PAYSTACK_PLAN_CODE } from '@src/common/util';
 
 const LIMIT_MAX = 10_000_000;
 
 export class PlanCodeDto {
-  @Matches(/^PLN_\w{1,60}$/, {
+  @Matches(PAYSTACK_PLAN_CODE, {
     message: 'planCode must be a Paystack plan code, such as PLN_abc123',
   })
   planCode: string;
@@ -105,7 +106,7 @@ export class CreatePlanDto extends PlanCodeDto {
 
 export class UpdatePlanDto {
   @ValidateIf((_, value) => value !== undefined)
-  @Matches(/^PLN_\w{1,60}$/, {
+  @Matches(PAYSTACK_PLAN_CODE, {
     message: 'planCode must be a Paystack plan code, such as PLN_abc123',
   })
   planCode?: string;
