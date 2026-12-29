@@ -178,7 +178,9 @@ function Overview({ overview }: { overview: BillingOverview }) {
           {!payment &&
             subscription.isDiscontinued &&
             !subscription.pendingPlanId && <Discontinued overview={overview} />}
-          <PassActions subscription={subscription} />
+          {!replacementOf(overview) && (
+            <PassActions subscription={subscription} />
+          )}
         </div>
       ) : (
         !payment && (
