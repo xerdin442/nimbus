@@ -82,13 +82,18 @@ export class BillingService {
       org = await this.organizations.setBillingEmail(orgId, input.billingEmail);
     }
 
+    const previous = await this.subscriptions.getLatest(orgId);
     const reference = `${BILLING_REFERENCE_PREFIX}${randomAlphanumeric(24)}`;
     return this.billingClient.initialize({
       email: org.billingEmail!,
       planCode: plan.planCode,
       reference,
       callbackUrl: this.callbackUrl(reference),
-      metadata: { orgId, planId: plan.id },
+      metadata: {
+        orgId,
+        planId: plan.id,
+        replaces: previous?.providerSubscriptionCode ?? undefined,
+      },
     });
   }
 
@@ -128,7 +133,12 @@ export class BillingService {
       planCode: plan.planCode,
       reference,
       callbackUrl: this.callbackUrl(reference),
-      metadata: { orgId, planId: plan.id, subscriptionId: current.id },
+      metadata: {
+        orgId,
+        planId: plan.id,
+        subscriptionId: current.id,
+        replaces: current.providerSubscriptionCode ?? undefined,
+      },
     });
   }
 
@@ -282,6 +292,7 @@ export class BillingService {
         orgId,
         planId: subscription.planId,
         subscriptionId: subscription.id,
+        replaces: subscription.providerSubscriptionCode ?? undefined,
       },
     });
   }

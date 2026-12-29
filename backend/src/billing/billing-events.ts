@@ -5,6 +5,7 @@ export interface PaystackBillingEventData {
   amount?: number;
   currency?: string;
   created_at?: string;
+  createdAt?: string;
   paid_at?: string | null;
   next_payment_date?: string | null;
   subscription_code?: string;
@@ -30,6 +31,8 @@ export interface PaystackBillingEventData {
     orgId?: string;
     planId?: string;
     subscriptionId?: string;
+    /** The Paystack subscription this checkout takes over from. */
+    replaces?: string;
   };
 }
 
