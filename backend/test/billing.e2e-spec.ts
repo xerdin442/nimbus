@@ -3,7 +3,9 @@ import { SubscriptionsService } from '@src/billing/subscriptions.service';
 import { BillingWebhooksService } from '@src/billing/billing-webhooks.service';
 import { BASIC_ENTITLEMENTS } from '@src/entitlements/entitlements.constants';
 import { DAY_MS } from '@src/common/util';
+import { RetiredPlansService } from '@src/billing/retired-plans.service';
 import { eventually, useE2eApp } from './utils/e2e-app';
+import { resetPlans } from './utils/test-db';
 
 describe('Billing (e2e)', () => {
   const {
@@ -742,6 +744,244 @@ describe('Billing (e2e)', () => {
       const after = await dash('get', '/billing', session).expect(200);
       expect(after.body.data.subscription.plan.key).toBe('basic_monthly');
       expect(after.body.data.subscription.pendingPlanId).toBeNull();
+    });
+  });
+
+  describe('on a discontinued plan', () => {
+    const run = () => ctx.app.get(RetiredPlansService).run();
+    const subjects = (email: string) =>
+      sentTo(email).map(({ subject }) => subject);
+    const discontinued = (email: string) =>
+      sentTo(email).filter(({ text }) => text.includes('discontinued'));
+
+    /** Retires Basic monthly, and puts another in its place. */
+    const retire = async (replace = true, minutesAgo = 60) => {
+      await ctx.ownerPool.query(
+        `update plans set is_public = false, is_active = false,
+           retired_at = now() - $1 * interval '1 minute' where key = 'basic_monthly'`,
+        [minutesAgo],
+      );
+      if (!replace) return null;
+      const { rows } = await ctx.ownerPool.query<{ id: string }>(
+        `insert into plans (key, plan_code, name, tier, interval, entitlements, amount, currency)
+         select 'basic_monthly_v2', 'PLN_basic_v2', 'Basic v2', tier, interval, entitlements, 8000000, 'NGN'
+         from plans where key = 'basic_monthly' returning id`,
+      );
+      return rows[0].id;
+    };
+    const renewsIn = (orgId: string, days: number) =>
+      ctx.ownerPool.query(
+        `update subscriptions set next_payment_date = now() + $2 * interval '1 day',
+           current_period_end = now() + $2 * interval '1 day' where organization_id = $1`,
+        [orgId, days],
+      );
+    const setStatus = (orgId: string, status: string) =>
+      ctx.ownerPool.query(
+        `update subscriptions set status = $2, grace_ends_at = now() + interval '5 days'
+         where organization_id = $1`,
+        [orgId, status],
+      );
+    const overview = async (session: { accessToken: string }) =>
+      (await dash('get', '/billing', session).expect(200)).body.data;
+    const isDisabled = (code: string) =>
+      paystack.disabledSubscriptions.some((s) => s.code === code);
+
+    afterEach(async () => {
+      await ctx.ownerPool.query('truncate table subscriptions cascade');
+      await resetPlans(ctx.ownerPool);
+    });
+
+    it('tells the billing email once, reminds it, then cancels before renewal', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      await retire();
+
+      await run();
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(1);
+      expect(discontinued(checkout.email)[0].text).toContain(
+        'Switch to the current plan, ₦80,000 a month,',
+      );
+      expect((await overview(session)).subscription.isDiscontinued).toBe(true);
+
+      await renewsIn(session.orgId, 2.5);
+      // The first email went out before the last three days began.
+      await ctx.ownerPool.query(
+        `update subscriptions set discontinued_email_at = now() - interval '20 days'
+         where organization_id = $1`,
+        [session.orgId],
+      );
+      await ctx.ownerPool.query(
+        `update plans set retired_at = now() - interval '21 days' where key = 'basic_monthly'`,
+      );
+      await run();
+      await run();
+      expect(
+        subjects(checkout.email).filter((s) => s.includes('plan ends soon')),
+      ).toHaveLength(1);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+
+      await renewsIn(session.orgId, 0.9);
+      await run();
+      await run();
+      expect(
+        paystack.disabledSubscriptions.filter(
+          (s) => s.code === provider.subscriptionCode,
+        ),
+      ).toEqual([
+        { code: provider.subscriptionCode, token: provider.emailToken },
+      ]);
+      // It works until the time that was paid for runs out.
+      expect((await overview(session)).subscription).toMatchObject({
+        status: 'active',
+        cancelAtPeriodEnd: true,
+      });
+
+      const event = providerPayload(checkout, provider, session.orgId);
+      await billingWebhook({
+        event: 'subscription.not_renew',
+        data: { ...event, id: `not_renew_${seq()}` },
+      }).expect(200);
+      await billingWebhook({
+        event: 'subscription.disable',
+        data: { ...event, id: `disable_${seq()}` },
+      }).expect(200);
+      await eventually(async () => {
+        expect(subjects(checkout.email).at(-1)).toContain('Live sales are off');
+        expect((await overview(session)).subscription.status).toBe('cancelled');
+      });
+      expect(subjects(checkout.email).join()).not.toMatch(/will end|cancelled/);
+    });
+
+    it('waits before telling anyone, and leaves hidden plans to renew', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      await renewsIn(session.orgId, 0.5);
+
+      await retire(false, 5);
+      await run();
+      await ctx.ownerPool.query(
+        `update plans set is_active = true, retired_at = null where key = 'basic_monthly'`,
+      );
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(0);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+      expect((await overview(session)).subscription.isDiscontinued).toBe(false);
+    });
+
+    it('switches at renewal on the same card, and is left alone after that', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      const early = await dash('post', '/billing/switch', session).expect(409);
+      expect(early.body.error.code).toBe('plan_not_discontinued');
+
+      await retire(false);
+      const none = await dash('post', '/billing/switch', session).expect(409);
+      expect(none.body.error.code).toBe('plan_not_available');
+      await run();
+      expect(discontinued(checkout.email)[0].text).toContain('See plans');
+
+      const replacementId = await retire();
+      const { body } = await dash('post', '/billing/switch', session).expect(
+        200,
+      );
+      expect(body.data.pendingPlanId).toBe(replacementId);
+      expect(paystack.scheduledSubscriptions).toContainEqual({
+        customer: provider.customerCode,
+        plan: 'PLN_basic_v2',
+        authorization: provider.authorizationCode,
+        startDate: body.data.startsAt as string,
+      });
+      expect(isDisabled(provider.subscriptionCode)).toBe(true);
+      const again = await dash('post', '/billing/switch', session).expect(409);
+      expect(again.body.error.code).toBe('plan_change_pending');
+
+      const sent = sentTo(checkout.email).length;
+      await renewsIn(session.orgId, 0.5);
+      await run();
+      expect(sentTo(checkout.email)).toHaveLength(sent);
+
+      await billingWebhook({
+        event: 'subscription.create',
+        data: {
+          ...providerPayload(checkout, provider, session.orgId),
+          metadata: undefined,
+          id: `subevt_${seq()}`,
+          plan: { plan_code: 'PLN_basic_v2' },
+          subscription_code: `sub_v2_${seq()}`,
+          status: 'active',
+          next_payment_date: futureDate().toISOString(),
+        },
+      }).expect(200);
+      await eventually(async () => {
+        const { subscription } = await overview(session);
+        expect(subscription).toMatchObject({
+          isDiscontinued: false,
+          pendingPlanId: null,
+          plan: { id: replacementId },
+        });
+      });
+    });
+
+    it('can still be switched once cancelled in Paystack', async () => {
+      const session = await signup();
+      const { provider } = await activate(session, 'basic_monthly');
+      await retire();
+      await renewsIn(session.orgId, 0.5);
+      await run();
+      await dash('post', '/billing/switch', session).expect(200);
+      expect(
+        paystack.disabledSubscriptions.filter(
+          (s) => s.code === provider.subscriptionCode,
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('pays for the replacement, not the old plan, after a missed payment', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      const planId = await retire();
+      await setStatus(session.orgId, 'past_due');
+
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(1);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+      const refused = await dash('post', '/billing/pay-now', session).expect(
+        409,
+      );
+      expect(refused.body.error.code).toBe('plan_discontinued');
+      const unpaid = await dash('post', '/billing/switch', session).expect(409);
+      expect(unpaid.body.error.code).toBe('subscription_unpaid');
+      const paid = await dash('post', '/billing/upgrade', session)
+        .send({ planId })
+        .expect(201);
+      expect(
+        paystack.transactions.get(paid.body.data.reference as string)!.plan,
+      ).toBe('PLN_basic_v2');
+
+      await setStatus(session.orgId, 'suspended');
+      await run();
+      expect(isDisabled(provider.subscriptionCode)).toBe(true);
+      expect(discontinued(checkout.email)).toHaveLength(1);
+    });
+
+    it('carries on when one cinema fails, and tries it again', async () => {
+      const [first, second] = [await signup(), await signup()];
+      const a = await activate(first, 'basic_monthly');
+      const b = await activate(second, 'basic_monthly');
+      await retire();
+      ctx.platformMail.mockRejectedValueOnce(new Error('Resend is down'));
+
+      await run();
+      expect(
+        discontinued(a.checkout.email).length +
+          discontinued(b.checkout.email).length,
+      ).toBe(2); // Counts the failed attempt.
+      await run();
+      expect(
+        discontinued(a.checkout.email).length +
+          discontinued(b.checkout.email).length,
+      ).toBe(3);
     });
   });
 

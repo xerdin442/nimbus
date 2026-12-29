@@ -27,6 +27,8 @@ export const DELIVER_JOB = 'deliver';
 export const BILLING_QUEUE = 'billing';
 /** Daily: refreshes local plan prices/intervals from Paystack. */
 export const SYNC_PLANS_JOB = 'sync-plans';
+/** Every 15 minutes: emails cinemas on retired plans, and cancels before they renew. */
+export const RETIRED_PLANS_JOB = 'retired-plans';
 /** Handles one stored billing webhook (jobId `billing-event-<eventId>`). */
 export const PROCESS_BILLING_EVENT_JOB = 'process-billing-event';
 /** Suspends a past-due subscription when its grace period ends (jobId `suspend-<id>-<graceEndsAt>`). */

@@ -53,6 +53,13 @@ export class BillingController {
     return this.billing.downgrade(membership.orgId, dto);
   }
 
+  /** From a discontinued plan to the one that replaced it, at renewal. */
+  @Post('switch')
+  @HttpCode(HttpStatus.OK)
+  switchPlan(@CurrentMembership() membership: MembershipContext) {
+    return this.billing.switchPlan(membership.orgId);
+  }
+
   @Post('cancel')
   @HttpCode(HttpStatus.OK)
   cancel(@CurrentMembership() membership: MembershipContext) {

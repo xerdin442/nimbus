@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import { organizations, plans, subscriptions } from '@src/db/schema';
-import type { Organization, Plan } from '@src/db/schema/types';
+import type { NewSubscription, Organization, Plan } from '@src/db/schema/types';
 import { CodedException } from '@src/common/errors';
 import { Secrets } from '@src/common/secrets';
 import type {
@@ -101,7 +101,12 @@ export class BillingService {
     const current = await this.activeSubscription(orgId);
     const plan = await this.plan(input.planId);
 
-    if (this.planRank(plan) <= this.planRank(current.plan)) {
+    // An unpaid discontinued plan has no renewal to switch at, so its replacement is paid for now.
+    const isReplacement =
+      !current.plan.isActive &&
+      current.status === 'past_due' &&
+      this.planRank(plan) === this.planRank(current.plan);
+    if (!isReplacement && this.planRank(plan) <= this.planRank(current.plan)) {
       throw new CodedException(
         HttpStatus.CONFLICT,
         'not_an_upgrade',
@@ -145,63 +150,40 @@ export class BillingService {
         'Choose a plan below your current one; use upgrade for a higher plan',
       );
     }
-    if (current.pendingPlanId) {
+    return this.scheduleChange(orgId, current, plan);
+  }
+
+  /**
+   * Moves a cinema off a discontinued plan at its next renewal, on the card it already pays with.
+   * The billing email, card and plan all come from here, so the request carries none of them.
+   */
+  async switchPlan(
+    orgId: string,
+  ): Promise<{ pendingPlanId: string; startsAt: Date }> {
+    const current = await this.activeSubscription(orgId);
+    if (current.plan.isActive) {
       throw new CodedException(
         HttpStatus.CONFLICT,
-        'plan_change_pending',
-        'A plan change is already scheduled for this subscription',
+        'plan_not_discontinued',
+        'This plan has not been discontinued',
       );
     }
-    if (!plan.planCode) {
+    if (current.status !== 'active') {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'subscription_unpaid',
+        'Pay for the new plan now instead',
+      );
+    }
+    const plan = await this.subscriptions.replacementFor(current.plan);
+    if (!plan) {
       throw new CodedException(
         HttpStatus.CONFLICT,
         'plan_not_available',
-        'This plan is not connected to Paystack yet',
+        'Nothing has replaced this plan yet',
       );
     }
-    if (
-      !current.providerCustomerCode ||
-      !current.providerSubscriptionCode ||
-      !current.providerEmailToken
-    ) {
-      throw new CodedException(
-        HttpStatus.CONFLICT,
-        'subscription_not_linked',
-        'Paystack has not linked this subscription yet',
-      );
-    }
-
-    const startsAt = current.nextPaymentDate ?? current.currentPeriodEnd;
-    if (!startsAt) {
-      throw new CodedException(
-        HttpStatus.CONFLICT,
-        'subscription_not_downgradable',
-        'This subscription has no upcoming renewal to switch at',
-      );
-    }
-
-    await this.assertDowngradeFits(orgId, plan);
-
-    await this.billingClient.disableSubscription(
-      current.providerSubscriptionCode,
-      current.providerEmailToken,
-    );
-    await this.billingClient.createSubscription({
-      customer: current.providerCustomerCode,
-      planCode: plan.planCode,
-      authorization: current.authorizationCode,
-      startDate: startsAt,
-    });
-
-    await this.db.withTenant({ orgId, livemode: true }, (tx) =>
-      tx
-        .update(subscriptions)
-        .set({ pendingPlanId: plan.id, cancelAtPeriodEnd: true })
-        .where(eq(subscriptions.id, current.id)),
-    );
-    await this.clearCaches(orgId);
-
-    return { pendingPlanId: plan.id, startsAt };
+    return this.scheduleChange(orgId, current, plan);
   }
 
   async cancel(orgId: string): Promise<{ cancelAtPeriodEnd: boolean }> {
@@ -253,6 +235,14 @@ export class BillingService {
         HttpStatus.CONFLICT,
         'subscription_current',
         'This subscription does not need a payment',
+      );
+    }
+
+    if (!subscription.plan.isActive) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'plan_discontinued',
+        'This plan has been discontinued; choose another one',
       );
     }
 
@@ -310,6 +300,83 @@ export class BillingService {
     await this.billingClient.sendManageEmail(
       subscription.providerSubscriptionCode!,
     );
+  }
+
+  /** Ends the current plan at its renewal date and starts `plan` then, on the same card. */
+  private async scheduleChange(
+    orgId: string,
+    current: CurrentSubscription,
+    plan: Plan,
+  ): Promise<{ pendingPlanId: string; startsAt: Date }> {
+    if (current.pendingPlanId) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'plan_change_pending',
+        'A plan change is already scheduled for this subscription',
+      );
+    }
+    if (!plan.planCode) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'plan_not_available',
+        'This plan is not connected to Paystack yet',
+      );
+    }
+    if (
+      !current.providerCustomerCode ||
+      !current.providerSubscriptionCode ||
+      !current.providerEmailToken
+    ) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'subscription_not_linked',
+        'Paystack has not linked this subscription yet',
+      );
+    }
+
+    const startsAt = current.nextPaymentDate ?? current.currentPeriodEnd;
+    if (!startsAt) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'subscription_not_downgradable',
+        'This subscription has no upcoming renewal to switch at',
+      );
+    }
+
+    await this.assertDowngradeFits(orgId, plan);
+
+    const save = (values: Partial<NewSubscription>) =>
+      this.db.withTenant({ orgId, livemode: true }, (tx) =>
+        tx
+          .update(subscriptions)
+          .set(values)
+          .where(eq(subscriptions.id, current.id)),
+      );
+
+    // Paystack refuses to cancel a subscription twice.
+    if (!current.cancelAtPeriodEnd) {
+      await this.billingClient.disableSubscription(
+        current.providerSubscriptionCode,
+        current.providerEmailToken,
+      );
+    }
+    // Saved first: Paystack's subscription.create can arrive before its response is handled.
+    await save({ pendingPlanId: plan.id, cancelAtPeriodEnd: true });
+    try {
+      await this.billingClient.createSubscription({
+        customer: current.providerCustomerCode,
+        planCode: plan.planCode,
+        authorization: current.authorizationCode,
+        startDate: startsAt,
+      });
+    } catch (error) {
+      await save({ pendingPlanId: null });
+      throw error;
+    } finally {
+      await this.clearCaches(orgId);
+    }
+
+    return { pendingPlanId: plan.id, startsAt };
   }
 
   private async activeSubscription(

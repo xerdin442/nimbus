@@ -33,6 +33,7 @@ import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import {
   cardExpiringEmail,
   paymentFailedEmail,
+  planDiscontinuedEndedEmail,
   renewalReminderEmail,
   subscriptionActiveEmail,
   subscriptionCancellationScheduledEmail,
@@ -502,8 +503,9 @@ export class BillingWebhooksService {
         .where(eq(subscriptions.id, existing.id)),
     );
 
-    if (existing.status === 'active') {
-      const plan = await this.planById(existing.planId);
+    const plan = await this.planById(existing.planId);
+    // Retired plans end instead of renewing.
+    if (existing.status === 'active' && plan?.isActive) {
       await this.notify(orgId, (org) =>
         renewalReminderEmail({
           orgName: org.name,
@@ -588,6 +590,8 @@ export class BillingWebhooksService {
     );
 
     const plan = await this.planById(existing.planId);
+    // RetiredPlansService has already told them when it ends.
+    if (plan && !plan.isActive) return;
     await this.notify(orgId, (org) =>
       subscriptionCancellationScheduledEmail({
         orgName: org.name,
@@ -620,6 +624,18 @@ export class BillingWebhooksService {
     );
 
     const plan = await this.planById(existing.planId);
+    if (plan && !plan.isActive) {
+      const replacement = await this.subscriptions.replacementFor(plan);
+      await this.notify(orgId, (org) =>
+        planDiscontinuedEndedEmail({
+          orgName: org.name,
+          plan,
+          replacement,
+          billingUrl: this.billingUrl(),
+        }),
+      );
+      return;
+    }
     await this.notify(orgId, (org) =>
       subscriptionCancelledEmail({
         orgName: org.name,

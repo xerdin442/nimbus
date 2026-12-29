@@ -3,6 +3,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { RedisClientType } from 'redis';
 import { DbService } from '@src/db/db.service';
 import { plans, subscriptions } from '@src/db/schema';
+import type { Plan } from '@src/db/schema/types';
 import { REDIS_CLIENT } from '@src/common/cache';
 import {
   ACTIVE_SUBSCRIPTION_STATUSES,
@@ -64,6 +65,25 @@ export class SubscriptionsService {
 
       return row ? { ...row.subscription, plan: row.plan } : null;
     });
+  }
+
+  /** The plan on sale in place of a retired one, if there is one yet. */
+  async replacementFor({
+    tier,
+    interval,
+  }: Pick<Plan, 'tier' | 'interval'>): Promise<Plan | null> {
+    const [plan] = await this.db.client
+      .select()
+      .from(plans)
+      .where(
+        and(
+          eq(plans.tier, tier),
+          eq(plans.interval, interval),
+          eq(plans.isPublic, true),
+          eq(plans.isActive, true),
+        ),
+      );
+    return plan ?? null;
   }
 
   async clear(orgId: string): Promise<void> {

@@ -483,6 +483,8 @@ export type SubscriptionView = Pick<
   | 'pendingPlanId'
 > & {
   plan: PlanView;
+  /** Its plan is retired, so it ends instead of renewing. */
+  isDiscontinued: boolean;
 };
 
 export const ACTIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due'] as const;
