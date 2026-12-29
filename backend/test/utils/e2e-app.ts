@@ -75,6 +75,8 @@ export interface FakePaystack {
   verifyStatus: Map<string, string>;
   refunds: { secretKey: string; reference: string }[];
   disabledSubscriptions: { code: string; token: string }[];
+  /** Paystack can't cancel subscriptions right now (HTTP 503). */
+  disableDown: boolean;
   manageEmails: string[];
   scheduledSubscriptions: {
     customer: string;
@@ -194,11 +196,18 @@ const paystackResponse = async (
   }
 
   if (method === 'POST' && url.pathname === '/subscription/disable') {
+    if (paystack.disableDown) return json(503, { status: false });
+    if (paystack.disabledSubscriptions.some(({ code }) => code === body.code)) {
+      return json(404, { status: false, message: 'Subscription not found' });
+    }
     paystack.disabledSubscriptions.push({
       code: body.code as string,
       token: body.token as string,
     });
-    return json(200, { status: true, data: { status: 'success' } });
+    return json(200, {
+      status: true,
+      message: 'Subscription disabled successfully',
+    });
   }
 
   const manage = /^\/subscription\/([^/]+)\/manage\/(link|email)$/.exec(
@@ -418,6 +427,7 @@ export function useE2eApp() {
     verifyStatus: new Map(),
     refunds: [],
     disabledSubscriptions: [],
+    disableDown: false,
     manageEmails: [],
     scheduledSubscriptions: [],
     revokedKeys: new Set(),

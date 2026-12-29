@@ -62,7 +62,7 @@ export class PaystackBillingClient {
     subscriptionCode: string,
     emailToken: string,
   ): Promise<void> {
-    await this.request<unknown>('/subscription/disable', {
+    await this.send('/subscription/disable', {
       method: 'POST',
       body: { code: subscriptionCode, token: emailToken },
     });
@@ -96,7 +96,7 @@ export class PaystackBillingClient {
   }
 
   async sendManageEmail(subscriptionCode: string): Promise<void> {
-    await this.request<unknown>(
+    await this.send(
       `/subscription/${encodeURIComponent(subscriptionCode)}/manage/email`,
       { method: 'POST' },
     );
@@ -121,6 +121,21 @@ export class PaystackBillingClient {
     path: string,
     init: { method: string; body?: Record<string, unknown> },
   ): Promise<T> {
+    const { data, message } = await this.send<T>(path, init);
+    if (!data) {
+      throw new PaymentProviderError(
+        'rejected',
+        message ?? 'Paystack returned no data',
+      );
+    }
+    return data;
+  }
+
+  /** For calls that Paystack answers with a message alone, such as cancelling a subscription. */
+  private async send<T>(
+    path: string,
+    init: { method: string; body?: Record<string, unknown> },
+  ): Promise<PaystackEnvelope<T>> {
     const secretKey = Secrets.PAYSTACK_BILLING_SECRET_KEY;
     if (!secretKey) {
       throw new PaymentProviderError(
@@ -162,10 +177,10 @@ export class PaystackBillingClient {
     if (response.status === 429 || response.status >= 500) {
       throw new PaymentProviderError('unavailable', message);
     }
-    if (!response.ok || envelope.status === false || !envelope.data) {
+    if (!response.ok || !envelope.status) {
       throw new PaymentProviderError('rejected', message);
     }
 
-    return envelope.data;
+    return envelope;
   }
 }
