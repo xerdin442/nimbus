@@ -16,6 +16,7 @@ import type {
   OrgSettings,
   PaymentConfig,
   Plan,
+  BillingEvent,
   PlatformAdmin,
   Refund,
   RefundReason,
@@ -559,6 +560,22 @@ export type PlatformCinemaView = PlatformCinema & {
     EntitlementOverride,
     'key' | 'value' | 'reason' | 'setBy' | 'updatedAt'
   >[];
+};
+
+/** A message from Paystack about a subscription that Nimbus couldn't use. */
+export type PlatformPaymentView = Pick<
+  BillingEvent,
+  'id' | 'eventType' | 'planCode' | 'subscriptionCode' | 'error' | 'createdAt'
+> & {
+  /** Null when Nimbus couldn't tell whose it is. */
+  cinema: PlatformCinema | null;
+  /** Null when no plan in Nimbus has the code. */
+  planName: string | null;
+  customerEmail: string | null;
+  /** Minor units. */
+  amount: number | null;
+  currency: string | null;
+  reference: string | null;
 };
 
 export type PlatformLogDetails = {

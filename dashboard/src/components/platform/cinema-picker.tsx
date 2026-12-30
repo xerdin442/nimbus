@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { usePlatformCinemas } from '@/hooks/use-platform';
 import { errorMessage } from '@/lib/errors';
-import type { PlatformCinema } from '@/lib/types';
+import type { PlatformCinemaSummary } from '@/lib/types';
 
 const TYPING_MS = 250;
 
@@ -15,8 +15,8 @@ export function CinemaPicker({
   onChange,
   ...props
 }: {
-  value: PlatformCinema | null;
-  onChange: (cinema: PlatformCinema | null) => void;
+  value: PlatformCinemaSummary | null;
+  onChange: (cinema: PlatformCinemaSummary | null) => void;
 } & React.AriaAttributes & { id?: string }) {
   const [text, setText] = useState(value?.name ?? '');
   const [search, setSearch] = useState(text);
@@ -35,10 +35,11 @@ export function CinemaPicker({
       onValueChange={onChange}
       inputValue={text}
       onInputValueChange={setText}
-      itemToStringLabel={({ name }: PlatformCinema) => name}
-      isItemEqualToValue={(a: PlatformCinema, b: PlatformCinema) =>
-        a.id === b.id
-      }
+      itemToStringLabel={({ name }: PlatformCinemaSummary) => name}
+      isItemEqualToValue={(
+        a: PlatformCinemaSummary,
+        b: PlatformCinemaSummary,
+      ) => a.id === b.id}
       autoHighlight
     >
       <Combobox.Input
@@ -56,7 +57,7 @@ export function CinemaPicker({
                   : 'No cinema has this name'}
             </Combobox.Empty>
             <Combobox.List>
-              {(cinema: PlatformCinema) => (
+              {(cinema: PlatformCinemaSummary) => (
                 <Combobox.Item
                   key={cinema.id}
                   value={cinema}

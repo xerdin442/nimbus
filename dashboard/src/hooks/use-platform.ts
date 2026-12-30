@@ -84,6 +84,15 @@ export const usePlatformCinema = (id: string) =>
     queryFn: () => platformApi.cinema(id),
   });
 
+export const usePlatformPayments = () =>
+  useInfiniteQuery({
+    queryKey: [...DATA_KEY, 'payments'],
+    queryFn: ({ pageParam }) => platformApi.payments(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) =>
+      meta.hasNextPage ? meta.page + 1 : undefined,
+  });
+
 export const usePlatformLogs = () =>
   useInfiniteQuery({
     queryKey: [...DATA_KEY, 'logs'],
@@ -93,7 +102,7 @@ export const usePlatformLogs = () =>
       meta.hasNextPage ? meta.page + 1 : undefined,
   });
 
-/** A change to the admins, plans or cinemas. The lists and the activity all reload. */
+/** A change to the admins, plans, cinemas or payments. The lists and the activity all reload. */
 export const usePlatformChange = <I, T>(
   change: (input: I) => Promise<T>,
   onDone: (result: T, input: I) => void,
@@ -105,5 +114,10 @@ export const usePlatformChange = <I, T>(
       await queryClient.invalidateQueries({ queryKey: DATA_KEY });
       onDone(result, input);
     },
+    // Someone else may have dealt with it first, or the reason it fails may be new.
+    onError: () =>
+      void queryClient.invalidateQueries({
+        queryKey: [...DATA_KEY, 'payments'],
+      }),
   });
 };

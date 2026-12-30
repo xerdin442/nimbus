@@ -1,4 +1,4 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
 import type {
   ProcessBillingEventJob,
@@ -46,5 +46,12 @@ export class BillingProcessor extends WorkerHost {
         break;
       }
     }
+  }
+
+  /** Runs after every failed try. Only the last one sets `finishedOn`. */
+  @OnWorkerEvent('failed')
+  async onFailed(job?: Job<ProcessBillingEventJob>): Promise<void> {
+    if (job?.name !== PROCESS_BILLING_EVENT_JOB || !job.finishedOn) return;
+    await this.webhooks.giveUp(job.data.eventId);
   }
 }

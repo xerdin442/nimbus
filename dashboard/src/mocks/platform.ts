@@ -1,6 +1,7 @@
-import type { PlatformAdmin, PlatformLog } from '@/lib/types';
+import type { PlatformAdmin, PlatformLog, PlatformPayment } from '@/lib/types';
 import { seedPlans } from './billing';
 import { FESTIVAL, type MockCinema, seedCinemas } from './cinemas';
+import { seedPayments } from './payments-waiting';
 import {
   type Context,
   id,
@@ -32,6 +33,8 @@ export interface MockPlatform {
   session: { adminId: string; expiresAt: string } | null;
   /** Made-up ones, besides those signed up in the demo. */
   cinemas: MockCinema[];
+  /** Newest first. */
+  payments: PlatformPayment[];
 }
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -115,6 +118,7 @@ export const seedPlatform = (): MockPlatform => {
     tries: {},
     session: null,
     cinemas: seedCinemas(superAdmin),
+    payments: seedPayments(),
   };
 };
 

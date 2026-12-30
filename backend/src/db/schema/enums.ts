@@ -165,4 +165,7 @@ export const platformActionEnum = pgEnum('platform_action', [
   'plan.restored',
   'cinema.limits_changed',
   'cinema.payment_deadline_extended',
+  'payment.matched',
+  'payment.retried',
+  'payment.ignored',
 ]);

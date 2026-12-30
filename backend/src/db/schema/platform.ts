@@ -68,7 +68,7 @@ export const platformLogs = pgTable(
     action: platformActionEnum('action').notNull(),
     /** Null when Nimbus did it by itself. */
     actorEmail: text('actor_email'),
-    /** What it was done to: an admin's email, or a plan's or cinema's name. */
+    /** What it was done to: an admin's or customer's email, or a plan's or cinema's name. */
     target: text('target').notNull(),
     /** The old and new values, where they fit on one line, or the reason given. */
     details: jsonb('details').$type<PlatformLogDetails>(),

@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useLeavePlatform } from '@/hooks/use-platform';
+import { useLeavePlatform, usePlatformPayments } from '@/hooks/use-platform';
 import type { PlatformSession } from '@/lib/types';
 
 // The condition is spelled out so a normal build leaves the demo out entirely.
@@ -35,10 +35,10 @@ function AdminMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" className="max-w-64 min-w-0" />}
+        render={<Button variant="ghost" className="max-w-64 min-w-0 shrink" />}
       >
         <UserRound aria-hidden />
-        <span className="truncate max-sm:sr-only">{email}</span>
+        <span className="truncate max-md:sr-only">{email}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <div className="px-2.5 py-2 text-sm">
@@ -64,8 +64,22 @@ function AdminMenu({
 const PAGES = [
   { href: '/platform', label: 'Plans' },
   { href: '/platform/cinemas', label: 'Cinemas' },
+  { href: '/platform/payments', label: 'Payments' },
   { href: '/platform/admins', label: 'Admins' },
 ];
+
+/** How many payments are waiting for someone. */
+function PaymentCount() {
+  const { data } = usePlatformPayments();
+  const total = data?.pages[0].meta.total;
+  if (!total) return null;
+  return (
+    <span className="ml-1.5 rounded-full bg-tungsten px-1.5 text-xs leading-5 text-primary-foreground tabular-nums">
+      {total}
+      <span className="sr-only"> waiting</span>
+    </span>
+  );
+}
 
 function PlatformNav() {
   const pathname = usePathname();
@@ -73,7 +87,7 @@ function PlatformNav() {
   return (
     <nav
       aria-label="Platform"
-      className="max-sm:order-last max-sm:w-full max-sm:pb-2 sm:flex-1 sm:pl-4"
+      className="max-md:order-last max-md:w-full max-md:pb-2 md:shrink-0 md:grow md:pl-4"
     >
       <ul className="flex gap-1">
         {PAGES.map(({ href, label }) => (
@@ -90,6 +104,7 @@ function PlatformNav() {
               className="flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-secondary aria-[current]:text-foreground"
             >
               {label}
+              {href === '/platform/payments' && <PaymentCount />}
             </Link>
           </li>
         ))}
@@ -108,7 +123,7 @@ export function PlatformFrame({
   return (
     <>
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8 md:flex-nowrap">
           <span className="flex h-16 items-center gap-2.5">
             <Wordmark />
             <span className="font-semibold">Platform</span>

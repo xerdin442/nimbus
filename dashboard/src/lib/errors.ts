@@ -55,6 +55,8 @@ const MESSAGES: Record<string, string> = {
   subscription_current: 'This plan is already paid for.',
   grace_already_longer:
     'They already have until then, or longer. Choose a later date.',
+  payment_already_handled: 'Someone has already dealt with this one.',
+  payment_already_matched: 'Someone has already matched this one.',
   billing_key_rejected:
     'Paystack didn’t accept Nimbus’s own key. Check PAYSTACK_BILLING_SECRET_KEY on the API.',
   invalid_verification_token: 'This link has expired or was already used.',
@@ -97,12 +99,20 @@ const PLAN_CONFLICTS: Record<string, (name: string) => string> = {
     `${name} is on sale. Hide or retire it first.`,
 };
 
+/** Why Nimbus couldn't use a payment. */
+export const paymentReason = (reason: string | null): string =>
+  reason ??
+  'Something went wrong in Nimbus. Try again, and check the API’s output if it keeps failing.';
+
 export const errorMessage = (error: unknown): string => {
   if (error instanceof ApiError && error.code in PLAN_CONFLICTS) {
     return PLAN_CONFLICTS[error.code]((error.details as { name: string }).name);
   }
   if (error instanceof ApiError && error.code in MESSAGES) {
     return MESSAGES[error.code];
+  }
+  if (error instanceof ApiError && error.code === 'payment_failed_again') {
+    return paymentReason((error.details as { reason: string | null }).reason);
   }
   if (error instanceof ApiError && error.code === 'feature_not_in_plan') {
     const { key } = error.details as { key: string };

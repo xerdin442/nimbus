@@ -666,10 +666,13 @@ export interface PlatformLog {
     | 'plan.retired'
     | 'plan.restored'
     | 'cinema.limits_changed'
-    | 'cinema.payment_deadline_extended';
+    | 'cinema.payment_deadline_extended'
+    | 'payment.matched'
+    | 'payment.retried'
+    | 'payment.ignored';
   /** Null when Nimbus did it by itself. */
   actorEmail: string | null;
-  /** An admin's email, or a plan's or cinema's name. */
+  /** An admin's or customer's email, or a plan's or cinema's name. */
   target: string;
   /** Old and new values, for changes that fit on one line, or the reason given. */
   details: {
@@ -718,6 +721,26 @@ export interface PlatformCinemaView extends PlatformCinema {
   /** What its plan includes, or Basic without one. */
   planLimits: PlanEntitlements;
   customLimits: CustomLimit[];
+}
+
+/** A message from Paystack about a subscription that Nimbus couldn't use. */
+export interface PlatformPayment {
+  id: string;
+  /** Paystack's name for it, such as "charge.success". */
+  eventType: string;
+  planCode: string | null;
+  subscriptionCode: string | null;
+  /** Null when it has no cinema, or the reason is only in the API's output. */
+  error: string | null;
+  createdAt: string;
+  /** Null when Nimbus couldn't tell whose it is. */
+  cinema: PlatformCinema | null;
+  /** Null when no plan in Nimbus has the code. */
+  planName: string | null;
+  customerEmail: string | null;
+  amount: number | null;
+  currency: Currency | null;
+  reference: string | null;
 }
 
 export interface PlatformPlan extends Plan {

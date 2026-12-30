@@ -33,7 +33,7 @@ import {
 import type {
   NewPlan,
   PaystackPlan,
-  PlatformCinema,
+  PlatformCinemaSummary,
   PlatformPlan,
 } from '@/lib/types';
 import { CinemaPicker } from './cinema-picker';
@@ -132,7 +132,7 @@ function DetailsStep({
   };
   const [tier, setTier] = useState<NewPlan['tier']>('pro');
   const [draft, setDraft] = useState(() => startFor('pro'));
-  const [cinema, setCinema] = useState<PlatformCinema | null>(null);
+  const [cinema, setCinema] = useState<PlatformCinemaSummary | null>(null);
   const [discount, setDiscount] = useState('');
   const [errors, setErrors] = useState<{
     limits: ReturnType<typeof parseLimits>['errors'];
