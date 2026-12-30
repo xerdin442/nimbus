@@ -90,6 +90,16 @@ The Cinemas page lists everyone who has signed up, starting with those who owe a
 - **Custom limits** replace the plan's for one cinema, with a reason. They stay in place when the cinema changes plans. A limit below what the cinema already has removes nothing, but it can't add more.
 - **More time to pay** is for a cinema that missed a payment. Choose a new date, up to 30 days away. If live sales had stopped, they open again, and stop on the new date if the cinema still hasn't paid. The cinema gets an email.
 
+### Payments that need attention
+
+Nimbus applies subscription payments by itself from the messages Paystack sends. The Payments page lists the ones it couldn't, and the tab shows how many are waiting. Only the super admin can deal with them:
+
+- **No cinema found.** Match it to a cinema. Everything else waiting from the same customer goes with it, and so do their renewals.
+- **Didn't go through.** Nimbus knows the cinema but still failed after eight tries, over about ten minutes. The page gives the reason, such as a plan that was never added. Fix that, then try again.
+- **Ignore** the ones that aren't for Nimbus, or that you've dealt with in Paystack. Nobody is refunded.
+
+Payments with no plan, from something else that uses the same Paystack account, aren't listed.
+
 ## Plans and prices
 
 Cinemas pay for Nimbus through its own Paystack account. Prices live on the plans there, and the API copies them each time it starts, once a day, and when an admin presses "Refresh prices".
