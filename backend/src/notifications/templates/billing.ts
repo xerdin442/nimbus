@@ -78,7 +78,7 @@ export const paymentFailedEmail = (
     footnote: footnote(input.orgName),
   });
 
-export const moreTimeToPayEmail = (
+export const paymentDeadlineExtendedEmail = (
   input: BillingEmailInput & {
     graceEndsAt: Date;
     /** Live sales had stopped. */

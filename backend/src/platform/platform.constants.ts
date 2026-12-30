@@ -12,4 +12,4 @@ export const TRIES_TTL_SECONDS = 7 * DAY_SECONDS;
 export const PLATFORM_SESSION_TTL_MS = 6 * HOUR_MS;
 export const PLATFORM_INVITE_TTL_MS = DAY_MS;
 /** The furthest ahead an unpaid cinema's deadline can be moved. */
-export const MORE_TIME_MAX_MS = 30 * DAY_MS;
+export const DEADLINE_EXTENSION_MAX_MS = 30 * DAY_MS;

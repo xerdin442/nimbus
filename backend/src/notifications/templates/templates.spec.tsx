@@ -5,7 +5,7 @@ import {
   confirmationEmail,
   deliveryFailedAlertEmail,
   invitationEmail,
-  moreTimeToPayEmail,
+  paymentDeadlineExtendedEmail,
   paymentFailedEmail,
   planDiscontinuedEmail,
   planDiscontinuedEndedEmail,
@@ -162,15 +162,15 @@ describe('emails from Nimbus', () => {
   });
 
   it('says when more time to pay has opened live sales again', () => {
-    const moreTime = (isReopened: boolean) =>
-      moreTimeToPayEmail({
+    const extended = (isReopened: boolean) =>
+      paymentDeadlineExtendedEmail({
         ...billing,
         plan: null,
         graceEndsAt: new Date(Date.now() + DAY_MS),
         isReopened,
       }).text;
-    expect(moreTime(true)).toContain('Live sales are open again.');
-    expect(moreTime(false)).toContain('to keep live sales open.');
+    expect(extended(true)).toContain('Live sales are open again.');
+    expect(extended(false)).toContain('to keep live sales open.');
   });
 });
 

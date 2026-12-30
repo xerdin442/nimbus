@@ -30,7 +30,7 @@ import { BASIC_ENTITLEMENTS } from '@src/entitlements/entitlements.constants';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import type { CinemaSearchDto, SetLimitsDto } from './dto/platform.dto';
 import { PlatformLogsService } from './platform-logs.service';
-import { MORE_TIME_MAX_MS } from './platform.constants';
+import { DEADLINE_EXTENSION_MAX_MS } from './platform.constants';
 
 @Injectable()
 export class PlatformCinemasService {
@@ -233,20 +233,20 @@ export class PlatformCinemasService {
     return this.view(id);
   }
 
-  async giveMoreTime(
+  async extendPaymentDeadline(
     id: string,
     until: Date,
     actor: PlatformAdminContext,
   ): Promise<PlatformCinemaView> {
     const wait = until.getTime() - Date.now();
-    if (wait <= 0 || wait > MORE_TIME_MAX_MS) {
+    if (wait <= 0 || wait > DEADLINE_EXTENSION_MAX_MS) {
       throw new BadRequestException('Choose a time in the next 30 days');
     }
     const cinema = await this.get(id);
 
-    await this.billing.giveMoreTime(id, until, (tx, before) =>
+    await this.billing.extendPaymentDeadline(id, until, (tx, before) =>
       this.logs.record(tx, {
-        action: 'cinema.given_time',
+        action: 'cinema.payment_deadline_extended',
         actorEmail: actor.email,
         target: cinema.name,
         details: {

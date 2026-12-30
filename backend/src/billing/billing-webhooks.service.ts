@@ -34,7 +34,7 @@ import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import {
   cardExpiringEmail,
-  moreTimeToPayEmail,
+  paymentDeadlineExtendedEmail,
   paymentFailedEmail,
   planDiscontinuedEndedEmail,
   renewalReminderEmail,
@@ -208,7 +208,7 @@ export class BillingWebhooksService {
    * Moves the date an unpaid subscription is suspended on, and reopens live sales if that has
    * already happened. `record` runs in the same transaction.
    */
-  async giveMoreTime(
+  async extendPaymentDeadline(
     orgId: string,
     graceEndsAt: Date,
     record: (tx: Transaction, before: Subscription) => Promise<void>,
@@ -265,7 +265,7 @@ export class BillingWebhooksService {
 
     const plan = await this.planById(before.planId);
     await this.notify(orgId, (org) =>
-      moreTimeToPayEmail({
+      paymentDeadlineExtendedEmail({
         orgName: org.name,
         plan,
         graceEndsAt,

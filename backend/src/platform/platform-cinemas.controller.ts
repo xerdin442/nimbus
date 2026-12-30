@@ -14,7 +14,11 @@ import { PlatformOnly } from '@src/common/decorators/auth.decorators';
 import { CurrentPlatformAdmin } from '@src/common/decorators/request.decorators';
 import { SuperAdminOnly } from '@src/common/decorators/super-admin.decorator';
 import type { PlatformAdminContext } from '@src/common/types';
-import { CinemaSearchDto, MoreTimeDto, SetLimitsDto } from './dto/platform.dto';
+import {
+  CinemaSearchDto,
+  ExtendPaymentDeadlineDto,
+  SetLimitsDto,
+} from './dto/platform.dto';
 import { PlatformCinemasService } from './platform-cinemas.service';
 
 @PlatformOnly()
@@ -43,14 +47,14 @@ export class PlatformCinemasController {
     return this.cinemas.setLimits(id, dto, admin);
   }
 
-  @Post(':id/more-time')
+  @Post(':id/extend-grace-period')
   @HttpCode(HttpStatus.OK)
   @SuperAdminOnly()
-  giveMoreTime(
+  extendPaymentDeadline(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() { until }: MoreTimeDto,
+    @Body() { until }: ExtendPaymentDeadlineDto,
     @CurrentPlatformAdmin() admin: PlatformAdminContext,
   ) {
-    return this.cinemas.giveMoreTime(id, until, admin);
+    return this.cinemas.extendPaymentDeadline(id, until, admin);
   }
 }

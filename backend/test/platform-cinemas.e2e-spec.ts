@@ -51,7 +51,7 @@ describe('Platform cinemas (e2e)', () => {
   const setLimits = (orgId: string, limits: object, reason = 'Festival week') =>
     send('put', `/${orgId}/limits`, { limits, reason });
   const giveTime = (orgId: string, until: Date) =>
-    send('post', `/${orgId}/more-time`, { until });
+    send('post', `/${orgId}/extend-grace-period`, { until });
   const errorOf = (res: { body: { error: { code: string } } }) =>
     res.body.error.code;
   const latestLog = async () =>
@@ -306,7 +306,7 @@ describe('Platform cinemas (e2e)', () => {
         subject: expect.stringContaining('More time to pay') as string,
       });
       expect(await latestLog()).toMatchObject({
-        action: 'cinema.given_time',
+        action: 'cinema.payment_deadline_extended',
         details: { to: until.toISOString() },
       });
     });

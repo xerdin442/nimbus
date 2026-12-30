@@ -64,7 +64,7 @@ export class SetLimitsDto {
   reason: string;
 }
 
-export class MoreTimeDto {
+export class ExtendPaymentDeadlineDto {
   @Type(() => Date)
   @IsDate()
   until: Date;

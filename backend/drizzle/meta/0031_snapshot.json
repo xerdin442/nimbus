@@ -1,5 +1,5 @@
 {
-  "id": "de6cc454-9260-41a7-8494-27051d3283d1",
+  "id": "ba7d272e-6c86-44ef-8199-abc6035ebc22",
   "prevId": "2504154b-72c7-47a1-9938-5614d8e52cd8",
   "version": "7",
   "dialect": "postgresql",
@@ -5025,7 +5025,7 @@
         "plan.retired",
         "plan.restored",
         "cinema.limits_changed",
-        "cinema.given_time"
+        "cinema.payment_deadline_extended"
       ]
     },
     "public.refund_reason": {
