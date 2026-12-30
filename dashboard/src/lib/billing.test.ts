@@ -3,6 +3,7 @@ import {
   billingAlert,
   blockedMove,
   moveTo,
+  replacementOf,
   discountTag,
   punchCard,
   ticketsResetOn,
@@ -34,6 +35,7 @@ const subscription = (changes: Partial<Subscription> = {}): Subscription => ({
   startedAt: '2026-12-01T09:00:00.000Z',
   cancelAtPeriodEnd: false,
   pendingPlanId: null,
+  isDiscontinued: false,
   ...changes,
 });
 
@@ -45,6 +47,22 @@ describe('changing plans', () => {
     expect(move('basic', 'monthly')).toBe('downgrade');
     expect(move('basic', 'annually')).toBe('current');
     expect(move('pro', 'monthly')).toBe('upgrade');
+  });
+
+  it('switches a discontinued plan to the one that replaced it', () => {
+    const next = { ...plan('basic', 'annually'), id: 'next' };
+    const old = subscription({ isDiscontinued: true });
+    expect(moveTo(next, old)).toBe('switch');
+    expect(moveTo(plan('pro', 'monthly'), old)).toBe('upgrade');
+    const overview = (changes: Partial<Subscription>) =>
+      ({
+        plans: [plan('basic', 'monthly'), next],
+        subscription: { ...old, ...changes },
+      }) as BillingOverview;
+    expect(replacementOf(overview({}))).toBe(next);
+    expect(replacementOf(overview({ status: 'cancelled' }))).toBe(next);
+    expect(replacementOf(overview({ pendingPlanId: 'next' }))).toBeUndefined();
+    expect(replacementOf(overview({ isDiscontinued: false }))).toBeUndefined();
   });
 
   it('starts over once a plan has stopped', () => {

@@ -1,4 +1,5 @@
 import type { PlatformAdmin, PlatformLog } from '@/lib/types';
+import { seedPlans } from './billing';
 import {
   type Context,
   id,
@@ -53,11 +54,13 @@ export const seedPlatform = (): MockPlatform => {
     target: string,
     actorEmail: string | null,
     age: number,
+    details: PlatformLog['details'] = null,
   ): PlatformLog => ({
     id: `platform-log-${age}`,
     action,
     target,
     actorEmail,
+    details,
     createdAt: ago(age),
   });
   const { superAdmin, admin: femi } = DEMO_ADMINS;
@@ -88,7 +91,12 @@ export const seedPlatform = (): MockPlatform => {
     ],
     logs: [
       log('admin.invited', zainab, superAdmin, 5 * HOUR_MS),
+      log('plan.added', 'Pro monthly 2027', superAdmin, 2 * DAY_MS),
       log('admin.blocked', stranger, null, 3 * DAY_MS),
+      log('plan.discount_changed', 'Pro annual', superAdmin, 6 * DAY_MS, {
+        from: 0.1,
+        to: 0.15,
+      }),
       log('admin.joined', femi, femi, 12 * DAY_MS),
       log('admin.invited', femi, superAdmin, 12.4 * DAY_MS),
       log('admin.joined', superAdmin, superAdmin, 40 * DAY_MS),
@@ -105,7 +113,7 @@ type AdminHandler = (
   me: PlatformAdmin,
 ) => ReturnType<Handler>;
 
-const signedIn =
+export const signedIn =
   (handler: AdminHandler): Handler =>
   (context) => {
     const { session, admins } = context.data.platform;
@@ -116,7 +124,7 @@ const signedIn =
     return handler(context, me);
   };
 
-const superAdminOnly = (handler: AdminHandler): Handler =>
+export const superAdminOnly = (handler: AdminHandler): Handler =>
   signedIn((context, me) => {
     if (!me.isSuperAdmin) {
       throw new MockError(
@@ -128,17 +136,19 @@ const superAdminOnly = (handler: AdminHandler): Handler =>
     return handler(context, me);
   });
 
-const record = (
+export const record = (
   { data }: Context,
   action: PlatformLog['action'],
   target: string,
   actorEmail: string | null,
+  details: PlatformLog['details'] = null,
 ) =>
   data.platform.logs.unshift({
     id: id(),
     action,
     target,
     actorEmail,
+    details,
     createdAt: now(),
   });
 
@@ -356,6 +366,23 @@ export const platformRoutes: Route<Context>[] = [
     /^\/demo\/platform\/reset$/,
     ({ data }) => {
       data.platform = seedPlatform();
+      const samples = seedPlans();
+      // The demo's cinema can be on a plan that was added here.
+      const inUse = data.plans.filter(
+        ({ id: planId }) =>
+          !samples.some((plan) => plan.id === planId) &&
+          data.organizations.some(({ billing: { subscription, checkout } }) =>
+            [
+              subscription?.planId,
+              subscription?.pendingPlanId,
+              checkout?.planId,
+            ].includes(planId),
+          ),
+      );
+      data.plans = [
+        ...samples,
+        ...inUse.map((plan) => ({ ...plan, status: 'retired' as const })),
+      ];
       return { status: 204 };
     },
   ],

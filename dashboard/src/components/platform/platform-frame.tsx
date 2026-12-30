@@ -1,5 +1,7 @@
 import { LogOut, UserRound } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Wordmark } from '@/components/shared/wordmark';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,6 +61,36 @@ function AdminMenu({
   );
 }
 
+const PAGES = [
+  { href: '/platform', label: 'Plans' },
+  { href: '/platform/admins', label: 'Admins' },
+];
+
+function PlatformNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Platform"
+      className="max-sm:order-last max-sm:w-full max-sm:pb-2 sm:flex-1 sm:pl-4"
+    >
+      <ul className="flex gap-1">
+        {PAGES.map(({ href, label }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              aria-current={href === pathname ? 'page' : undefined}
+              className="flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-secondary aria-[current]:text-foreground"
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function PlatformFrame({
   session,
   children,
@@ -69,11 +101,12 @@ export function PlatformFrame({
   return (
     <>
       <header className="border-b bg-card">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
-          <span className="flex items-baseline gap-2.5">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 px-4 sm:px-8">
+          <span className="flex h-16 items-center gap-2.5">
             <Wordmark />
             <span className="font-semibold">Platform</span>
           </span>
+          <PlatformNav />
           <AdminMenu session={session} />
         </div>
       </header>

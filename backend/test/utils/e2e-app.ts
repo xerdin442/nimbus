@@ -54,6 +54,7 @@ export interface FakeTransaction {
   amount: number;
   currency: string;
   plan?: string;
+  channels?: string[];
   callbackUrl: string;
   metadata: Record<string, unknown>;
 }
@@ -75,6 +76,8 @@ export interface FakePaystack {
   verifyStatus: Map<string, string>;
   refunds: { secretKey: string; reference: string }[];
   disabledSubscriptions: { code: string; token: string }[];
+  /** Paystack can't cancel subscriptions right now (HTTP 503). */
+  disableDown: boolean;
   manageEmails: string[];
   scheduledSubscriptions: {
     customer: string;
@@ -83,6 +86,8 @@ export interface FakePaystack {
     startDate?: string;
   }[];
   revokedKeys: Set<string>;
+  /** Plans that differ from the usual one, by code. Null for a code Paystack doesn't know. */
+  plans: Map<string, { amount?: number; interval?: string } | null>;
   webhookEndpoints: FakeWebhookEndpoint[];
   /** The account may not manage webhook endpoints (HTTP 403). */
   webhooksForbidden: boolean;
@@ -119,6 +124,7 @@ const paystackResponse = async (
       amount: body.amount as number,
       currency: body.currency as string,
       plan: body.plan as string | undefined,
+      channels: body.channels as string[] | undefined,
       callbackUrl: body.callback_url as string,
       metadata: JSON.parse(body.metadata as string) as Record<string, unknown>,
     });
@@ -192,11 +198,18 @@ const paystackResponse = async (
   }
 
   if (method === 'POST' && url.pathname === '/subscription/disable') {
+    if (paystack.disableDown) return json(503, { status: false });
+    if (paystack.disabledSubscriptions.some(({ code }) => code === body.code)) {
+      return json(404, { status: false, message: 'Subscription not found' });
+    }
     paystack.disabledSubscriptions.push({
       code: body.code as string,
       token: body.token as string,
     });
-    return json(200, { status: true, data: { status: 'success' } });
+    return json(200, {
+      status: true,
+      message: 'Subscription disabled successfully',
+    });
   }
 
   const manage = /^\/subscription\/([^/]+)\/manage\/(link|email)$/.exec(
@@ -233,6 +246,10 @@ const paystackResponse = async (
   const plan = /^\/plan\/(.+)$/.exec(url.pathname);
   if (method === 'GET' && plan) {
     const planCode = decodeURIComponent(plan[1]);
+    const known = paystack.plans.get(planCode);
+    if (known === null) {
+      return json(404, { status: false, message: 'Plan not found' });
+    }
     return json(200, {
       status: true,
       data: {
@@ -241,6 +258,7 @@ const paystackResponse = async (
         amount: 250_000,
         interval: planCode.includes('annual') ? 'annually' : 'monthly',
         currency: 'NGN',
+        ...known,
       },
     });
   }
@@ -411,9 +429,11 @@ export function useE2eApp() {
     verifyStatus: new Map(),
     refunds: [],
     disabledSubscriptions: [],
+    disableDown: false,
     manageEmails: [],
     scheduledSubscriptions: [],
     revokedKeys: new Set(),
+    plans: new Map(),
     webhookEndpoints: [],
     webhooksForbidden: false,
     webhooksBlocked: false,

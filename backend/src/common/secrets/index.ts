@@ -29,10 +29,6 @@ interface SecretsConfig {
   CLOUDINARY_API_SECRET: string;
   TMDB_API_KEY?: string;
   PAYSTACK_BILLING_SECRET_KEY: string;
-  PAYSTACK_PLAN_BASIC_MONTHLY: string;
-  PAYSTACK_PLAN_BASIC_ANNUAL: string;
-  PAYSTACK_PLAN_PRO_MONTHLY: string;
-  PAYSTACK_PLAN_PRO_ANNUAL: string;
 }
 
 export const Secrets: SecretsConfig = {
@@ -57,10 +53,6 @@ export const Secrets: SecretsConfig = {
   CLOUDINARY_API_SECRET: getString('CLOUDINARY_API_SECRET'),
   TMDB_API_KEY: config.get<string>('TMDB_API_KEY'),
   PAYSTACK_BILLING_SECRET_KEY: getString('PAYSTACK_BILLING_SECRET_KEY'),
-  PAYSTACK_PLAN_BASIC_MONTHLY: getString('PAYSTACK_PLAN_BASIC_MONTHLY'),
-  PAYSTACK_PLAN_BASIC_ANNUAL: getString('PAYSTACK_PLAN_BASIC_ANNUAL'),
-  PAYSTACK_PLAN_PRO_MONTHLY: getString('PAYSTACK_PLAN_PRO_MONTHLY'),
-  PAYSTACK_PLAN_PRO_ANNUAL: getString('PAYSTACK_PLAN_PRO_ANNUAL'),
 };
 
 function getString(key: string): string {

@@ -29,10 +29,6 @@ const defaults: Record<string, string> = {
   CLOUDINARY_API_SECRET: 'cloudinary-e2e-secret',
   TMDB_API_KEY: 'tmdb-e2e-key',
   PAYSTACK_BILLING_SECRET_KEY: 'sk_test_billing_good',
-  PAYSTACK_PLAN_BASIC_MONTHLY: 'PLN_basic_monthly_test',
-  PAYSTACK_PLAN_BASIC_ANNUAL: 'PLN_basic_annual_test',
-  PAYSTACK_PLAN_PRO_MONTHLY: 'PLN_pro_monthly_test',
-  PAYSTACK_PLAN_PRO_ANNUAL: 'PLN_pro_annual_test',
 };
 
 for (const [key, value] of Object.entries(defaults)) {

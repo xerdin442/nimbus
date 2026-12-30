@@ -4,7 +4,15 @@ import {
   requestPage,
   type RequestOptions,
 } from './api-client';
-import type { PlatformAdmin, PlatformLog, PlatformSession } from './types';
+import type {
+  NewPlan,
+  PaystackPlan,
+  PlanChanges,
+  PlatformAdmin,
+  PlatformLog,
+  PlatformPlan,
+  PlatformSession,
+} from './types';
 
 let onSignedOut: () => void = () => {};
 
@@ -69,6 +77,35 @@ export const platformApi = {
   unblock: (id: string) =>
     signedIn(
       request<void>(`/platform/admins/${id}/unblock`, own({ method: 'POST' })),
+    ),
+  plans: () => signedIn(request<PlatformPlan[]>('/platform/plans', own())),
+  lookupPlan: (planCode: string) =>
+    signedIn(
+      request<PaystackPlan>(
+        '/platform/plans/lookup',
+        own({ method: 'POST', body: { planCode } }),
+      ),
+    ),
+  addPlan: (plan: NewPlan) =>
+    signedIn(
+      request<PlatformPlan>(
+        '/platform/plans',
+        own({ method: 'POST', body: plan }),
+      ),
+    ),
+  changePlan: ({ id, ...changes }: PlanChanges & { id: string }) =>
+    signedIn(
+      request<PlatformPlan>(
+        `/platform/plans/${id}`,
+        own({ method: 'PATCH', body: changes }),
+      ),
+    ),
+  refreshPrices: () =>
+    signedIn(
+      request<{ changed: number; failed: { name: string; reason: string }[] }>(
+        '/platform/plans/refresh',
+        own({ method: 'POST' }),
+      ),
     ),
   logs: (page: number) =>
     signedIn(requestPage<PlatformLog>(`/platform/logs?page=${page}`, own())),

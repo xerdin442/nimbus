@@ -1,11 +1,5 @@
-import type { Metadata } from 'next';
-import { Platform } from '@/components/platform/platform';
-
-export const metadata: Metadata = {
-  title: 'Platform',
-  robots: { index: false, follow: false },
-};
+import { Plans } from '@/components/platform/plans';
 
 export default function Page() {
-  return <Platform />;
+  return <Plans />;
 }

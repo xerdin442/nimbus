@@ -33,16 +33,19 @@ import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import {
   cardExpiringEmail,
   paymentFailedEmail,
+  planDiscontinuedEndedEmail,
   renewalReminderEmail,
   subscriptionActiveEmail,
   subscriptionCancellationScheduledEmail,
   subscriptionCancelledEmail,
   subscriptionSuspendedEmail,
 } from '@src/notifications/templates';
+import { PaymentProviderError } from '@src/payments/providers/payment-provider.interface';
 import { BILLING_GRACE_PERIOD_MS } from './billing.constants';
 import type {
   PaystackBillingEvent,
   PaystackBillingEventData,
+  PaystackBillingWebhook,
 } from './billing-events';
 import { PaystackBillingClient } from './paystack-billing.client';
 import { SubscriptionsService } from './subscriptions.service';
@@ -58,6 +61,12 @@ const toDate = (value?: string | null): Date | null => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
+
+const NO_PENDING_PLAN = {
+  pendingPlanId: null,
+  pendingSubscriptionCode: null,
+  pendingEmailToken: null,
+} satisfies Partial<NewSubscription>;
 
 const subscriptionCodeOf = (data?: PaystackBillingEventData): string | null =>
   data?.subscription_code ?? data?.subscription?.subscription_code ?? null;
@@ -87,17 +96,27 @@ export class BillingWebhooksService {
       throw new UnauthorizedException('Invalid webhook signature');
     }
 
-    let payload: PaystackBillingEvent;
+    let payload: PaystackBillingWebhook;
     try {
-      payload = JSON.parse(rawBody.toString('utf8')) as PaystackBillingEvent;
+      payload = JSON.parse(rawBody.toString('utf8')) as PaystackBillingWebhook;
     } catch {
       throw new BadRequestException('Invalid webhook payload');
     }
 
-    if (!payload.event) {
+    const { event, data } = payload;
+    if (!event) {
       throw new BadRequestException('Missing webhook event type');
     }
 
+    for (const item of Array.isArray(data) ? data : [data]) {
+      await this.store({ event, data: item }, rawBody);
+    }
+  }
+
+  private async store(
+    payload: PaystackBillingEvent,
+    rawBody: Buffer,
+  ): Promise<void> {
     const data = payload.data ?? {};
     const eventId = await this.insertEvent(payload, data, rawBody);
     if (!eventId) return;
@@ -207,7 +226,7 @@ export class BillingWebhooksService {
         : data.invoice_code
           ? data.invoice_code
           : subscriptionCode
-            ? subscriptionCode
+            ? [subscriptionCode, data.expiry_date].filter(Boolean).join(':')
             : createHash('sha256').update(rawBody).digest('hex');
 
     const [inserted] = await this.db.client
@@ -282,7 +301,7 @@ export class BillingWebhooksService {
         await this.onSubscriptionDisable(orgId, data);
         break;
       case 'subscription.expiring_cards':
-        await this.onCardExpiring(orgId);
+        await this.onCardExpiring(orgId, data);
         break;
       default:
         this.logger.warn(`Unhandled billing event ${eventType}`);
@@ -301,6 +320,14 @@ export class BillingWebhooksService {
     const existing = await this.findSubscription(orgId, data);
     const incomingCode = subscriptionCodeOf(data);
 
+    if (existing && this.startsLater(existing, data, plan)) {
+      await this.updateSubscription(existing, {
+        pendingSubscriptionCode: incomingCode,
+        pendingEmailToken:
+          data.email_token ?? data.subscription?.email_token ?? null,
+      });
+      return;
+    }
     if (existing && this.isStaleCreate(existing, data, plan)) {
       this.logger.warn(
         `Ignored late subscription.create ${incomingCode} for org ${orgId}`,
@@ -334,7 +361,7 @@ export class BillingWebhooksService {
         existing?.authorizationCode ??
         null,
       currentPeriodStart:
-        toDate(data.created_at) ??
+        toDate(data.created_at ?? data.createdAt) ??
         existing?.currentPeriodStart ??
         existing?.startedAt ??
         new Date(),
@@ -343,34 +370,21 @@ export class BillingWebhooksService {
       graceEndsAt,
       cancelAtPeriodEnd: state.cancelAtPeriodEnd,
       // A new subscription is authoritative: any scheduled downgrade is superseded.
-      pendingPlanId: null,
+      ...NO_PENDING_PLAN,
       ...(state.status === 'active'
         ? { suspendedAt: null, cancelledAt: null }
         : {}),
       ...(state.status === 'cancelled' ? { cancelledAt: new Date() } : {}),
     };
 
-    const supersededCode =
-      existing &&
-      incomingCode &&
-      existing.providerSubscriptionCode &&
-      incomingCode !== existing.providerSubscriptionCode
-        ? existing.providerSubscriptionCode
-        : null;
-    const supersededToken = supersededCode
-      ? existing!.providerEmailToken
-      : null;
-
     if (existing) {
+      await this.disableReplaced(existing, incomingCode);
       await this.db.withTenant({ orgId, livemode: true }, (tx) =>
         tx
           .update(subscriptions)
           .set({ ...values, planId: plan.id, status: state.status })
           .where(eq(subscriptions.id, existing.id)),
       );
-      if (supersededCode && supersededToken) {
-        await this.disableSuperseded(supersededCode, supersededToken);
-      }
       if (state.status === 'past_due') {
         await this.scheduleSuspension(orgId, {
           ...existing,
@@ -384,7 +398,7 @@ export class BillingWebhooksService {
       organizationId: orgId,
       planId: plan.id,
       status: state.status,
-      startedAt: toDate(data.created_at) ?? new Date(),
+      startedAt: toDate(data.created_at ?? data.createdAt) ?? new Date(),
       ...values,
     };
     const [created] = await this.db.withTenant(
@@ -401,7 +415,10 @@ export class BillingWebhooksService {
     orgId: string,
     data: PaystackBillingEventData,
   ): Promise<void> {
-    const existing = await this.findSubscription(orgId, data);
+    const existing = await this.startPendingIfPaid(
+      await this.findSubscription(orgId, data),
+      data,
+    );
     if (
       existing &&
       !data.metadata?.planId &&
@@ -418,27 +435,37 @@ export class BillingWebhooksService {
     }
 
     const paidAt = toDate(data.paid_at) ?? new Date();
+    const isReplacing = Boolean(
+      existing?.providerSubscriptionCode &&
+      data.metadata?.replaces === existing.providerSubscriptionCode,
+    );
+    if (existing && isReplacing) {
+      await this.disableReplaced(existing, subscriptionCodeOf(data));
+    }
+    // What the new subscription can't take over from the one it replaces.
+    const linked = isReplacing ? null : existing;
     const nextPaymentDate =
       toDate(data.next_payment_date ?? data.subscription?.next_payment_date) ??
-      existing?.nextPaymentDate ??
+      linked?.nextPaymentDate ??
       null;
     const values: Partial<NewSubscription> = {
+      ...(isReplacing ? NO_PENDING_PLAN : {}),
       providerCustomerCode:
         data.customer?.customer_code ?? existing?.providerCustomerCode ?? null,
       // subscription.create is authoritative; a charge must not overwrite the linked code.
       providerSubscriptionCode:
-        existing?.providerSubscriptionCode ?? subscriptionCodeOf(data) ?? null,
+        linked?.providerSubscriptionCode ?? subscriptionCodeOf(data) ?? null,
       providerEmailToken:
-        existing?.providerEmailToken ??
+        linked?.providerEmailToken ??
         data.email_token ??
         data.subscription?.email_token ??
         null,
       authorizationCode:
-        existing?.authorizationCode ??
+        linked?.authorizationCode ??
         data.authorization?.authorization_code ??
         null,
       currentPeriodStart: paidAt,
-      currentPeriodEnd: nextPaymentDate ?? existing?.currentPeriodEnd ?? null,
+      currentPeriodEnd: nextPaymentDate ?? linked?.currentPeriodEnd ?? null,
       nextPaymentDate,
       graceEndsAt: null,
       suspendedAt: null,
@@ -446,7 +473,7 @@ export class BillingWebhooksService {
       cancelAtPeriodEnd:
         data.subscription?.status === 'non-renewing'
           ? true
-          : (existing?.cancelAtPeriodEnd ?? false),
+          : (linked?.cancelAtPeriodEnd ?? false),
     };
 
     if (existing) {
@@ -488,7 +515,7 @@ export class BillingWebhooksService {
     data: PaystackBillingEventData,
   ): Promise<void> {
     const existing = await this.findSubscription(orgId, data);
-    if (!existing || this.isSuperseded(existing, data)) return;
+    if (!existing || this.isForAnother(existing, data)) return;
 
     const nextPaymentDate = toDate(
       data.next_payment_date ?? data.subscription?.next_payment_date,
@@ -502,8 +529,9 @@ export class BillingWebhooksService {
         .where(eq(subscriptions.id, existing.id)),
     );
 
-    if (existing.status === 'active') {
-      const plan = await this.planById(existing.planId);
+    const plan = await this.planById(existing.planId);
+    // Retired plans end instead of renewing.
+    if (existing.status === 'active' && plan?.isActive) {
       await this.notify(orgId, (org) =>
         renewalReminderEmail({
           orgName: org.name,
@@ -530,11 +558,14 @@ export class BillingWebhooksService {
     orgId: string,
     data: PaystackBillingEventData,
   ): Promise<void> {
-    const existing = await this.findSubscription(orgId, data);
+    const existing = await this.startPendingIfPaid(
+      await this.findSubscription(orgId, data),
+      data,
+    );
     if (
       !existing ||
       existing.status === 'cancelled' ||
-      this.isSuperseded(existing, data)
+      this.isForAnother(existing, data)
     ) {
       return;
     }
@@ -575,7 +606,7 @@ export class BillingWebhooksService {
     if (
       !existing ||
       existing.status === 'cancelled' ||
-      this.isSuperseded(existing, data)
+      this.isForAnother(existing, data)
     ) {
       return;
     }
@@ -588,6 +619,8 @@ export class BillingWebhooksService {
     );
 
     const plan = await this.planById(existing.planId);
+    // They're moving to another plan, or RetiredPlansService has told them when this one ends.
+    if (existing.pendingPlanId || (plan && !plan.isActive)) return;
     await this.notify(orgId, (org) =>
       subscriptionCancellationScheduledEmail({
         orgName: org.name,
@@ -604,7 +637,22 @@ export class BillingWebhooksService {
     data: PaystackBillingEventData,
   ): Promise<void> {
     const existing = await this.findSubscription(orgId, data);
-    if (!existing || this.isSuperseded(existing, data)) return;
+    if (!existing) return;
+    if (
+      existing.pendingSubscriptionCode &&
+      subscriptionCodeOf(data) === existing.pendingSubscriptionCode
+    ) {
+      await this.updateSubscription(existing, NO_PENDING_PLAN);
+      return;
+    }
+    if (this.isForAnother(existing, data)) return;
+    // The old plan's end is the new one's start, so there is no gap to cancel for.
+    if (existing.pendingPlanId) {
+      if (existing.pendingSubscriptionCode && !this.isPaidUp(existing)) {
+        await this.startPending(existing);
+      }
+      return;
+    }
 
     await this.db.withTenant({ orgId, livemode: true }, (tx) =>
       tx
@@ -614,12 +662,23 @@ export class BillingWebhooksService {
           cancelAtPeriodEnd: false,
           cancelledAt: new Date(),
           graceEndsAt: null,
-          pendingPlanId: null,
         })
         .where(eq(subscriptions.id, existing.id)),
     );
 
     const plan = await this.planById(existing.planId);
+    if (plan && !plan.isActive) {
+      const replacement = await this.subscriptions.replacementFor(plan);
+      await this.notify(orgId, (org) =>
+        planDiscontinuedEndedEmail({
+          orgName: org.name,
+          plan,
+          replacement,
+          billingUrl: this.billingUrl(),
+        }),
+      );
+      return;
+    }
     await this.notify(orgId, (org) =>
       subscriptionCancelledEmail({
         orgName: org.name,
@@ -629,7 +688,21 @@ export class BillingWebhooksService {
     );
   }
 
-  private async onCardExpiring(orgId: string): Promise<void> {
+  private async onCardExpiring(
+    orgId: string,
+    data: PaystackBillingEventData,
+  ): Promise<void> {
+    const existing = await this.findSubscription(orgId, data);
+    const code = subscriptionCodeOf(data);
+    if (
+      !existing ||
+      existing.status === 'cancelled' ||
+      (this.isForAnother(existing, data) &&
+        code !== existing.pendingSubscriptionCode)
+    ) {
+      return;
+    }
+
     await this.notify(orgId, (org) =>
       cardExpiringEmail({
         orgName: org.name,
@@ -659,10 +732,73 @@ export class BillingWebhooksService {
     });
   }
 
+  private isPaidUp({
+    nextPaymentDate,
+    currentPeriodEnd,
+  }: Subscription): boolean {
+    const endsAt = nextPaymentDate ?? currentPeriodEnd;
+    return endsAt !== null && endsAt.getTime() > Date.now();
+  }
+
   /**
-   * True for a subscription.create from a subscription that was replaced (e.g. the old
-   * subscription's event arriving after an upgrade). Checkouts carry `metadata.planId`
-   * and a scheduled downgrade matches `pendingPlanId`, so both are processed normally.
+   * True for a pending plan's subscription.create while the old plan is still paid for. Paystack
+   * can send it as soon as the change is scheduled, long before the first charge.
+   */
+  private startsLater(
+    existing: Subscription,
+    data: PaystackBillingEventData,
+    incomingPlan: Plan,
+  ): boolean {
+    return (
+      !data.metadata?.planId &&
+      existing.pendingPlanId === incomingPlan.id &&
+      this.isPaidUp(existing)
+    );
+  }
+
+  /** The pending plan starts with its first payment, whether that goes through or not. */
+  private async startPendingIfPaid(
+    existing: Subscription | null,
+    data: PaystackBillingEventData,
+  ): Promise<Subscription | null> {
+    if (!existing?.pendingPlanId || data.metadata?.planId) return existing;
+
+    const code = subscriptionCodeOf(data);
+    const isPending = code
+      ? code === existing.pendingSubscriptionCode
+      : (await this.findPlan(data))?.id === existing.pendingPlanId;
+    return isPending ? this.startPending(existing) : existing;
+  }
+
+  private startPending(existing: Subscription): Promise<Subscription> {
+    return this.updateSubscription(existing, {
+      planId: existing.pendingPlanId!,
+      providerSubscriptionCode: existing.pendingSubscriptionCode,
+      providerEmailToken: existing.pendingEmailToken,
+      cancelAtPeriodEnd: false,
+      ...NO_PENDING_PLAN,
+    });
+  }
+
+  private async updateSubscription(
+    { id, organizationId }: Subscription,
+    values: Partial<NewSubscription>,
+  ): Promise<Subscription> {
+    const [updated] = await this.db.withTenant(
+      { orgId: organizationId, livemode: true },
+      (tx) =>
+        tx
+          .update(subscriptions)
+          .set(values)
+          .where(eq(subscriptions.id, id))
+          .returning(),
+    );
+    return updated;
+  }
+
+  /**
+   * True for a late subscription.create from a subscription that was since replaced. A newer one is
+   * a checkout or a scheduled change, whose payment may not have been reported yet.
    */
   private isStaleCreate(
     existing: Subscription,
@@ -671,7 +807,26 @@ export class BillingWebhooksService {
   ): boolean {
     if (data.metadata?.planId) return false;
     if (existing.pendingPlanId === incomingPlan.id) return false;
-    return this.isSuperseded(existing, data);
+    // Paid for, and waiting for its own subscription.
+    if (!existing.providerSubscriptionCode) {
+      return existing.planId !== incomingPlan.id;
+    }
+    if (!this.isSuperseded(existing, data)) return false;
+
+    const createdAt = toDate(data.created_at ?? data.createdAt);
+    return (
+      !createdAt ||
+      createdAt <= (existing.currentPeriodStart ?? existing.startedAt)
+    );
+  }
+
+  /** Like isSuperseded, but also while a new subscription is paid for and not linked yet. */
+  private isForAnother(
+    existing: Subscription,
+    data: PaystackBillingEventData,
+  ): boolean {
+    const code = subscriptionCodeOf(data);
+    return code !== null && code !== existing.providerSubscriptionCode;
   }
 
   private isSuperseded(
@@ -686,16 +841,37 @@ export class BillingWebhooksService {
     );
   }
 
-  private async disableSuperseded(
-    subscriptionCode: string,
-    emailToken: string,
+  /**
+   * Cancels a cinema's subscriptions in Paystack, other than `keepCode`. It runs before anything is
+   * saved, so if Paystack can't be reached the event is tried again instead of charging twice.
+   */
+  private async disableReplaced(
+    existing: Subscription,
+    keepCode: string | null,
   ): Promise<void> {
-    try {
-      await this.client.disableSubscription(subscriptionCode, emailToken);
-    } catch (error) {
-      this.logger.warn(
-        `Could not disable superseded subscription ${subscriptionCode}: ${String(error)}`,
-      );
+    const replaced = [
+      // A cancelled one has nothing left to cancel.
+      ...(existing.status === 'cancelled'
+        ? []
+        : [[existing.providerSubscriptionCode, existing.providerEmailToken]]),
+      [existing.pendingSubscriptionCode, existing.pendingEmailToken],
+    ];
+    for (const [code, token] of replaced) {
+      if (!code || !token || code === keepCode) continue;
+      try {
+        await this.client.disableSubscription(code, token);
+      } catch (error) {
+        // Paystack refuses to cancel a subscription twice.
+        if (
+          !(error instanceof PaymentProviderError) ||
+          error.kind !== 'rejected'
+        ) {
+          throw error;
+        }
+        this.logger.warn(
+          `Could not disable replaced subscription ${code}: ${String(error)}`,
+        );
+      }
     }
   }
 
@@ -735,7 +911,14 @@ export class BillingWebhooksService {
         if (byCustomer) return byCustomer;
       }
 
-      return null;
+      // A new billing email is a new customer in Paystack.
+      const [latest] = await tx
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.organizationId, orgId))
+        .orderBy(desc(subscriptions.startedAt))
+        .limit(1);
+      return latest ?? null;
     });
   }
 

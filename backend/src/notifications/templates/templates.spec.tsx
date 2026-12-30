@@ -6,6 +6,9 @@ import {
   deliveryFailedAlertEmail,
   invitationEmail,
   paymentFailedEmail,
+  planDiscontinuedEmail,
+  planDiscontinuedEndedEmail,
+  planDiscontinuedReminderEmail,
   refundEmail,
   refundFailedAlertEmail,
   type ReservationEmailInput,
@@ -191,8 +194,31 @@ describe('pictures and colours', () => {
   });
 });
 
+const discontinued = {
+  ...billing,
+  plan: {
+    name: 'Basic monthly 2025',
+    amount: 6_000_000,
+    currency: 'NGN',
+    interval: 'monthly' as const,
+  },
+  replacement: {
+    name: 'Basic monthly',
+    amount: 7_500_000,
+    currency: 'NGN',
+    interval: 'monthly' as const,
+  },
+  endsAt: new Date(Date.now() + 12 * DAY_MS),
+};
+
 describe('every email', () => {
   const emails: Record<string, RenderedEmail> = {
+    discontinued: planDiscontinuedEmail(discontinued),
+    discontinuedReminder: planDiscontinuedReminderEmail(discontinued),
+    discontinuedEnded: planDiscontinuedEndedEmail({
+      ...discontinued,
+      replacement: null,
+    }),
     confirmation: confirmationEmail(reservation),
     cancellation: cancellationEmail(reservation),
     usage: ticketUsageWarningEmail({

@@ -4,20 +4,15 @@ import { ScreeningRoom } from '@/components/auth/screen';
 import { FullPageNotice } from '@/components/shared/notice';
 import { Wordmark } from '@/components/shared/wordmark';
 import { usePlatformSession } from '@/hooks/use-platform';
-import { Admins } from './admins';
 import { PlatformFrame } from './platform-frame';
 import { PlatformSignIn } from './platform-sign-in';
 
 /** Where the people who run Nimbus sign in and work. Nothing on a cinema's pages links here. */
-export function Platform() {
+export function Platform({ children }: { children: React.ReactNode }) {
   const { data: session, error, refetch } = usePlatformSession();
 
   if (session) {
-    return (
-      <PlatformFrame session={session}>
-        <Admins session={session} />
-      </PlatformFrame>
-    );
+    return <PlatformFrame session={session}>{children}</PlatformFrame>;
   }
   if (session === null) {
     return (

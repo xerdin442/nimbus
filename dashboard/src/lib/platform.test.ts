@@ -8,6 +8,7 @@ const log = (overrides: Partial<PlatformLog>): PlatformLog => ({
   action: 'admin.invited',
   actorEmail: ME,
   target: 'tunde@nimbus.example',
+  details: null,
   createdAt: '2027-01-02T10:00:00Z',
   ...overrides,
 });
@@ -42,6 +43,29 @@ describe('describeLog', () => {
     expect(
       describeLog(log({ action: 'admin.removed', actorEmail: null }), ME),
     ).toBe('tunde@nimbus.example lost access when the super admin changed');
+  });
+
+  it('gives the new value of a discount or code', () => {
+    const plan = (overrides: Partial<PlatformLog>) =>
+      describeLog(log({ target: 'Pro annual', ...overrides }), ME);
+    expect(
+      plan({
+        action: 'plan.discount_changed',
+        details: { from: null, to: 0.15 },
+      }),
+    ).toBe('You set the discount on Pro annual to 15%');
+    expect(
+      plan({
+        action: 'plan.discount_changed',
+        details: { from: 0.15, to: null },
+      }),
+    ).toBe('You took the discount off Pro annual');
+    expect(
+      plan({
+        action: 'plan.code_changed',
+        details: { from: null, to: 'PLN_a' },
+      }),
+    ).toBe('You connected Pro annual to PLN_a');
   });
 });
 

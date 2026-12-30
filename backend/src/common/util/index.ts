@@ -17,6 +17,9 @@ export const REQUEST_TIMEOUT_MS = 10 * SECOND_MS;
 /** Longer user agents are cut before a session is saved. */
 export const USER_AGENT_MAX = 512;
 
+/** Such as PLN_abc123. */
+export const PAYSTACK_PLAN_CODE = /^PLN_\w{1,60}$/;
+
 export const randomAlphanumeric = (length: number): string => {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const bytes = randomBytes(length);

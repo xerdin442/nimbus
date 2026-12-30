@@ -19,6 +19,7 @@ import {
   takenSeats,
 } from './reservations';
 import { platformRoutes } from './platform';
+import { platformPlanRoutes } from './platform-plans';
 import {
   extendProgramme,
   type MockShowtime,
@@ -49,6 +50,7 @@ import {
   NO_BILLING,
   requireFeature,
   settleBilling,
+  loadPlans,
 } from './billing';
 import {
   buildLayout,
@@ -67,7 +69,7 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-10';
+const STORAGE_KEY = 'nimbus-mock-11';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 
 const fallback = { value: null as string | null };
@@ -76,6 +78,7 @@ const storage = () => (typeof window === 'undefined' ? null : localStorage);
 const load = (): MockData => {
   const saved = storage()?.getItem(STORAGE_KEY) ?? fallback.value;
   const data = saved ? (JSON.parse(saved) as MockData) : seedData();
+  loadPlans(data.plans);
   extendProgramme(data);
   settleBilling(data);
   return data;
@@ -1030,7 +1033,8 @@ const respond = (
 
   const open =
     match(publicRoutes, method, url.pathname) ??
-    match(platformRoutes, method, url.pathname);
+    match(platformRoutes, method, url.pathname) ??
+    match(platformPlanRoutes, method, url.pathname);
   let reply: Reply;
   if (open) {
     reply = open.handler({ ...context, params: open.params });

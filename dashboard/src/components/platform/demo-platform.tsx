@@ -60,14 +60,41 @@ export function DemoCode({
   );
 }
 
+const EXAMPLES = [
+  { label: 'A monthly plan', code: 'PLN_demo_monthly_2027' },
+  { label: 'A yearly plan', code: 'PLN_demo_yearly_2027' },
+];
+
+/** Codes to paste, since nobody trying the demo has one. */
+export function DemoPlanCodes({ onPick }: { onPick: (code: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary p-4">
+      <p>
+        <strong>Demo.</strong> Try:
+      </p>
+      {EXAMPLES.map(({ label, code }) => (
+        <Button
+          key={code}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onPick(code)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function DemoNote() {
   const queryClient = useQueryClient();
 
   return (
     <div className="mt-12 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-secondary p-4 text-sm">
       <p>
-        <strong>Demo.</strong> These people are made up, and your changes stay
-        in this browser.
+        <strong>Demo.</strong> The people, plans and prices are made up, and
+        your changes stay in this browser.
       </p>
       <Button
         variant="outline"

@@ -36,6 +36,7 @@ const INTERVALS: { value: PlanInterval; label: string }[] = [
 
 const ACTIONS: Record<Exclude<PlanMove, 'current'>, string> = {
   subscribe: 'Choose',
+  switch: 'Switch to',
   upgrade: 'Upgrade to',
   downgrade: 'Move to',
 };

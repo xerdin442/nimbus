@@ -3,7 +3,9 @@ import { SubscriptionsService } from '@src/billing/subscriptions.service';
 import { BillingWebhooksService } from '@src/billing/billing-webhooks.service';
 import { BASIC_ENTITLEMENTS } from '@src/entitlements/entitlements.constants';
 import { DAY_MS } from '@src/common/util';
+import { RetiredPlansService } from '@src/billing/retired-plans.service';
 import { eventually, useE2eApp } from './utils/e2e-app';
+import { resetPlans } from './utils/test-db';
 
 describe('Billing (e2e)', () => {
   const {
@@ -114,6 +116,10 @@ describe('Billing (e2e)', () => {
     event: 'charge.success',
     data: {
       ...providerPayload(checkout, provider, orgId),
+      // Paystack sends back what the checkout was started with, but no subscription code.
+      metadata: paystack.transactions.get(reference)!.metadata,
+      subscription_code: undefined,
+      email_token: undefined,
       id,
       status: 'success',
       reference,
@@ -133,6 +139,7 @@ describe('Billing (e2e)', () => {
     event: 'subscription.create',
     data: {
       ...providerPayload(checkout, provider, orgId),
+      metadata: undefined,
       id,
       status: 'active',
       created_at: new Date().toISOString(),
@@ -159,14 +166,15 @@ describe('Billing (e2e)', () => {
         chargeId,
       ),
     ).expect(200);
-    await billingWebhook(
-      subscriptionCreateEvent(
-        checkout,
-        provider,
-        session.orgId,
-        nextPaymentDate,
-      ),
-    ).expect(200);
+    const created = subscriptionCreateEvent(
+      checkout,
+      provider,
+      session.orgId,
+      nextPaymentDate,
+    );
+    await billingWebhook(created).expect(200);
+    // The charge alone makes it active; this links the subscription.
+    await processed(created.data.id);
 
     await eventually(async () => {
       const res = await dash('get', '/billing', session).expect(200);
@@ -175,6 +183,55 @@ describe('Billing (e2e)', () => {
 
     return { checkout, provider, nextPaymentDate, chargeId };
   };
+
+  /** Paystack's messages about a plan that starts when the current one runs out. */
+  const scheduledPlan = (
+    { checkout, provider }: Awaited<ReturnType<typeof activate>>,
+    planCode: string,
+  ) => {
+    const { subscriptionCode: code, emailToken: token } = providerDetails();
+    const data = {
+      customer: { email: checkout.email, customer_code: provider.customerCode },
+      plan: { plan_code: planCode },
+      authorization: { authorization_code: provider.authorizationCode },
+    };
+    return {
+      code,
+      token,
+      created: {
+        event: 'subscription.create',
+        data: {
+          ...data,
+          id: `subevt_${seq()}`,
+          subscription_code: code,
+          email_token: token,
+          status: 'active',
+          created_at: new Date().toISOString(),
+          next_payment_date: futureDate().toISOString(),
+        },
+      },
+      paid: {
+        event: 'charge.success',
+        data: { ...data, id: `charge_${seq()}`, status: 'success' },
+      },
+    };
+  };
+
+  const processed = (eventId: string) =>
+    eventually(async () => {
+      const { rows } = await ctx.ownerPool.query<{ processed_at: Date | null }>(
+        'select processed_at from billing_events where provider_event_id = $1',
+        [eventId],
+      );
+      expect(rows[0].processed_at).not.toBeNull();
+    });
+
+  const endPeriod = (orgId: string) =>
+    ctx.ownerPool.query(
+      `update subscriptions set next_payment_date = now() - interval '1 minute',
+         current_period_end = now() - interval '1 minute' where organization_id = $1`,
+      [orgId],
+    );
 
   const sentTo = (email: string) =>
     ctx.platformMail.mock.calls
@@ -603,18 +660,19 @@ describe('Billing (e2e)', () => {
 
     const paid = await dash('post', '/billing/pay-now', session).expect(200);
     expect(paid.body.data.authorizationUrl).toContain('checkout.paystack.com');
-    expect(paystack.disabledSubscriptions).toContainEqual({
+    const { reference } = paid.body.data as { reference: string };
+    expect(paystack.transactions.get(reference)!.channels).toEqual(['card']);
+
+    // Nothing is cancelled until it is paid, so leaving checkout and coming back works.
+    const old = {
       code: active.provider.subscriptionCode,
       token: active.provider.emailToken,
-    });
+    };
+    expect(paystack.disabledSubscriptions).not.toContainEqual(old);
+    await dash('post', '/billing/pay-now', session).expect(200);
 
     await billingWebhook(
-      chargeEvent(
-        active.checkout,
-        active.provider,
-        session.orgId,
-        paid.body.data.reference as string,
-      ),
+      chargeEvent(active.checkout, active.provider, session.orgId, reference),
     ).expect(200);
 
     await eventually(async () => {
@@ -622,6 +680,62 @@ describe('Billing (e2e)', () => {
       expect(overview.body.data.subscription.status).toBe('active');
       expect(overview.body.data.entitlements['locations.max']).toBe(10);
     });
+    expect(paystack.disabledSubscriptions).toContainEqual(old);
+  });
+
+  it('tells each cinema on the list that its card is expiring', async () => {
+    const cinemas: Awaited<ReturnType<typeof activate>>[] = [];
+    for (let i = 0; i < 2; i++) {
+      cinemas.push(await activate(await signup(), 'basic_monthly'));
+    }
+    const replacedCode = `sub_old_${seq()}`;
+    const listed = (expiry: string) => ({
+      event: 'subscription.expiring_cards',
+      data: [
+        ...cinemas.map(({ checkout, provider }) => ({
+          expiry_date: expiry,
+          subscription: { subscription_code: provider.subscriptionCode },
+          customer: {
+            email: checkout.email,
+            customer_code: provider.customerCode,
+          },
+        })),
+        // Replaced since, so its card no longer matters.
+        {
+          expiry_date: expiry,
+          subscription: { subscription_code: replacedCode },
+          customer: {
+            email: cinemas[0].checkout.email,
+            customer_code: cinemas[0].provider.customerCode,
+          },
+        },
+      ],
+    });
+    const warnings = () =>
+      cinemas.map(
+        ({ checkout }) =>
+          sentTo(checkout.email).filter(({ text }) =>
+            text.includes('about to expire'),
+          ).length,
+      );
+    const isDone = async (count: number) => {
+      const { rows } = await ctx.ownerPool.query<{ done: number }>(
+        `select count(*)::int as done from billing_events
+         where event_type = 'subscription.expiring_cards'
+           and processed_at is not null`,
+      );
+      expect(rows[0].done).toBe(count);
+    };
+
+    // Resent by Paystack: still one email each.
+    await billingWebhook(listed('12/2026')).expect(200);
+    await billingWebhook(listed('12/2026')).expect(200);
+    await eventually(() => isDone(3));
+    expect(warnings()).toEqual([1, 1]);
+
+    await billingWebhook(listed('06/2029')).expect(200);
+    await eventually(() => isDone(6));
+    expect(warnings()).toEqual([2, 2]);
   });
 
   it('upgrades to a higher plan and disables the superseded subscription', async () => {
@@ -661,6 +775,242 @@ describe('Billing (e2e)', () => {
       expect(paystack.disabledSubscriptions.map((s) => s.code)).toContain(
         active.provider.subscriptionCode,
       );
+    });
+  });
+
+  describe('replacing a subscription', () => {
+    /** Pays through a checkout, whose events arrive in either order. */
+    const pay = async (
+      session: { accessToken: string; orgId: string },
+      reference: string,
+      key: string,
+      order: 'charge first' | 'subscription first',
+      customerCode: string,
+    ) => {
+      const plan = await planDetails(key);
+      const checkout = {
+        planId: plan.id,
+        planCode: plan.plan_code,
+        email: paystack.transactions.get(reference)!.email,
+        reference,
+        authorizationUrl: '',
+      };
+      const provider = { ...providerDetails(), customerCode };
+      const events = [
+        chargeEvent(checkout, provider, session.orgId),
+        subscriptionCreateEvent(
+          checkout,
+          provider,
+          session.orgId,
+          futureDate(),
+        ),
+      ];
+      if (order === 'subscription first') events.reverse();
+      for (const event of events) {
+        await billingWebhook(event).expect(200);
+        await processed(event.data.id);
+      }
+      return provider;
+    };
+    const linked = async (orgId: string) =>
+      (
+        await ctx.ownerPool.query<{ code: string; token: string }>(
+          `select provider_subscription_code as code, provider_email_token as token
+           from subscriptions where organization_id = $1`,
+          [orgId],
+        )
+      ).rows;
+    const disabledTimes = (code: string) =>
+      paystack.disabledSubscriptions.filter((s) => s.code === code).length;
+
+    it.each(['charge first', 'subscription first'] as const)(
+      'cancels the old one on an upgrade, %s',
+      async (order) => {
+        const session = await signup();
+        const { provider: old } = await activate(session, 'basic_monthly');
+        const { id } = await planDetails('pro_monthly');
+        const res = await dash('post', '/billing/upgrade', session)
+          .send({ planId: id })
+          .expect(201);
+        const provider = await pay(
+          session,
+          res.body.data.reference as string,
+          'pro_monthly',
+          order,
+          old.customerCode,
+        );
+
+        expect(disabledTimes(old.subscriptionCode)).toBe(1);
+        expect(disabledTimes(provider.subscriptionCode)).toBe(0);
+        expect(await linked(session.orgId)).toEqual([
+          { code: provider.subscriptionCode, token: provider.emailToken },
+        ]);
+        const { body } = await dash('get', '/billing', session).expect(200);
+        expect(body.data.subscription).toMatchObject({
+          status: 'active',
+          cancelAtPeriodEnd: false,
+          plan: { key: 'pro_monthly' },
+        });
+      },
+    );
+
+    it.each(['charge first', 'subscription first'] as const)(
+      'also when the billing email changed, %s',
+      async (order) => {
+        const session = await signup();
+        const { provider: old } = await activate(session, 'basic_monthly');
+        const { id } = await planDetails('pro_monthly');
+        const res = await dash('post', '/billing/upgrade', session)
+          .send({ planId: id, billingEmail: billingEmail() })
+          .expect(201);
+        const provider = await pay(
+          session,
+          res.body.data.reference as string,
+          'pro_monthly',
+          order,
+          `cus_new_${seq()}`,
+        );
+        expect(disabledTimes(old.subscriptionCode)).toBe(1);
+        expect(await linked(session.orgId)).toEqual([
+          { code: provider.subscriptionCode, token: provider.emailToken },
+        ]);
+      },
+    );
+
+    it.each(['charge first', 'subscription first'] as const)(
+      'links the new one after a missed payment or an ended plan, %s',
+      async (order) => {
+        const session = await signup();
+        const { provider: old } = await activate(session);
+        const { customerCode } = old;
+        const setStatus = (status: string) =>
+          ctx.ownerPool.query(
+            'update subscriptions set status = $2 where organization_id = $1',
+            [session.orgId, status],
+          );
+
+        await setStatus('past_due');
+        const paid = await dash('post', '/billing/pay-now', session).expect(
+          200,
+        );
+        const second = await pay(
+          session,
+          paid.body.data.reference as string,
+          'pro_monthly',
+          order,
+          customerCode,
+        );
+        expect((await linked(session.orgId))[0].code).toBe(
+          second.subscriptionCode,
+        );
+
+        await setStatus('cancelled');
+        await clearBillingCaches(session.orgId);
+        const { reference } = await startCheckout(session);
+        const third = await pay(
+          session,
+          reference,
+          'pro_monthly',
+          order,
+          customerCode,
+        );
+        expect(await linked(session.orgId)).toEqual([
+          { code: third.subscriptionCode, token: third.emailToken },
+        ]);
+      },
+    );
+
+    it('waits for Paystack when the old one cannot be cancelled yet', async () => {
+      const session = await signup();
+      const { provider: old } = await activate(session, 'basic_monthly');
+      const { id, plan_code } = await planDetails('pro_monthly');
+      const res = await dash('post', '/billing/upgrade', session)
+        .send({ planId: id })
+        .expect(201);
+      const charge = chargeEvent(
+        {
+          planId: id,
+          planCode: plan_code,
+          email: billingEmail(),
+          reference: res.body.data.reference as string,
+          authorizationUrl: '',
+        },
+        old,
+        session.orgId,
+      );
+      const isProcessed = async () =>
+        (
+          await ctx.ownerPool.query<{ done: boolean }>(
+            `select processed_at is not null as done from billing_events
+             where provider_event_id = $1`,
+            [charge.data.id],
+          )
+        ).rows[0].done;
+
+      paystack.disableDown = true;
+      try {
+        await billingWebhook(charge).expect(200);
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        expect(await isProcessed()).toBe(false);
+      } finally {
+        paystack.disableDown = false;
+      }
+      // The first retry comes after 5 seconds.
+      const deadline = Date.now() + 12_000;
+      while (!(await isProcessed()) && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      expect(await isProcessed()).toBe(true);
+      expect(disabledTimes(old.subscriptionCode)).toBe(1);
+      const { body } = await dash('get', '/billing', session).expect(200);
+      expect(body.data.subscription.plan.key).toBe('pro_monthly');
+    }, 30_000);
+
+    it('ignores what Paystack still says about the old one', async () => {
+      const session = await signup();
+      const { checkout, provider: old } = await activate(
+        session,
+        'basic_monthly',
+      );
+      const pro = await planDetails('pro_monthly');
+      const res = await dash('post', '/billing/upgrade', session)
+        .send({ planId: pro.id })
+        .expect(201);
+      const upgrade = {
+        ...checkout,
+        planId: pro.id,
+        planCode: pro.plan_code,
+        reference: res.body.data.reference as string,
+      };
+      const charge = chargeEvent(upgrade, old, session.orgId);
+      await billingWebhook(charge).expect(200);
+      await processed(charge.data.id);
+
+      const late = subscriptionCreateEvent(
+        checkout,
+        old,
+        session.orgId,
+        futureDate(),
+      );
+      const about = { ...late.data, created_at: undefined };
+      for (const event of [
+        { event: 'subscription.not_renew', data: about },
+        { event: 'subscription.disable', data: about },
+        late,
+      ]) {
+        const id = `late_${seq()}`;
+        await billingWebhook({ ...event, data: { ...event.data, id } }).expect(
+          200,
+        );
+        await processed(id);
+      }
+      const { body } = await dash('get', '/billing', session).expect(200);
+      expect(body.data.subscription).toMatchObject({
+        status: 'active',
+        cancelAtPeriodEnd: false,
+        plan: { key: 'pro_monthly' },
+      });
+      expect((await linked(session.orgId))[0].code).toBeNull();
     });
   });
 
@@ -717,31 +1067,365 @@ describe('Billing (e2e)', () => {
       'reports.history_days': 730,
     });
 
-    // On the switch date Paystack starts the target subscription.
+    // Paystack may announce the new subscription long before it starts.
+    const next = scheduledPlan(active, basic.plan_code);
+    await billingWebhook(next.created).expect(200);
+    await processed(next.created.data.id);
+    const waiting = (await dash('get', '/billing', session).expect(200)).body
+      .data;
+    expect(waiting.subscription).toMatchObject({
+      status: 'active',
+      pendingPlanId: basic.id,
+      plan: { key: 'pro_monthly' },
+    });
+    expect(waiting.entitlements['tickets.monthly']).toBe(50_000);
+
+    // On the switch date the old one ends and the new one is paid for.
+    await endPeriod(session.orgId);
     await billingWebhook({
-      event: 'subscription.create',
+      event: 'subscription.disable',
       data: {
-        id: `subevt_${seq()}`,
-        customer: {
-          email: active.checkout.email,
-          customer_code: active.provider.customerCode,
-        },
-        plan: { plan_code: basic.plan_code },
-        subscription_code: `sub_down_${seq()}`,
-        email_token: `tok_down_${seq()}`,
-        authorization: {
-          authorization_code: active.provider.authorizationCode,
-        },
-        status: 'active',
-        created_at: new Date().toISOString(),
-        next_payment_date: futureDate().toISOString(),
+        ...providerPayload(active.checkout, active.provider, session.orgId),
+        id: `disable_${seq()}`,
       },
     }).expect(200);
+    await billingWebhook(next.paid).expect(200);
+    await processed(next.paid.data.id);
+    const after = (await dash('get', '/billing', session).expect(200)).body
+      .data;
+    expect(after.subscription).toMatchObject({
+      status: 'active',
+      pendingPlanId: null,
+      cancelAtPeriodEnd: false,
+      plan: { key: 'basic_monthly' },
+    });
+    expect(
+      sentTo(active.checkout.email).some(({ subject }) =>
+        /cancelled|will end/.test(subject),
+      ),
+    ).toBe(false);
 
-    await eventually(async () => {
-      const after = await dash('get', '/billing', session).expect(200);
-      expect(after.body.data.subscription.plan.key).toBe('basic_monthly');
-      expect(after.body.data.subscription.pendingPlanId).toBeNull();
+    // The new subscription is the linked one from here on.
+    await dash('post', '/billing/cancel', session).expect(200);
+    expect(paystack.disabledSubscriptions.at(-1)).toEqual({
+      code: next.code,
+      token: next.token,
+    });
+  });
+
+  describe('moving to a smaller plan', () => {
+    const schedule = async () => {
+      const session = await signup();
+      const active = await activate(session, 'pro_monthly');
+      const basic = await planDetails('basic_monthly');
+      await dash('post', '/billing/downgrade', session)
+        .send({ planId: basic.id })
+        .expect(201);
+      const next = scheduledPlan(active, basic.plan_code);
+      const subscription = async () =>
+        (await dash('get', '/billing', session).expect(200)).body.data
+          .subscription as object;
+      return { session, active, next, subscription };
+    };
+
+    it('starts it when Paystack only announces it on the day', async () => {
+      const { session, active, next, subscription } = await schedule();
+      await endPeriod(session.orgId);
+      const ended = {
+        event: 'subscription.disable',
+        data: {
+          ...providerPayload(active.checkout, active.provider, session.orgId),
+          id: `disable_${seq()}`,
+        },
+      };
+      await billingWebhook(ended).expect(200);
+      await processed(ended.data.id);
+      expect(await subscription()).toMatchObject({ status: 'active' });
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      expect(await subscription()).toMatchObject({
+        status: 'active',
+        pendingPlanId: null,
+        plan: { key: 'basic_monthly' },
+      });
+    });
+
+    it('starts it unpaid when its first payment fails', async () => {
+      const { session, next, subscription } = await schedule();
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      await endPeriod(session.orgId);
+      const failed = {
+        event: 'invoice.payment_failed',
+        data: { ...next.paid.data, id: `failed_${seq()}`, status: 'failed' },
+      };
+      await billingWebhook(failed).expect(200);
+      await processed(failed.data.id);
+      expect(await subscription()).toMatchObject({
+        status: 'past_due',
+        pendingPlanId: null,
+        plan: { key: 'basic_monthly' },
+      });
+    });
+
+    it('drops it for an upgrade made in the meantime', async () => {
+      const { session, active, next, subscription } = await schedule();
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      const annual = await planDetails('pro_annual');
+      const event = subscriptionCreateEvent(
+        { ...active.checkout, planId: annual.id, planCode: annual.plan_code },
+        providerDetails(),
+        session.orgId,
+        futureDate(),
+      );
+      event.data.customer.customer_code = active.provider.customerCode;
+      await billingWebhook(event).expect(200);
+      await processed(event.data.id);
+      expect(await subscription()).toMatchObject({
+        pendingPlanId: null,
+        plan: { key: 'pro_annual' },
+      });
+      expect(paystack.disabledSubscriptions).toContainEqual({
+        code: next.code,
+        token: next.token,
+      });
+    });
+  });
+
+  describe('on a discontinued plan', () => {
+    const run = () => ctx.app.get(RetiredPlansService).run();
+    const subjects = (email: string) =>
+      sentTo(email).map(({ subject }) => subject);
+    const discontinued = (email: string) =>
+      sentTo(email).filter(({ text }) => text.includes('discontinued'));
+
+    /** Retires Basic monthly, and puts another in its place. */
+    const retire = async (replace = true, minutesAgo = 60) => {
+      await ctx.ownerPool.query(
+        `update plans set is_public = false, is_active = false,
+           retired_at = now() - $1 * interval '1 minute' where key = 'basic_monthly'`,
+        [minutesAgo],
+      );
+      if (!replace) return null;
+      const { rows } = await ctx.ownerPool.query<{ id: string }>(
+        `insert into plans (key, plan_code, name, tier, interval, entitlements, amount, currency)
+         select 'basic_monthly_v2', 'PLN_basic_v2', 'Basic v2', tier, interval, entitlements, 8000000, 'NGN'
+         from plans where key = 'basic_monthly' returning id`,
+      );
+      return rows[0].id;
+    };
+    const renewsIn = (orgId: string, days: number) =>
+      ctx.ownerPool.query(
+        `update subscriptions set next_payment_date = now() + $2 * interval '1 day',
+           current_period_end = now() + $2 * interval '1 day' where organization_id = $1`,
+        [orgId, days],
+      );
+    const setStatus = (orgId: string, status: string) =>
+      ctx.ownerPool.query(
+        `update subscriptions set status = $2, grace_ends_at = now() + interval '5 days'
+         where organization_id = $1`,
+        [orgId, status],
+      );
+    const overview = async (session: { accessToken: string }) =>
+      (await dash('get', '/billing', session).expect(200)).body.data;
+    const isDisabled = (code: string) =>
+      paystack.disabledSubscriptions.some((s) => s.code === code);
+
+    afterEach(async () => {
+      await ctx.ownerPool.query('truncate table subscriptions cascade');
+      await resetPlans(ctx.ownerPool);
+    });
+
+    it('tells the billing email once, reminds it, then cancels before renewal', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      await retire();
+
+      await run();
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(1);
+      expect(discontinued(checkout.email)[0].text).toContain(
+        'Switch to the current plan, ₦80,000 a month,',
+      );
+      expect((await overview(session)).subscription.isDiscontinued).toBe(true);
+
+      await renewsIn(session.orgId, 2.5);
+      // The first email went out before the last three days began.
+      await ctx.ownerPool.query(
+        `update subscriptions set discontinued_email_at = now() - interval '20 days'
+         where organization_id = $1`,
+        [session.orgId],
+      );
+      await ctx.ownerPool.query(
+        `update plans set retired_at = now() - interval '21 days' where key = 'basic_monthly'`,
+      );
+      await run();
+      await run();
+      expect(
+        subjects(checkout.email).filter((s) => s.includes('plan ends soon')),
+      ).toHaveLength(1);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+
+      await renewsIn(session.orgId, 0.9);
+      await run();
+      await run();
+      expect(
+        paystack.disabledSubscriptions.filter(
+          (s) => s.code === provider.subscriptionCode,
+        ),
+      ).toEqual([
+        { code: provider.subscriptionCode, token: provider.emailToken },
+      ]);
+      // It works until the time that was paid for runs out.
+      expect((await overview(session)).subscription).toMatchObject({
+        status: 'active',
+        cancelAtPeriodEnd: true,
+      });
+
+      const event = providerPayload(checkout, provider, session.orgId);
+      await billingWebhook({
+        event: 'subscription.not_renew',
+        data: { ...event, id: `not_renew_${seq()}` },
+      }).expect(200);
+      await billingWebhook({
+        event: 'subscription.disable',
+        data: { ...event, id: `disable_${seq()}` },
+      }).expect(200);
+      await eventually(async () => {
+        expect(subjects(checkout.email).at(-1)).toContain('Live sales are off');
+        expect((await overview(session)).subscription.status).toBe('cancelled');
+      });
+      expect(subjects(checkout.email).join()).not.toMatch(/will end|cancelled/);
+    });
+
+    it('waits before telling anyone, and leaves hidden plans to renew', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      await renewsIn(session.orgId, 0.5);
+
+      await retire(false, 5);
+      await run();
+      await ctx.ownerPool.query(
+        `update plans set is_active = true, retired_at = null where key = 'basic_monthly'`,
+      );
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(0);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+      expect((await overview(session)).subscription.isDiscontinued).toBe(false);
+    });
+
+    it('switches at renewal on the same card, and is left alone after that', async () => {
+      const session = await signup();
+      const active = await activate(session, 'basic_monthly');
+      const { checkout, provider } = active;
+      const early = await dash('post', '/billing/switch', session).expect(409);
+      expect(early.body.error.code).toBe('plan_not_discontinued');
+
+      await retire(false);
+      const none = await dash('post', '/billing/switch', session).expect(409);
+      expect(none.body.error.code).toBe('plan_not_available');
+      await run();
+      expect(discontinued(checkout.email)[0].text).toContain('See plans');
+
+      const replacementId = await retire();
+      const { body } = await dash('post', '/billing/switch', session).expect(
+        200,
+      );
+      expect(body.data.pendingPlanId).toBe(replacementId);
+      expect(paystack.scheduledSubscriptions).toContainEqual({
+        customer: provider.customerCode,
+        plan: 'PLN_basic_v2',
+        authorization: provider.authorizationCode,
+        startDate: body.data.startsAt as string,
+      });
+      expect(isDisabled(provider.subscriptionCode)).toBe(true);
+      const again = await dash('post', '/billing/switch', session).expect(409);
+      expect(again.body.error.code).toBe('plan_change_pending');
+
+      const sent = sentTo(checkout.email).length;
+      await renewsIn(session.orgId, 0.5);
+      await run();
+      expect(sentTo(checkout.email)).toHaveLength(sent);
+
+      const next = scheduledPlan(active, 'PLN_basic_v2');
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      expect((await overview(session)).subscription).toMatchObject({
+        isDiscontinued: true,
+        pendingPlanId: replacementId,
+      });
+      await endPeriod(session.orgId);
+      await billingWebhook(next.paid).expect(200);
+      await eventually(async () => {
+        const { subscription } = await overview(session);
+        expect(subscription).toMatchObject({
+          isDiscontinued: false,
+          pendingPlanId: null,
+          plan: { id: replacementId },
+        });
+      });
+    });
+
+    it('can still be switched once cancelled in Paystack', async () => {
+      const session = await signup();
+      const { provider } = await activate(session, 'basic_monthly');
+      await retire();
+      await renewsIn(session.orgId, 0.5);
+      await run();
+      await dash('post', '/billing/switch', session).expect(200);
+      expect(
+        paystack.disabledSubscriptions.filter(
+          (s) => s.code === provider.subscriptionCode,
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('pays for the replacement, not the old plan, after a missed payment', async () => {
+      const session = await signup();
+      const { checkout, provider } = await activate(session, 'basic_monthly');
+      const planId = await retire();
+      await setStatus(session.orgId, 'past_due');
+
+      await run();
+      expect(discontinued(checkout.email)).toHaveLength(1);
+      expect(isDisabled(provider.subscriptionCode)).toBe(false);
+      const refused = await dash('post', '/billing/pay-now', session).expect(
+        409,
+      );
+      expect(refused.body.error.code).toBe('plan_discontinued');
+      const unpaid = await dash('post', '/billing/switch', session).expect(409);
+      expect(unpaid.body.error.code).toBe('subscription_unpaid');
+      const paid = await dash('post', '/billing/upgrade', session)
+        .send({ planId })
+        .expect(201);
+      expect(
+        paystack.transactions.get(paid.body.data.reference as string)!.plan,
+      ).toBe('PLN_basic_v2');
+
+      await setStatus(session.orgId, 'suspended');
+      await run();
+      expect(isDisabled(provider.subscriptionCode)).toBe(true);
+      expect(discontinued(checkout.email)).toHaveLength(1);
+    });
+
+    it('carries on when one cinema fails, and tries it again', async () => {
+      const [first, second] = [await signup(), await signup()];
+      const a = await activate(first, 'basic_monthly');
+      const b = await activate(second, 'basic_monthly');
+      await retire();
+      ctx.platformMail.mockRejectedValueOnce(new Error('Resend is down'));
+
+      await run();
+      expect(
+        discontinued(a.checkout.email).length +
+          discontinued(b.checkout.email).length,
+      ).toBe(2); // Counts the failed attempt.
+      await run();
+      expect(
+        discontinued(a.checkout.email).length +
+          discontinued(b.checkout.email).length,
+      ).toBe(3);
     });
   });
 

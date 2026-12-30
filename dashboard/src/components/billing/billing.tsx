@@ -9,17 +9,25 @@ import { Loaded } from '@/components/settings/section';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { useCheckout, useCheckoutReturn } from '@/hooks/use-checkout';
 import { useNow } from '@/hooks/use-now';
 import { useSession } from '@/hooks/use-session';
 import { useBilling } from '@/hooks/use-settings';
 import { BILLING_KEY } from '@/hooks/use-setup';
 import { api } from '@/lib/api';
-import { billingAlert, isLive, planName } from '@/lib/billing';
+import {
+  billingAlert,
+  isLive,
+  moveTo,
+  planName,
+  replacementOf,
+} from '@/lib/billing';
 import { errorMessage } from '@/lib/errors';
 import { formatDay } from '@/lib/schedule';
 import type { BillingOverview, Subscription } from '@/lib/types';
 import { BillingNotice } from './billing-notice';
+import { PlanDialog } from './plan-dialog';
 import { Plans } from './plans';
 import { SeasonPass } from './season-pass';
 import { Usage } from './usage';
@@ -81,6 +89,33 @@ function CancelPlan({
   );
 }
 
+function Discontinued({ overview }: { overview: BillingOverview }) {
+  const [open, setOpen] = useState(false);
+  const replacement = replacementOf(overview);
+  const move = replacement && moveTo(replacement, overview.subscription);
+
+  return (
+    <div className="grid justify-items-start gap-3">
+      <p className="text-lg font-semibold text-destructive">
+        This plan has been discontinued
+      </p>
+      {replacement && move && move !== 'current' && (
+        <>
+          <Button onClick={() => setOpen(true)}>Switch to current plan</Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <PlanDialog
+              plan={replacement}
+              move={move}
+              overview={overview}
+              onDone={() => setOpen(false)}
+            />
+          </Dialog>
+        </>
+      )}
+    </div>
+  );
+}
+
 function PassActions({ subscription }: { subscription: Subscription }) {
   const changeCard = useMutation({
     mutationFn: api.billing.cardLink,
@@ -123,7 +158,9 @@ function Overview({ overview }: { overview: BillingOverview }) {
           )}
         </p>
       ) : (
-        alert && (
+        alert &&
+        // The note under the plan says it, with the button.
+        !(subscription?.isDiscontinued && subscription.status === 'active') && (
           <BillingNotice alert={alert}>
             {alert.needsPayment && <PayNow planId={subscription!.plan.id} />}
           </BillingNotice>
@@ -138,7 +175,12 @@ function Overview({ overview }: { overview: BillingOverview }) {
             pending={plans.find(({ id }) => id === subscription.pendingPlanId)}
             now={now}
           />
-          <PassActions subscription={subscription} />
+          {!payment &&
+            subscription.isDiscontinued &&
+            !subscription.pendingPlanId && <Discontinued overview={overview} />}
+          {!replacementOf(overview) && (
+            <PassActions subscription={subscription} />
+          )}
         </div>
       ) : (
         !payment && (

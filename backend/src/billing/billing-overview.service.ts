@@ -169,6 +169,7 @@ export class BillingOverviewService {
       cancelAtPeriodEnd: row.cancelAtPeriodEnd,
       pendingPlanId: row.pendingPlanId,
       plan: this.planView(row.plan),
+      isDiscontinued: !row.plan.isActive,
     };
   }
 }

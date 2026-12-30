@@ -60,6 +60,12 @@ export const usePlatformAdmins = () =>
     queryFn: platformApi.admins,
   });
 
+export const usePlatformPlans = () =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'plans'],
+    queryFn: platformApi.plans,
+  });
+
 export const usePlatformLogs = () =>
   useInfiniteQuery({
     queryKey: [...DATA_KEY, 'logs'],
@@ -69,7 +75,7 @@ export const usePlatformLogs = () =>
       meta.hasNextPage ? meta.page + 1 : undefined,
   });
 
-/** A change to the admins. The list and the activity both reload. */
+/** A change to the admins or plans. The lists and the activity all reload. */
 export const usePlatformChange = <I, T>(
   change: (input: I) => Promise<T>,
   onDone: (result: T, input: I) => void,

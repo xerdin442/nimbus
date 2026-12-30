@@ -1,3 +1,4 @@
+import { discountText } from './billing';
 import type { PlatformAdmin, PlatformLog } from './types';
 
 /** Waiting to join. Being blocked comes first: they can't, for now. */
@@ -21,7 +22,7 @@ export const isStranger = ({
 
 /** "ada@example.com invited tunde@example.com", with "You" for the reader. */
 export const describeLog = (
-  { action, actorEmail, target }: PlatformLog,
+  { action, actorEmail, target, details }: PlatformLog,
   me: string,
 ): string => {
   const actor = actorEmail === me ? 'You' : (actorEmail ?? 'Nimbus');
@@ -41,5 +42,25 @@ export const describeLog = (
       return `${subject} ${target === me ? 'were' : 'was'} blocked after three wrong codes`;
     case 'admin.unblocked':
       return `${actor} unblocked ${whom}`;
+    case 'plan.added':
+      return `${actor} added ${target}`;
+    case 'plan.code_changed':
+      return details?.from
+        ? `${actor} moved ${target} from ${details.from} to ${details.to}`
+        : `${actor} connected ${target} to ${details?.to}`;
+    case 'plan.discount_changed':
+      return details?.to
+        ? `${actor} set the discount on ${target} to ${discountText(Number(details.to))}`
+        : `${actor} took the discount off ${target}`;
+    case 'plan.limits_changed':
+      return `${actor} changed what ${target} includes`;
+    case 'plan.shown':
+      return `${actor} put ${target} on sale`;
+    case 'plan.hidden':
+      return `${actor} hid ${target}`;
+    case 'plan.retired':
+      return `${actor} retired ${target}`;
+    case 'plan.restored':
+      return `${actor} restored ${target}`;
   }
 };

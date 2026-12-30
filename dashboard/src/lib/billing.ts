@@ -97,7 +97,9 @@ export const isLive = (
 ): subscription is Subscription =>
   subscription?.status === 'active' || subscription?.status === 'past_due';
 
-export type PlanMove = 'subscribe' | 'current' | 'upgrade' | 'downgrade';
+/** `switch` is from a discontinued plan to the one that replaced it. */
+export type PlanMove =
+  'subscribe' | 'current' | 'switch' | 'upgrade' | 'downgrade';
 
 export const moveTo = (
   plan: Plan,
@@ -105,8 +107,18 @@ export const moveTo = (
 ): PlanMove => {
   if (!isLive(subscription)) return 'subscribe';
   const step = rankOf(plan) - rankOf(subscription.plan);
-  return step > 0 ? 'upgrade' : step < 0 ? 'downgrade' : 'current';
+  if (step) return step > 0 ? 'upgrade' : 'downgrade';
+  return subscription.isDiscontinued ? 'switch' : 'current';
 };
+
+/** The plan on sale in place of a discontinued one, until the cinema has switched. */
+export const replacementOf = ({
+  plans,
+  subscription,
+}: BillingOverview): Plan | undefined =>
+  subscription?.isDiscontinued && !subscription.pendingPlanId
+    ? plans.find((plan) => rankOf(plan) === rankOf(subscription.plan))
+    : undefined;
 
 /** Why a move can't be made now, if it can't. */
 export const blockedMove = (
@@ -115,8 +127,12 @@ export const blockedMove = (
 ): string | null => {
   if (!isLive(subscription) || move === 'current') return null;
   if (subscription.pendingPlanId) return 'A change is already on its way.';
-  if (move === 'upgrade') return null;
-  if (subscription.status === 'past_due') return 'Pay for your plan first.';
+  if (move === 'upgrade' || move === 'switch') return null;
+  if (subscription.status === 'past_due') {
+    return subscription.isDiscontinued
+      ? 'You can choose this once your plan ends.'
+      : 'Pay for your plan first.';
+  }
   return subscription.cancelAtPeriodEnd
     ? 'You can choose this once your plan ends.'
     : null;
@@ -127,10 +143,13 @@ const percent = new Intl.NumberFormat('en', {
   maximumFractionDigits: 1,
 });
 
+/** 0.155 is "15.5%". */
+export const discountText = (discount: number) => percent.format(discount);
+
 /** "Save 15% when you pay yearly", on plans with a discount. */
 export const discountTag = ({ interval, discount }: Plan) =>
   interval === 'annually' && discount
-    ? `Save ${percent.format(discount)} when you pay yearly`
+    ? `Save ${discountText(discount)} when you pay yearly`
     : null;
 
 /** What a year costs less than twelve months, or null when it doesn't. */
@@ -198,15 +217,26 @@ export const billingAlert = ({
   usage: { tickets },
 }: BillingOverview): BillingAlert | null => {
   if (!subscription) return null;
+  const { isDiscontinued } = subscription;
+  if (
+    isDiscontinued &&
+    (subscription.status === 'suspended' || subscription.status === 'cancelled')
+  ) {
+    return {
+      title: 'Live sales are off',
+      body: 'Your plan has been discontinued. Choose a current one to open them again. Tickets you’ve already sold still work at the door.',
+      isUrgent: true,
+    };
+  }
   switch (subscription.status) {
     case 'past_due':
       return {
         title: 'Your last payment didn’t go through',
         body: subscription.graceEndsAt
-          ? `Pay by ${formatDay(subscription.graceEndsAt)} to keep live sales open.`
+          ? `${isDiscontinued ? 'Choose a current plan' : 'Pay'} by ${formatDay(subscription.graceEndsAt)} to keep live sales open.`
           : 'Pay now to keep live sales open.',
         isUrgent: true,
-        needsPayment: true,
+        needsPayment: !isDiscontinued,
       };
     case 'suspended':
       return {
@@ -230,6 +260,14 @@ export const billingAlert = ({
     return {
       title: 'Live sales have stopped for the month',
       body: `You’ve sold ${number(used)} live tickets, the most your plan allows. ${subscription.plan.tier === 'basic' ? `Upgrade to keep selling, or wait until ${reset}.` : `They open again on ${reset}.`}`,
+      isUrgent: true,
+    };
+  }
+  if (isDiscontinued && !subscription.pendingPlanId) {
+    const end = subscription.currentPeriodEnd;
+    return {
+      title: 'Your plan has been discontinued',
+      body: `It ${end ? `works until ${formatDay(end)}` : 'won’t renew'}. Switch to a current plan to keep live sales open.`,
       isUrgent: true,
     };
   }

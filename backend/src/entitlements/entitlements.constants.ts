@@ -32,7 +32,7 @@ export const PRO_ENTITLEMENTS = {
   'tickets.hard_stop_pct': 20,
 } as const;
 
-/** The four public plans seeded into `plans`; their Paystack codes come from deployment env. */
+/** The four public plans seeded into `plans`; their Paystack codes are added on the platform page. */
 export const PUBLIC_PLANS = [
   {
     key: 'basic_monthly',

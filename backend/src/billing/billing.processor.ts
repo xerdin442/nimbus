@@ -7,16 +7,19 @@ import type {
 import {
   BILLING_QUEUE,
   PROCESS_BILLING_EVENT_JOB,
+  RETIRED_PLANS_JOB,
   SUSPEND_SUBSCRIPTION_JOB,
   SYNC_PLANS_JOB,
 } from '@src/common/types/constants';
 import { BillingWebhooksService } from './billing-webhooks.service';
 import { PlanSyncService } from './plan-sync.service';
+import { RetiredPlansService } from './retired-plans.service';
 
 @Processor(BILLING_QUEUE)
 export class BillingProcessor extends WorkerHost {
   constructor(
     private readonly planSync: PlanSyncService,
+    private readonly retiredPlans: RetiredPlansService,
     private readonly webhooks: BillingWebhooksService,
   ) {
     super();
@@ -28,6 +31,9 @@ export class BillingProcessor extends WorkerHost {
     switch (job.name) {
       case SYNC_PLANS_JOB:
         await this.planSync.run();
+        break;
+      case RETIRED_PLANS_JOB:
+        await this.retiredPlans.run();
         break;
       case PROCESS_BILLING_EVENT_JOB: {
         const { eventId } = job.data as ProcessBillingEventJob;

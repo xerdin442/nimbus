@@ -3,6 +3,8 @@ import type {
   Entitlements,
   Plan,
   PlanChoice,
+  PlanEntitlements,
+  PlatformPlan,
   Subscription,
 } from '@/lib/types';
 import { isLive, moveTo, toRemove } from '@/lib/billing';
@@ -18,13 +20,14 @@ import {
 } from './context';
 import type { MockData, MockOrganization } from './data';
 
+const CURRENCY: Currency = 'NGN';
 /** Off twelve monthly payments, for paying yearly. */
 const YEARLY_DISCOUNT = 0.15;
 
 /** Made-up prices, and the same limits as the API's own plans. */
 const TIERS: Record<
   'basic' | 'pro',
-  { name: string; monthly: number; includes: Entitlements }
+  { name: string; monthly: number; includes: PlanEntitlements }
 > = {
   basic: {
     name: 'Basic',
@@ -40,6 +43,9 @@ const TIERS: Record<
       'reports.export': false,
       'email.branding': false,
       tmdb_import: false,
+      'api.rate_limit_per_sec': 10,
+      'activity_logs.retention_days': 30,
+      'tickets.hard_stop_pct': 8,
     },
   },
   pro: {
@@ -56,35 +62,104 @@ const TIERS: Record<
       'reports.export': true,
       'email.branding': true,
       tmdb_import: true,
+      'api.rate_limit_per_sec': 50,
+      'activity_logs.retention_days': 365,
+      'tickets.hard_stop_pct': 20,
     },
   },
 };
 /** The same whatever the plan. */
 export const TEST_LIMITS = { api_keys: 2, webhook_endpoints: 1 };
-const HARD_STOP_PCT = { basic: 8, pro: 20 };
 const DAY_MS = 24 * 60 * 60_000;
 const GRACE_DAYS = 7;
 /** Paystack's call comes a moment after the payment. */
 const PAYMENT_DELAY_MS = 3500;
 
-const PLANS: Plan[] = (['basic', 'pro'] as const).flatMap((tier) =>
-  (['monthly', 'annually'] as const).map((interval) => ({
-    id: `plan-${tier}-${interval}`,
-    name: `${TIERS[tier].name} ${interval === 'monthly' ? 'monthly' : 'annual'}`,
-    tier,
-    interval,
-    amount:
-      interval === 'monthly'
-        ? TIERS[tier].monthly
-        : Math.round(TIERS[tier].monthly * 12 * (1 - YEARLY_DISCOUNT)),
-    currency: 'NGN' satisfies Currency,
-    discount: interval === 'annually' ? YEARLY_DISCOUNT : null,
-    entitlements: TIERS[tier].includes,
-  })),
-);
-const planOf = (planId: string) => PLANS.find((plan) => plan.id === planId)!;
+/** Made-up cinemas, besides the ones in this demo. */
+const SUBSCRIBERS = {
+  basic: { monthly: 6, annually: 2 },
+  pro: { monthly: 3, annually: 0 },
+};
 
-export type MockSubscription = Omit<Subscription, 'plan'> & { planId: string };
+export const seedPlans = (): PlatformPlan[] => [
+  ...(['basic', 'pro'] as const).flatMap((tier) =>
+    (['monthly', 'annually'] as const).map((interval) => ({
+      id: `plan-${tier}-${interval}`,
+      name: `${TIERS[tier].name} ${interval === 'monthly' ? 'monthly' : 'annual'}`,
+      tier,
+      interval,
+      amount:
+        interval === 'monthly'
+          ? TIERS[tier].monthly
+          : Math.round(TIERS[tier].monthly * 12 * (1 - YEARLY_DISCOUNT)),
+      currency: CURRENCY,
+      discount: interval === 'annually' ? YEARLY_DISCOUNT : null,
+      entitlements: TIERS[tier].includes,
+      planCode: `PLN_demo_${tier}_${interval}`,
+      status: 'on_sale' as const,
+      subscribers: SUBSCRIBERS[tier][interval],
+      syncedAt: daysFrom(-0.2),
+    })),
+  ),
+  {
+    id: 'plan-pro-next',
+    name: 'Pro monthly 2027',
+    tier: 'pro',
+    interval: 'monthly',
+    amount: 28_000_000,
+    currency: CURRENCY,
+    discount: null,
+    entitlements: { ...TIERS.pro.includes, 'locations.max': 15 },
+    planCode: 'PLN_demo_pro_next',
+    status: 'hidden',
+    subscribers: 0,
+    syncedAt: daysFrom(-0.2),
+  },
+  {
+    id: 'plan-basic-first',
+    name: 'Basic monthly 2025',
+    tier: 'basic',
+    interval: 'monthly',
+    amount: 6_000_000,
+    currency: CURRENCY,
+    discount: null,
+    entitlements: TIERS.basic.includes,
+    planCode: 'PLN_demo_basic_first',
+    status: 'retired',
+    subscribers: 1,
+    syncedAt: daysFrom(-0.2),
+  },
+];
+
+/** The saved plans, for looking one up without passing them around. */
+let catalog: PlatformPlan[] = [];
+export const loadPlans = (plans: PlatformPlan[]) => (catalog = plans);
+const planOf = (planId: string) => catalog.find((plan) => plan.id === planId)!;
+
+/** What an owner gets to see of a plan. */
+const planView = ({
+  id: planId,
+  name,
+  tier,
+  interval,
+  amount,
+  currency,
+  discount,
+  entitlements,
+}: PlatformPlan): Plan => ({
+  id: planId,
+  name,
+  tier,
+  interval,
+  amount,
+  currency,
+  discount,
+  entitlements,
+});
+
+export type MockSubscription = Omit<Subscription, 'plan' | 'isDiscontinued'> & {
+  planId: string;
+};
 
 export interface MockBilling {
   subscription: MockSubscription | null;
@@ -133,6 +208,8 @@ export const BILLING_SAMPLES = {
   busy: 'Close to the ticket limit',
   past_due: 'Payment failed',
   suspended: 'Live sales off',
+  discontinued: 'Plan discontinued',
+  ended: 'Discontinued plan ended',
   none: 'No plan yet',
 } as const;
 export type BillingSample = keyof typeof BILLING_SAMPLES;
@@ -142,6 +219,23 @@ export const sampleBilling = (
   email: string,
 ): MockBilling => {
   if (sample === 'none') return NO_BILLING;
+  if (sample === 'discontinued' || sample === 'ended') {
+    const old = startOf('plan-basic-first', daysFrom(-20));
+    return {
+      email,
+      checkout: null,
+      ticketsSold: 1_840,
+      subscription:
+        sample === 'ended'
+          ? {
+              ...old,
+              status: 'cancelled',
+              currentPeriodEnd: daysFrom(-1),
+              nextPaymentDate: daysFrom(-1),
+            }
+          : old,
+    };
+  }
   const subscription = startOf('plan-pro-monthly', daysFrom(-12));
   return {
     email,
@@ -169,7 +263,12 @@ const subscriptionOf = ({
 }: MockOrganization): Subscription | null => {
   if (!subscription) return null;
   const { planId, ...rest } = subscription;
-  return { ...rest, plan: planOf(planId) };
+  const plan = planOf(planId);
+  return {
+    ...rest,
+    plan: planView(plan),
+    isDiscontinued: plan.status === 'retired',
+  };
 };
 
 export const requireLivePlan = (context: SignedInContext) => {
@@ -235,7 +334,10 @@ export const settleBilling = ({ organizations }: MockData) => {
       Date.parse(current.currentPeriodEnd!) <= Date.now()
     ) {
       const end = current.currentPeriodEnd!;
-      if (current.cancelAtPeriodEnd && !current.pendingPlanId) {
+      const isEnding =
+        current.cancelAtPeriodEnd ||
+        planOf(current.planId).status === 'retired';
+      if (isEnding && !current.pendingPlanId) {
         current = { ...current, status: 'cancelled', cancelAtPeriodEnd: false };
       } else {
         const { startedAt } = current;
@@ -268,7 +370,9 @@ const usageOf = (context: SignedInContext) => {
     items.filter((item) => item.organizationId === organization.id);
   const { subscription, ticketsSold } = organization.billing;
   const limit = entitlementsOf(organization)['tickets.monthly'];
-  const tier = subscription ? planOf(subscription.planId).tier : 'basic';
+  const { 'tickets.hard_stop_pct': spare } = subscription
+    ? planOf(subscription.planId).entitlements
+    : TIERS.basic.includes;
 
   return {
     locations: own(data.locations).filter((item) => !item.archivedAt).length,
@@ -286,9 +390,7 @@ const usageOf = (context: SignedInContext) => {
     tickets: {
       used: ticketsSold,
       limit,
-      hardStop: Math.floor(
-        limit * (1 + HARD_STOP_PCT[tier as 'basic' | 'pro'] / 100),
-      ),
+      hardStop: Math.floor(limit * (1 + spare / 100)),
       periodStart: monthStart(subscription?.startedAt ?? now()),
     },
   };
@@ -314,7 +416,10 @@ const checkoutFor = (organization: MockOrganization, planId: string) => {
 
 const chosen = ({ body }: SignedInContext) => {
   const choice = body as PlanChoice;
-  const plan = PLANS.find(({ id: planId }) => planId === choice.planId);
+  const plan = catalog.find(
+    ({ id: planId, status }) =>
+      planId === choice.planId && status === 'on_sale',
+  );
   if (!plan) throw new MockError(404, 'NotFound', 'Plan not found');
   return { plan, email: choice.billingEmail };
 };
@@ -352,7 +457,9 @@ export const billingRoutes: Route<SignedInContext>[] = [
       const organization = ownBilling(context);
       return {
         data: {
-          plans: PLANS,
+          plans: catalog
+            .filter(({ status }) => status === 'on_sale')
+            .map(planView),
           subscription: subscriptionOf(organization),
           entitlements: entitlementsOf(organization),
           usage: usageOf(context),
@@ -372,7 +479,13 @@ export const billingRoutes: Route<SignedInContext>[] = [
         if (isLive(subscription)) {
           throw conflict('subscription_exists', 'You already have a plan');
         }
-      } else if (moveTo(plan, currentOf(organization)) !== 'upgrade') {
+      } else if (
+        moveTo(plan, currentOf(organization)) !== 'upgrade' &&
+        !(
+          subscription?.status === 'past_due' &&
+          moveTo(plan, subscription) === 'switch'
+        )
+      ) {
         throw conflict(
           'not_an_upgrade',
           'Choose a plan above your current one',
@@ -392,12 +505,21 @@ export const billingRoutes: Route<SignedInContext>[] = [
   ],
   [
     'POST',
-    /^\/dashboard\/billing\/downgrade$/,
+    /^\/dashboard\/billing\/(downgrade|switch)$/,
     (context) => {
       const organization = ownBilling(context);
-      const { plan } = chosen(context);
       const current = currentOf(organization);
-      if (moveTo(plan, current) !== 'downgrade') {
+      const isSwitch = context.params[0] === 'switch';
+      const plan = isSwitch
+        ? catalog.find(
+            (other) =>
+              other.status === 'on_sale' && moveTo(other, current) === 'switch',
+          )
+        : chosen(context).plan;
+      if (!plan) {
+        throw conflict('plan_not_available', 'Nothing has replaced it yet');
+      }
+      if (!isSwitch && moveTo(plan, current) !== 'downgrade') {
         throw conflict(
           'not_a_downgrade',
           'Choose a plan below your current one',
@@ -418,7 +540,7 @@ export const billingRoutes: Route<SignedInContext>[] = [
       subscription.pendingPlanId = plan.id;
       subscription.cancelAtPeriodEnd = true;
       return {
-        status: 201,
+        status: isSwitch ? 200 : 201,
         data: { pendingPlanId: plan.id, startsAt: current.nextPaymentDate },
       };
     },
@@ -444,6 +566,9 @@ export const billingRoutes: Route<SignedInContext>[] = [
         subscription?.status !== 'suspended'
       ) {
         throw conflict('subscription_current', 'Your plan is already paid for');
+      }
+      if (planOf(subscription.planId).status === 'retired') {
+        throw conflict('plan_discontinued', 'Choose another plan');
       }
       return checkoutFor(organization, subscription.planId);
     },

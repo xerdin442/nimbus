@@ -155,4 +155,12 @@ export const platformActionEnum = pgEnum('platform_action', [
   'admin.removed',
   'admin.blocked',
   'admin.unblocked',
+  'plan.added',
+  'plan.code_changed',
+  'plan.discount_changed',
+  'plan.limits_changed',
+  'plan.shown',
+  'plan.hidden',
+  'plan.retired',
+  'plan.restored',
 ]);

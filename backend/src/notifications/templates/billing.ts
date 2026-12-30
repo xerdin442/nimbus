@@ -19,13 +19,15 @@ const INTERVALS: Partial<Record<Plan['interval'], string>> = {
 
 const footnote = (orgName: string) => `Sent to the owner of ${orgName}.`;
 
-const planPass = (plan: EmailPlan | null) => {
-  const price =
-    plan?.amount && plan.currency
-      ? `${formatMoney(plan.amount, plan.currency)} ${INTERVALS[plan.interval] ?? ''}`.trim()
-      : undefined;
-  return { value: plan?.name ?? 'Your plan', note: price };
-};
+const priceOf = (plan: EmailPlan | null) =>
+  plan?.amount && plan.currency
+    ? `${formatMoney(plan.amount, plan.currency)} ${INTERVALS[plan.interval] ?? ''}`.trim()
+    : undefined;
+
+const planPass = (plan: EmailPlan | null) => ({
+  value: plan?.name ?? 'Your plan',
+  note: priceOf(plan),
+});
 
 const daysStub = (date: Date, purpose: string) => {
   const days = daysUntil(date);
@@ -113,6 +115,65 @@ export const subscriptionCancellationScheduledEmail = (
       stub: daysStub(input.accessUntil, 'left'),
     },
     action: { label: 'See your plan', url: input.billingUrl },
+    footnote: footnote(input.orgName),
+  });
+
+interface DiscontinuedEmailInput extends BillingEmailInput {
+  plan: EmailPlan;
+  /** The plan on sale in its place, if there is one. */
+  replacement: EmailPlan | null;
+}
+
+const switchAction = ({ replacement, billingUrl }: DiscontinuedEmailInput) => ({
+  label: replacement ? 'Switch to current plan' : 'See plans',
+  url: billingUrl,
+});
+
+/** "Switch to the current plan, ₦75,000 a month," */
+const switchTo = ({ replacement }: DiscontinuedEmailInput) => {
+  if (!replacement) return 'Choose another plan';
+  const price = priceOf(replacement);
+  return `Switch to the current plan${price ? `, ${price},` : ''}`;
+};
+
+export const planDiscontinuedEmail = (
+  input: DiscontinuedEmailInput & { endsAt: Date },
+): RenderedEmail =>
+  nimbusEmail({
+    subject: `Nimbus: ${input.plan.name} has been discontinued`,
+    title: 'Your plan has been discontinued.',
+    intro: `${input.orgName} can keep using it until ${formatDay(input.endsAt)}, and it won’t renew. ${switchTo(input)} to keep live sales open after that.`,
+    pass: {
+      ...planPass(input.plan),
+      stub: daysStub(input.endsAt, 'left'),
+    },
+    action: switchAction(input),
+    footnote: footnote(input.orgName),
+  });
+
+export const planDiscontinuedReminderEmail = (
+  input: DiscontinuedEmailInput & { endsAt: Date },
+): RenderedEmail =>
+  nimbusEmail({
+    subject: `Nimbus: ${input.orgName}’s plan ends soon`,
+    title: 'Your plan ends soon.',
+    intro: `It has been discontinued, so it won’t renew on ${formatDay(input.endsAt)}. ${switchTo(input)} to keep live sales open.`,
+    pass: {
+      ...planPass(input.plan),
+      stub: daysStub(input.endsAt, 'left'),
+    },
+    action: switchAction(input),
+    footnote: footnote(input.orgName),
+  });
+
+export const planDiscontinuedEndedEmail = (
+  input: DiscontinuedEmailInput,
+): RenderedEmail =>
+  nimbusEmail({
+    subject: `Nimbus: Live sales are off for ${input.orgName}`,
+    title: 'Live sales are off.',
+    intro: `${input.plan.name} has been discontinued, and your time on it has ended. ${switchTo(input)} to open live sales again. Tickets you’ve sold still work at the door.`,
+    action: switchAction(input),
     footnote: footnote(input.orgName),
   });
 

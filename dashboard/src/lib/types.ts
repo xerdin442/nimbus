@@ -154,10 +154,12 @@ export interface Subscription {
   /** After a failed payment, live sales stop here. */
   graceEndsAt: string | null;
   startedAt: string;
-  /** Also true while a move to a lower plan is waiting. */
+  /** Also true while a move to another plan is waiting. */
   cancelAtPeriodEnd: boolean;
-  /** The lower plan it moves to when this period ends. */
+  /** The plan it moves to when this period ends. */
   pendingPlanId: string | null;
+  /** Its plan is retired, so it ends instead of renewing. */
+  isDiscontinued: boolean;
 }
 
 export interface TicketUsage {
@@ -654,9 +656,58 @@ export interface PlatformLog {
     | 'admin.joined'
     | 'admin.removed'
     | 'admin.blocked'
-    | 'admin.unblocked';
+    | 'admin.unblocked'
+    | 'plan.added'
+    | 'plan.code_changed'
+    | 'plan.discount_changed'
+    | 'plan.limits_changed'
+    | 'plan.shown'
+    | 'plan.hidden'
+    | 'plan.retired'
+    | 'plan.restored';
   /** Null when Nimbus did it by itself. */
   actorEmail: string | null;
+  /** An admin's email, or a plan's name. */
   target: string;
+  /** Old and new values, for changes to a discount or a Paystack code. */
+  details: { from: string | number | null; to: string | number | null } | null;
   createdAt: string;
 }
+
+/** Everything a plan sets, including what cinemas aren't shown. */
+export interface PlanEntitlements extends Entitlements {
+  'api.rate_limit_per_sec': number;
+  'activity_logs.retention_days': number;
+  'tickets.hard_stop_pct': number;
+}
+
+export type PlanStatus = 'on_sale' | 'hidden' | 'retired';
+
+export interface PlatformPlan extends Plan {
+  entitlements: PlanEntitlements;
+  /** Null until someone adds it. */
+  planCode: string | null;
+  status: PlanStatus;
+  /** Cinemas on it or moving to it. With any, its code and limits are locked. */
+  subscribers: number;
+  /** When its price was last copied from Paystack. */
+  syncedAt: string | null;
+}
+
+/** What Paystack has for a code. */
+export type PaystackPlan = Pick<Plan, 'name' | 'interval'> & {
+  planCode: string;
+  amount: number;
+  currency: Currency;
+};
+
+export interface NewPlan {
+  planCode: string;
+  tier: 'basic' | 'pro';
+  entitlements: PlanEntitlements;
+  discount?: number | null;
+}
+
+export type PlanChanges = Partial<
+  Pick<PlatformPlan, 'entitlements' | 'discount' | 'status'>
+> & { planCode?: string };

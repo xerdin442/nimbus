@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   billing_email_taken:
     'Another cinema already uses this billing email. Use a different one.',
   plan_not_available: 'This plan can’t be bought just yet. Try again later.',
+  plan_discontinued: 'This plan has been discontinued. Choose another one.',
   subscription_exists: 'You already have a plan. Reload the page to see it.',
   subscription_not_linked:
     'Paystack is still setting up your plan. Try again in a minute.',
@@ -43,6 +44,16 @@ const MESSAGES: Record<string, string> = {
   platform_admin_exists: 'They’re already an admin.',
   platform_admin_blocked: 'This email is blocked. Unblock it first.',
   super_admin_only: 'Only the super admin can perform this action.',
+  plan_code_not_found:
+    'Paystack has no plan with this code. Check that it’s from the same mode as Nimbus’s key.',
+  plan_interval_unsupported: 'Only monthly and annual plans can be sold.',
+  plan_interval_mismatch:
+    'This code is billed at a different interval. Add it as a new plan instead.',
+  plan_not_connected: 'Add its Paystack code first.',
+  plan_has_subscribers:
+    'A cinema is subscribed to this plan now, so its code and limits are locked.',
+  billing_key_rejected:
+    'Paystack didn’t accept Nimbus’s own key. Check PAYSTACK_BILLING_SECRET_KEY on the API.',
   invalid_verification_token: 'This link has expired or was already used.',
 };
 
@@ -77,7 +88,16 @@ const PRO_FEATURES: Record<string, string> = {
   'email.branding': 'Styling your emails is part of the Pro plan.',
 };
 
+const PLAN_CONFLICTS: Record<string, (name: string) => string> = {
+  plan_code_taken: (name) => `${name} already uses this code.`,
+  plan_already_on_sale: (name) =>
+    `${name} is on sale. Hide or retire it first.`,
+};
+
 export const errorMessage = (error: unknown): string => {
+  if (error instanceof ApiError && error.code in PLAN_CONFLICTS) {
+    return PLAN_CONFLICTS[error.code]((error.details as { name: string }).name);
+  }
   if (error instanceof ApiError && error.code in MESSAGES) {
     return MESSAGES[error.code];
   }
