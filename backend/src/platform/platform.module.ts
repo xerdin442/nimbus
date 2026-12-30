@@ -7,6 +7,8 @@ import { PlatformAuthService } from './platform-auth.service';
 import { PlatformCinemasController } from './platform-cinemas.controller';
 import { PlatformCinemasService } from './platform-cinemas.service';
 import { PlatformLogsService } from './platform-logs.service';
+import { PlatformPaymentsController } from './platform-payments.controller';
+import { PlatformPaymentsService } from './platform-payments.service';
 import { PlatformPlansController } from './platform-plans.controller';
 import { PlatformPlansService } from './platform-plans.service';
 import { SignInCodesService } from './sign-in-codes.service';
@@ -18,6 +20,7 @@ import { SignInCodesService } from './sign-in-codes.service';
     PlatformAuthController,
     PlatformAdminsController,
     PlatformCinemasController,
+    PlatformPaymentsController,
     PlatformPlansController,
   ],
   providers: [
@@ -25,6 +28,7 @@ import { SignInCodesService } from './sign-in-codes.service';
     PlatformAdminsService,
     PlatformCinemasService,
     PlatformLogsService,
+    PlatformPaymentsService,
     PlatformPlansService,
     SignInCodesService,
   ],

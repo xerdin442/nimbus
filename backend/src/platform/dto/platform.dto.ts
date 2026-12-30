@@ -6,6 +6,7 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
@@ -68,4 +69,10 @@ export class ExtendPaymentDeadlineDto {
   @Type(() => Date)
   @IsDate()
   until: Date;
+}
+
+export class MatchPaymentDto {
+  /** The cinema it belongs to. */
+  @IsUUID()
+  organizationId: string;
 }

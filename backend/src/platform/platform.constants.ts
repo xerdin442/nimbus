@@ -13,3 +13,5 @@ export const PLATFORM_SESSION_TTL_MS = 6 * HOUR_MS;
 export const PLATFORM_INVITE_TTL_MS = DAY_MS;
 /** The furthest ahead an unpaid cinema's deadline can be moved. */
 export const DEADLINE_EXTENSION_MAX_MS = 30 * DAY_MS;
+/** Well past the last try, so an event still waiting by then was lost on the way. */
+export const PAYMENT_OVERDUE_MS = HOUR_MS;
