@@ -106,10 +106,10 @@ export const platformApi = {
         own({ method: 'PUT', body }),
       ),
     ),
-  giveMoreTime: ({ id, until }: { id: string; until: string }) =>
+  extendPaymentDeadline: ({ id, until }: { id: string; until: string }) =>
     signedIn(
       request<PlatformCinemaView>(
-        `/platform/cinemas/${id}/more-time`,
+        `/platform/cinemas/${id}/extend-grace-period`,
         own({ method: 'POST', body: { until } }),
       ),
     ),

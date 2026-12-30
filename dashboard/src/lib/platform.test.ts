@@ -79,7 +79,7 @@ describe('describeLog', () => {
     ).toBe('You changed Lagoon Pictures’s limits: Festival week');
     expect(
       cinema({
-        action: 'cinema.given_time',
+        action: 'cinema.payment_deadline_extended',
         details: { from: null, to: '2027-01-12T09:00:00Z' },
       }),
     ).toBe('You gave Lagoon Pictures until 12 January 2027 to pay');

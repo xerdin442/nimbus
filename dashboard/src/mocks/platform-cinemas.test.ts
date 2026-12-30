@@ -83,7 +83,7 @@ describe('mock platform cinemas', () => {
 
   it('gives more time to pay, and only to those who owe', async () => {
     const until = inDays(7);
-    const { subscription } = await platformApi.giveMoreTime({
+    const { subscription } = await platformApi.extendPaymentDeadline({
       id: SUNBIRD,
       until,
     });
@@ -92,13 +92,13 @@ describe('mock platform cinemas', () => {
       graceEndsAt: until,
     });
     await expect(
-      platformApi.giveMoreTime({ id: SUNBIRD, until: inDays(3) }),
+      platformApi.extendPaymentDeadline({ id: SUNBIRD, until: inDays(3) }),
     ).rejects.toMatchObject({ code: 'grace_already_longer' });
     await expect(
-      platformApi.giveMoreTime({ id: LAGOON, until }),
+      platformApi.extendPaymentDeadline({ id: LAGOON, until }),
     ).rejects.toMatchObject({ code: 'subscription_current' });
     await expect(
-      platformApi.giveMoreTime({ id: PALM, until: inDays(31) }),
+      platformApi.extendPaymentDeadline({ id: PALM, until: inDays(31) }),
     ).rejects.toMatchObject({ status: 400 });
   });
 
@@ -107,7 +107,7 @@ describe('mock platform cinemas', () => {
     await platformApi.cinema(PALM);
     for (const change of [
       platformApi.setLimits({ id: PALM, limits: {}, reason: 'No' }),
-      platformApi.giveMoreTime({ id: PALM, until: inDays(5) }),
+      platformApi.extendPaymentDeadline({ id: PALM, until: inDays(5) }),
     ]) {
       await expect(change).rejects.toMatchObject({ code: 'super_admin_only' });
     }

@@ -25,7 +25,7 @@ const DAYS = [3, 7, 14];
 /** The API allows no date further away. */
 const MAX_WAIT_MS = 30 * 24 * 60 * 60_000;
 
-export function MoreTime({
+export function ExtendDeadline({
   cinema: { id, name },
   subscription,
 }: {
@@ -35,7 +35,7 @@ export function MoreTime({
   const [openedAt, setOpenedAt] = useState<number | null>(null);
   const [days, setDays] = useState(DAYS[1]);
   const give = usePlatformChange(
-    platformApi.giveMoreTime,
+    platformApi.extendPaymentDeadline,
     (_, { until }: { id: string; until: string }) => {
       toast.success(`${name} has until ${formatDay(until)} to pay`);
       setOpenedAt(null);
@@ -84,7 +84,7 @@ export function MoreTime({
                 <Choice
                   key={count}
                   type="radio"
-                  name="more-time"
+                  name="extension"
                   label={isOff ? `${count} days` : `${count} more days`}
                   hint={`Until ${formatDay(until)}`}
                   checked={count === chosen.count}

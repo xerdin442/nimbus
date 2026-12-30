@@ -666,7 +666,7 @@ export interface PlatformLog {
     | 'plan.retired'
     | 'plan.restored'
     | 'cinema.limits_changed'
-    | 'cinema.given_time';
+    | 'cinema.payment_deadline_extended';
   /** Null when Nimbus did it by itself. */
   actorEmail: string | null;
   /** An admin's email, or a plan's or cinema's name. */

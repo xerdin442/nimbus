@@ -122,7 +122,7 @@ export const platformCinemaRoutes: Route<Context>[] = [
   ],
   [
     'POST',
-    /^\/platform\/cinemas\/([^/]+)\/more-time$/,
+    /^\/platform\/cinemas\/([^/]+)\/extend-grace-period$/,
     superAdminOnly((context, me) => {
       const cinema = findCinema(context);
       const { until } = context.body as { until: string };
@@ -143,10 +143,16 @@ export const platformCinemaRoutes: Route<Context>[] = [
         throw new MockError(409, 'grace_already_longer', 'Already longer');
       }
       Object.assign(subscription, { status: 'past_due', graceEndsAt: until });
-      record(context, 'cinema.given_time', cinema.name, me.email, {
-        from,
-        to: until,
-      });
+      record(
+        context,
+        'cinema.payment_deadline_extended',
+        cinema.name,
+        me.email,
+        {
+          from,
+          to: until,
+        },
+      );
       return { data: view(context, cinema) };
     }),
   ],

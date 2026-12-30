@@ -31,7 +31,7 @@ import type {
 } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { ChangeLimits } from './custom-limits';
-import { MoreTime } from './more-time';
+import { ExtendDeadline } from './extend-deadline';
 import { ago, ARRIVES, turnDelay } from './rows';
 
 const number = (value: number) => value.toLocaleString('en');
@@ -57,7 +57,7 @@ function Plan({
       aside={
         canEdit &&
         owesPayment(subscription) && (
-          <MoreTime cinema={cinema} subscription={subscription} />
+          <ExtendDeadline cinema={cinema} subscription={subscription} />
         )
       }
     >

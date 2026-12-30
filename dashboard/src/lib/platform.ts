@@ -65,7 +65,7 @@ export const describeLog = (
       return `${actor} restored ${target}`;
     case 'cinema.limits_changed':
       return `${actor} changed ${target}’s limits: ${details?.reason}`;
-    case 'cinema.given_time':
+    case 'cinema.payment_deadline_extended':
       return `${actor} gave ${target} until ${formatDay(String(details?.to))} to pay`;
   }
 };
