@@ -17,7 +17,7 @@ import type { PlatformAdminContext } from '@src/common/types';
 import { MatchPaymentDto } from './dto/platform.dto';
 import { PlatformPaymentsService } from './platform-payments.service';
 
-/** Messages about subscriptions that need a person. Everything else is handled by itself. */
+/** Messages about subscriptions that need an admin. Everything else is handled by itself. */
 @PlatformOnly()
 @Controller('platform/payments')
 export class PlatformPaymentsController {
