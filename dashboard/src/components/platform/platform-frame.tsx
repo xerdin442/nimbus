@@ -63,6 +63,7 @@ function AdminMenu({
 
 const PAGES = [
   { href: '/platform', label: 'Plans' },
+  { href: '/platform/cinemas', label: 'Cinemas' },
   { href: '/platform/admins', label: 'Admins' },
 ];
 
@@ -79,7 +80,13 @@ function PlatformNav() {
           <li key={href}>
             <Link
               href={href}
-              aria-current={href === pathname ? 'page' : undefined}
+              aria-current={
+                href === pathname
+                  ? 'page'
+                  : href !== '/platform' && pathname.startsWith(`${href}/`)
+                    ? 'true'
+                    : undefined
+              }
               className="flex h-10 items-center rounded-lg px-3 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-secondary aria-[current]:text-foreground"
             >
               {label}
