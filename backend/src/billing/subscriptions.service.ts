@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import type { RedisClientType } from 'redis';
 import { DbService } from '@src/db/db.service';
 import { plans, subscriptions } from '@src/db/schema';
@@ -67,23 +67,31 @@ export class SubscriptionsService {
     });
   }
 
-  /** The plan on sale in place of a retired one, if there is one yet. */
-  async replacementFor({
-    tier,
-    interval,
-  }: Pick<Plan, 'tier' | 'interval'>): Promise<Plan | null> {
-    const [plan] = await this.db.client
+  /** The plans a cinema can buy: everyone's, and its own Enterprise ones. */
+  plansOnSale(orgId: string): Promise<Plan[]> {
+    return this.db.client
       .select()
       .from(plans)
       .where(
         and(
-          eq(plans.tier, tier),
-          eq(plans.interval, interval),
           eq(plans.isPublic, true),
           eq(plans.isActive, true),
+          or(isNull(plans.organizationId), eq(plans.organizationId, orgId)),
         ),
-      );
-    return plan ?? null;
+      )
+      .orderBy(asc(plans.tier), asc(plans.interval));
+  }
+
+  /** The plan on sale at the same tier and interval, if there is one yet. */
+  async replacementFor(
+    { tier, interval }: Pick<Plan, 'tier' | 'interval'>,
+    orgId: string,
+  ): Promise<Plan | null> {
+    const onSale = await this.plansOnSale(orgId);
+    return (
+      onSale.find((plan) => plan.tier === tier && plan.interval === interval) ??
+      null
+    );
   }
 
   async clear(orgId: string): Promise<void> {

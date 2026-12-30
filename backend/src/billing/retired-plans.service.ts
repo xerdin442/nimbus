@@ -117,7 +117,7 @@ export class RetiredPlansService {
       build({
         orgName: org.name,
         plan,
-        replacement: await this.subscriptions.replacementFor(plan),
+        replacement: await this.subscriptions.replacementFor(plan, org.id),
         endsAt,
         billingUrl: `${Secrets.DASHBOARD_URL}/billing`,
       }),

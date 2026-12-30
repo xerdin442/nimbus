@@ -668,7 +668,7 @@ export class BillingWebhooksService {
 
     const plan = await this.planById(existing.planId);
     if (plan && !plan.isActive) {
-      const replacement = await this.subscriptions.replacementFor(plan);
+      const replacement = await this.subscriptions.replacementFor(plan, orgId);
       await this.notify(orgId, (org) =>
         planDiscontinuedEndedEmail({
           orgName: org.name,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
+import { and, count, eq, gt, isNull } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import {
   apiKeys,
@@ -7,7 +7,6 @@ import {
   locations,
   memberships,
   organizations,
-  plans,
   screens,
   webhookEndpoints,
 } from '@src/db/schema';
@@ -34,12 +33,8 @@ export class BillingOverviewService {
   ) {}
 
   async get(orgId: string): Promise<BillingOverview> {
-    const [publicPlans, current, entitlements, org] = await Promise.all([
-      this.db.client
-        .select()
-        .from(plans)
-        .where(and(eq(plans.isPublic, true), eq(plans.isActive, true)))
-        .orderBy(asc(plans.tier), asc(plans.interval)),
+    const [plansOnSale, current, entitlements, org] = await Promise.all([
+      this.subscriptions.plansOnSale(orgId),
       this.subscriptions.getLatest(orgId),
       this.entitlements.getAll(orgId),
       this.db.client
@@ -50,7 +45,7 @@ export class BillingOverviewService {
     ]);
 
     return {
-      plans: publicPlans.map((plan) => this.planView(plan)),
+      plans: plansOnSale.map((plan) => this.planView(plan)),
       subscription: current ? this.subscriptionView(current) : null,
       entitlements,
       usage: await this.usage(orgId, entitlements),
