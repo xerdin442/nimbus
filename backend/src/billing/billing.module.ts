@@ -42,6 +42,8 @@ import { UsageService } from './usage.service';
     UsageService,
   ],
   exports: [
+    BillingOverviewService,
+    BillingWebhooksService,
     PaystackBillingClient,
     PlanSyncService,
     SubscriptionsService,
