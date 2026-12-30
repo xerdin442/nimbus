@@ -186,6 +186,10 @@ A customer can finish paying after their seats were released. If the seats are s
 
 Payment providers resend webhooks, and websites retry requests that timed out. Each Paystack event is stored under a unique key before anything acts on it, so a repeat changes nothing. Storefronts can send an `Idempotency-Key`, and a retry within 24 hours gets the first answer back instead of a second reservation. See [`payment-webhooks.service.ts`](src/payments/payment-webhooks.service.ts) and [`idempotency.interceptor.ts`](src/common/interceptors/idempotency.interceptor.ts).
 
+### A payment that can't be handled yet
+
+Nimbus tells Paystack a message arrived as soon as it's stored, so Paystack won't send it again. If handling it fails, it's tried eight times over about ten minutes. After that, a job picks it up every 15 minutes for three days, which covers a long outage or a refund that Paystack refuses. Then Nimbus tries one last time and logs an error with the payment's reference. See `retryUnfinished` in [`payment-webhooks.service.ts`](src/payments/payment-webhooks.service.ts).
+
 ### Many cinemas, one database
 
 A forgotten `WHERE` shouldn't show one cinema another's sales, so Postgres does the checking. Row-level security compares every tenant row with the cinema set for the current transaction, and the API connects as a role that can't bypass it. If the cinema was never set, queries on those tables return nothing. See [`db.service.ts`](src/db/db.service.ts) and [`rls-isolation.e2e-spec.ts`](test/rls-isolation.e2e-spec.ts).
