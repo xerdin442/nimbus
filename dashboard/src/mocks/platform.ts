@@ -1,5 +1,6 @@
 import type { PlatformAdmin, PlatformLog } from '@/lib/types';
 import { seedPlans } from './billing';
+import { FESTIVAL, type MockCinema, seedCinemas } from './cinemas';
 import {
   type Context,
   id,
@@ -29,6 +30,8 @@ export interface MockPlatform {
   codes: Record<string, { code: string; sentAt: number }>;
   tries: Record<string, number>;
   session: { adminId: string; expiresAt: string } | null;
+  /** Made-up ones, besides those signed up in the demo. */
+  cinemas: MockCinema[];
 }
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -92,6 +95,13 @@ export const seedPlatform = (): MockPlatform => {
     logs: [
       log('admin.invited', zainab, superAdmin, 5 * HOUR_MS),
       log('plan.added', 'Pro monthly 2027', superAdmin, 2 * DAY_MS),
+      log(
+        'cinema.limits_changed',
+        'Northlight Cinemas',
+        superAdmin,
+        2.5 * DAY_MS,
+        { reason: FESTIVAL },
+      ),
       log('admin.blocked', stranger, null, 3 * DAY_MS),
       log('plan.discount_changed', 'Pro annual', superAdmin, 6 * DAY_MS, {
         from: 0.1,
@@ -104,6 +114,7 @@ export const seedPlatform = (): MockPlatform => {
     codes: {},
     tries: {},
     session: null,
+    cinemas: seedCinemas(superAdmin),
   };
 };
 
@@ -366,6 +377,9 @@ export const platformRoutes: Route<Context>[] = [
     /^\/demo\/platform\/reset$/,
     ({ data }) => {
       data.platform = seedPlatform();
+      for (const organization of data.organizations) {
+        organization.customLimits = [];
+      }
       const samples = seedPlans();
       // The demo's cinema can be on a plan that was added here.
       const inUse = data.plans.filter(

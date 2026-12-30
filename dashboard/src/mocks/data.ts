@@ -3,6 +3,7 @@ import { type MockPlatform, seedPlatform } from './platform';
 import type {
   ApiKey,
   CinemaScreen,
+  CustomLimit,
   Invitation,
   Location,
   MailConfig,
@@ -33,6 +34,7 @@ import type { MockShowtime } from './showtimes';
 export interface MockOrganization extends Organization {
   slug: string;
   billing: MockBilling;
+  customLimits: CustomLimit[];
   settings: OrganizationSettings;
   /** Test-mode emails from here on go to the notification email. */
   testEmailsSince: string | null;
@@ -246,8 +248,9 @@ const user = (
 });
 
 export const seedData = (): MockData => ({
-  platform: seedPlatform(),
+  // The cinemas' subscriptions look their plans up.
   plans: loadPlans(seedPlans()),
+  platform: seedPlatform(),
   signedInAs: null,
   users: [
     user('owner', 'Ada Obi'),
@@ -260,6 +263,7 @@ export const seedData = (): MockData => ({
       country: 'NG',
       currency: 'NGN',
       billing: sampleBilling('pro', DEMO_USERS.owner),
+      customLimits: [],
       notificationEmail: DEMO_USERS.owner,
       settings: {
         ...DEFAULT_SETTINGS,

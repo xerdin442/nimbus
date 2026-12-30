@@ -4,9 +4,11 @@ import type {
   Plan,
   PlanChoice,
   PlanEntitlements,
+  PlanUsage,
   PlatformCinema,
   PlatformPlan,
   Subscription,
+  TicketUsage,
 } from '@/lib/types';
 import { isLive, moveTo, toRemove } from '@/lib/billing';
 import {
@@ -76,25 +78,16 @@ const GRACE_DAYS = 7;
 /** Paystack's call comes a moment after the payment. */
 const PAYMENT_DELAY_MS = 3500;
 
-/** Made-up cinemas, besides the ones in this demo. */
-const SUBSCRIBERS = {
-  basic: { monthly: 6, annually: 2 },
-  pro: { monthly: 3, annually: 0 },
-};
 export const LAGOON = {
   id: 'org-lagoon',
   name: 'Lagoon Pictures',
   slug: 'lagoon-pictures',
 };
-export const OTHER_CINEMAS: PlatformCinema[] = [
-  'Harbour Cinemas',
-  'Palm Grove Cinema',
-  'Sunbird Screens',
-  'The Old Mill Picturehouse',
-].map((name) => {
-  const slug = name.toLowerCase().replaceAll(' ', '-');
-  return { id: `org-${slug}`, name, slug };
-});
+export const HARBOUR: PlatformCinema = {
+  id: 'org-harbour-cinemas',
+  name: 'Harbour Cinemas',
+  slug: 'harbour-cinemas',
+};
 const ENTERPRISE: PlanEntitlements = {
   ...TIERS.pro.includes,
   'locations.max': 40,
@@ -147,7 +140,7 @@ export const seedPlans = (): PlatformPlan[] => [
       planCode: `PLN_demo_${tier}_${interval}`,
       status: 'on_sale' as const,
       cinema: null,
-      subscribers: SUBSCRIBERS[tier][interval],
+      subscribers: 0,
       syncedAt: daysFrom(-0.2),
     })),
   ),
@@ -155,16 +148,9 @@ export const seedPlans = (): PlatformPlan[] => [
   enterprisePlan('lagoon-first', 'Lagoon Enterprise', 60_000_000, LAGOON, {
     status: 'hidden',
   }),
-  enterprisePlan(
-    'harbour',
-    'Harbour Enterprise',
-    900_000_000,
-    OTHER_CINEMAS[0],
-    {
-      interval: 'annually',
-      subscribers: 1,
-    },
-  ),
+  enterprisePlan('harbour', 'Harbour Enterprise', 900_000_000, HARBOUR, {
+    interval: 'annually',
+  }),
   {
     id: 'plan-pro-next',
     name: 'Pro monthly 2027',
@@ -192,7 +178,7 @@ export const seedPlans = (): PlatformPlan[] => [
     planCode: 'PLN_demo_basic_first',
     status: 'retired',
     cinema: null,
-    subscribers: 1,
+    subscribers: 0,
     syncedAt: daysFrom(-0.2),
   },
 ];
@@ -258,7 +244,7 @@ const after = (at: string, { interval }: Plan): string => {
 const daysFrom = (days: number) =>
   new Date(Date.now() + days * DAY_MS).toISOString();
 
-const startOf = (planId: string, at: string): MockSubscription => {
+export const startOf = (planId: string, at: string): MockSubscription => {
   const end = after(at, planOf(planId));
   return {
     id: id(),
@@ -336,9 +322,12 @@ export const sampleBilling = (
   };
 };
 
-const subscriptionOf = ({
+/** What billing needs to know about a cinema, the demo's own or a made-up one. */
+type Billed = Pick<MockOrganization, 'billing' | 'customLimits'>;
+
+export const subscriptionOf = ({
   billing: { subscription },
-}: MockOrganization): Subscription | null => {
+}: Billed): Subscription | null => {
   if (!subscription) return null;
   const { planId, ...rest } = subscription;
   const plan = planOf(planId);
@@ -359,17 +348,36 @@ export const requireLivePlan = (context: SignedInContext) => {
   }
 };
 
+const withCustom = <T extends Entitlements>(
+  { customLimits }: Billed,
+  limits: T,
+): T => ({
+  ...limits,
+  ...Object.fromEntries(customLimits.map(({ key, value }) => [key, value])),
+});
+
+/** What its plan includes, or Basic without one. A suspended plan still counts. */
+export const planLimitsOf = ({
+  billing: { subscription },
+}: Billed): PlanEntitlements =>
+  subscription && subscription.status !== 'cancelled'
+    ? planOf(subscription.planId).entitlements
+    : TIERS.basic.includes;
+
 /** The plan's, or Basic's without one. Before a move to a smaller plan, it can't grow past that one. */
 export const entitlementsOf = (
   organization: MockOrganization,
 ): Entitlements => {
   const subscription = subscriptionOf(organization);
-  if (!isLive(subscription)) return TIERS.basic.includes;
+  if (!isLive(subscription)) {
+    return withCustom(organization, TIERS.basic.includes);
+  }
   const { plan, pendingPlanId } = subscription;
-  if (!pendingPlanId) return plan.entitlements;
-  const next = planOf(pendingPlanId).entitlements;
+  const current = withCustom(organization, plan.entitlements);
+  if (!pendingPlanId) return current;
+  const next = withCustom(organization, planOf(pendingPlanId).entitlements);
   return Object.fromEntries(
-    Object.entries(plan.entitlements).map(([key, value]) => [
+    Object.entries(current).map(([key, value]) => [
       key,
       key.endsWith('.max')
         ? Math.min(value as number, next[key as keyof Entitlements] as number)
@@ -394,8 +402,8 @@ export const requireFeature = (
 };
 
 /** Lets payments arrive, and periods end or renew. */
-export const settleBilling = ({ organizations }: MockData) => {
-  for (const { billing } of organizations) {
+export const settleBilling = ({ organizations, platform }: MockData) => {
+  for (const { billing } of [...organizations, ...platform.cinemas]) {
     const { checkout } = billing;
     if (
       checkout &&
@@ -441,16 +449,29 @@ const monthStart = (startedAt: string): string => {
   }
 };
 
-const usageOf = (context: SignedInContext) => {
-  const { data } = context;
-  const organization = organizationOf(context);
+export const ticketsOf = (
+  { subscription, ticketsSold }: MockBilling,
+  limits: PlanEntitlements,
+): TicketUsage => {
+  const limit = limits['tickets.monthly'];
+  return {
+    used: ticketsSold,
+    limit,
+    hardStop: Math.floor(limit * (1 + limits['tickets.hard_stop_pct'] / 100)),
+    periodStart: monthStart(subscription?.startedAt ?? now()),
+  };
+};
+
+/** Its plan and its own limits together. */
+export const fullLimitsOf = (organization: Billed): PlanEntitlements =>
+  withCustom(organization, planLimitsOf(organization));
+
+export const countsOf = (
+  data: MockData,
+  organization: MockOrganization,
+): Omit<PlanUsage, 'tickets'> => {
   const own = <T extends { organizationId: string }>(items: T[]) =>
     items.filter((item) => item.organizationId === organization.id);
-  const { subscription, ticketsSold } = organization.billing;
-  const limit = entitlementsOf(organization)['tickets.monthly'];
-  const { 'tickets.hard_stop_pct': spare } = subscription
-    ? planOf(subscription.planId).entitlements
-    : TIERS.basic.includes;
 
   return {
     locations: own(data.locations).filter((item) => !item.archivedAt).length,
@@ -465,12 +486,17 @@ const usageOf = (context: SignedInContext) => {
     liveWebhookEndpoints: own(data.webhookEndpoints).filter(
       ({ mode, enabled }) => mode === 'live' && enabled,
     ).length,
-    tickets: {
-      used: ticketsSold,
-      limit,
-      hardStop: Math.floor(limit * (1 + spare / 100)),
-      periodStart: monthStart(subscription?.startedAt ?? now()),
-    },
+  };
+};
+
+const usageOf = (context: SignedInContext): PlanUsage => {
+  const organization = organizationOf(context);
+  return {
+    ...countsOf(context.data, organization),
+    tickets: ticketsOf(organization.billing, {
+      ...fullLimitsOf(organization),
+      ...entitlementsOf(organization),
+    }),
   };
 };
 
@@ -534,7 +560,10 @@ export const billingRoutes: Route<SignedInContext>[] = [
       const organization = ownBilling(context);
       return {
         data: {
-          plans: onSaleTo(organization).map(planView),
+          plans: onSaleTo(organization).map((plan) => ({
+            ...planView(plan),
+            entitlements: withCustom(organization, plan.entitlements),
+          })),
           subscription: subscriptionOf(organization),
           entitlements: entitlementsOf(organization),
           usage: usageOf(context),
@@ -602,7 +631,10 @@ export const billingRoutes: Route<SignedInContext>[] = [
       if (current.pendingPlanId) {
         throw conflict('plan_change_pending', 'A change is already on its way');
       }
-      const violations = toRemove(usageOf(context), plan.entitlements);
+      const violations = toRemove(
+        usageOf(context),
+        withCustom(organization, plan.entitlements),
+      );
       if (violations.length) {
         throw conflict(
           'downgrade_blocked',
