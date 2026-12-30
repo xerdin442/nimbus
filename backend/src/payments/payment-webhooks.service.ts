@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull, lt } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import { paymentEvents } from '@src/db/schema';
 import { Logger } from '@src/common/logger';
@@ -9,6 +9,10 @@ import type { PaystackEvent, TenantContext } from '@src/common/types';
 import type { ProcessPaymentEventJob } from '@src/common/types/job';
 import { PaymentGatewayService } from './payment-gateway.service';
 import { PaymentsService } from './payments.service';
+import {
+  RETRY_EVENTS_EVERY_MS,
+  RETRY_EVENTS_FOR_MS,
+} from './payments.constants';
 import { toRefundStatus } from './providers/paystack.provider';
 import { PAYMENTS_QUEUE, PROCESS_EVENT_JOB } from '@src/common/types/constants';
 
@@ -98,13 +102,76 @@ export class PaymentWebhooksService {
 
     if (!id) return;
 
-    const job: ProcessPaymentEventJob = { ...ctx, eventId: id };
+    await this.enqueue(ctx, id, 8);
+  }
+
+  /**
+   * The `retry-events` job: tries every cinema's unfinished events once more. After 3 days, an
+   * event gets its last try and is logged.
+   */
+  async retryUnfinished(): Promise<void> {
+    for await (const orgId of this.db.orgIds()) {
+      for (const livemode of [true, false]) {
+        // One failure must not hold up the others.
+        await this.retryFor({ orgId, livemode }).catch((error: unknown) =>
+          this.logger.error(
+            `Could not retry payment events for org ${orgId}: ${String(error)}`,
+          ),
+        );
+      }
+    }
+  }
+
+  private async retryFor(ctx: TenantContext): Promise<void> {
+    const unfinished = await this.db.withTenant(ctx, (tx) =>
+      tx
+        .select({
+          id: paymentEvents.id,
+          eventType: paymentEvents.eventType,
+          reference: paymentEvents.reference,
+          createdAt: paymentEvents.createdAt,
+        })
+        .from(paymentEvents)
+        .where(
+          and(
+            isNull(paymentEvents.processedAt),
+            isNull(paymentEvents.failedAt),
+            lt(
+              paymentEvents.createdAt,
+              new Date(Date.now() - RETRY_EVENTS_EVERY_MS),
+            ),
+          ),
+        ),
+    );
+
+    for (const { id, eventType, reference, createdAt } of unfinished) {
+      await this.enqueue(ctx, id, 1);
+
+      if (createdAt.getTime() < Date.now() - RETRY_EVENTS_FOR_MS) {
+        await this.db.withTenant(ctx, (tx) =>
+          tx
+            .update(paymentEvents)
+            .set({ failedAt: new Date() })
+            .where(
+              and(eq(paymentEvents.id, id), isNull(paymentEvents.processedAt)),
+            ),
+        );
+        this.logger.error(
+          `Payment event ${eventType} for ${reference} (org ${ctx.orgId}) is still unfinished after 3 days, so this is its last try`,
+        );
+      }
+    }
+  }
+
+  /** A failed job is removed, or its id would block the next try. */
+  private async enqueue(ctx: TenantContext, eventId: string, attempts: number) {
+    const job: ProcessPaymentEventJob = { ...ctx, eventId };
     await this.queue.add(PROCESS_EVENT_JOB, job, {
-      jobId: `event-${id}`,
-      attempts: 8,
+      jobId: `event-${eventId}`,
+      attempts,
       backoff: { type: 'exponential', delay: 5_000 },
       removeOnComplete: true,
-      removeOnFail: 1000,
+      removeOnFail: true,
     });
   }
 
@@ -140,7 +207,7 @@ export class PaymentWebhooksService {
     await this.db.withTenant(ctx, (tx) =>
       tx
         .update(paymentEvents)
-        .set({ processedAt: new Date() })
+        .set({ processedAt: new Date(), failedAt: null })
         .where(eq(paymentEvents.id, eventId)),
     );
   }

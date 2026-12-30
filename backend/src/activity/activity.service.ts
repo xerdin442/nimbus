@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
   and,
-  asc,
   count,
   desc,
   eq,
-  gt,
   gte,
   inArray,
   lt,
@@ -14,7 +12,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import { activityLogs, organizations, users } from '@src/db/schema';
+import { activityLogs, users } from '@src/db/schema';
 import type {
   ActivityEntry,
   ActivityView,
@@ -33,7 +31,6 @@ import { ListActivityQueryDto } from './dto/activity.dto';
  * plan lapsed (a failed card, say) gets its history back when it resubscribes.
  */
 const PURGE_GRACE_DAYS = 30;
-const ORG_BATCH_SIZE = 500;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
@@ -136,23 +133,10 @@ export class ActivityService {
   /** RLS blocks a cross-tenant delete, so each org is purged in its own context, per mode. */
   async purgeExpired(): Promise<number> {
     let purged = 0;
-    let lastId: string | undefined;
-
-    for (;;) {
-      const orgs = await this.db.client
-        .select({ id: organizations.id })
-        .from(organizations)
-        .where(lastId ? gt(organizations.id, lastId) : undefined)
-        .orderBy(asc(organizations.id))
-        .limit(ORG_BATCH_SIZE);
-
-      for (const { id } of orgs) {
-        purged += await this.purgeOrg(id);
-      }
-
-      if (orgs.length < ORG_BATCH_SIZE) return purged;
-      lastId = orgs[orgs.length - 1].id;
+    for await (const orgId of this.db.orgIds()) {
+      purged += await this.purgeOrg(orgId);
     }
+    return purged;
   }
 
   private async purgeOrg(orgId: string): Promise<number> {

@@ -1,8 +1,14 @@
-import type { Job } from 'bullmq';
+import { getQueueToken } from '@nestjs/bullmq';
+import type { Job, Queue } from 'bullmq';
+import { PaymentsProcessor } from '@src/payments/payments.processor';
 import { ReservationsProcessor } from '@src/reservations/reservations.processor';
 import type { ExpireReservationJob } from '@src/common/types/job';
 import { eventually, useE2eApp, type Session } from './utils/e2e-app';
-import { EXPIRE_JOB } from '@src/common/types/constants';
+import {
+  EXPIRE_JOB,
+  PAYMENTS_QUEUE,
+  RETRY_EVENTS_JOB,
+} from '@src/common/types/constants';
 import { MINUTE_MS } from '@src/common/util';
 
 /**
@@ -135,21 +141,29 @@ describe('Payments (e2e)', () => {
 
   let transactionId = 5_000_000_000;
 
-  /** Paystack's signed `charge.success` for a reference it initialized. */
-  const pay = (cinema: Cinema, reference: string) => {
-    const transaction = paystack.transactions.get(reference)!;
-    return paystackWebhook(cinema.owner.orgId, 'test', cinema.testKey, {
+  /** What Paystack sends once a reference it initialized is paid. */
+  const chargeOf = (reference: string) => {
+    const { amount, currency } = paystack.transactions.get(reference)!;
+    return {
       event: 'charge.success',
       data: {
         id: ++transactionId,
         status: 'success',
         reference,
-        amount: transaction.amount,
-        currency: transaction.currency,
+        amount,
+        currency,
         paid_at: new Date().toISOString(),
       },
-    }).expect(200);
+    };
   };
+
+  const pay = (cinema: Cinema, reference: string) =>
+    paystackWebhook(
+      cinema.owner.orgId,
+      'test',
+      cinema.testKey,
+      chargeOf(reference),
+    ).expect(200);
 
   const refundEvent = (cinema: Cinema, reference: string, status: string) =>
     paystackWebhook(cinema.owner.orgId, 'test', cinema.testKey, {
@@ -361,6 +375,141 @@ describe('Payments (e2e)', () => {
       expect(paid.status).toBe('confirmed');
       // The customer's own payment wasn't refunded.
       expect(paid.refund).toBeNull();
+    });
+  });
+
+  describe('payments that couldn’t be handled the first time', () => {
+    const retry = () =>
+      ctx.app
+        .get(PaymentsProcessor)
+        .process({ name: RETRY_EVENTS_JOB, data: {} } as Job<never>);
+
+    /** A stored payment whose own tries ran out some time ago. */
+    const stuck = async (cinema: Cinema, reference: string, age: string) => {
+      const payload = chargeOf(reference);
+      const { rows } = await ctx.ownerPool.query<{ id: string }>(
+        `insert into payment_events (organization_id, livemode, provider, event_type,
+           provider_event_id, reference, payload, created_at)
+         values ($1, false, 'paystack', 'charge.success', $2, $3, $4, now() - $5::interval)
+         returning id`,
+        [cinema.owner.orgId, String(payload.data.id), reference, payload, age],
+      );
+      return { id: rows[0].id, payload };
+    };
+
+    /** A late payment for a seat someone else took, so it has to be refunded. */
+    const needsRefund = async (cinema: Cinema) => {
+      const id = await hold(cinema, ['A3']);
+      const reference = await checkout(cinema, id);
+      await expire(cinema, id);
+      await hold(cinema, ['A3']);
+      return { id, reference };
+    };
+
+    const eventOf = async (id: string) =>
+      (
+        await ctx.ownerPool.query<{
+          processed_at: Date | null;
+          failed_at: Date | null;
+        }>('select processed_at, failed_at from payment_events where id = $1', [
+          id,
+        ])
+      ).rows[0];
+
+    /** Paystack refuses the next refund, and the try that asked for it is over. */
+    const retryRefused = async (eventId: string) => {
+      paystack.failNextRefund = 400;
+      await retry();
+      const queue = ctx.app.get<Queue>(getQueueToken(PAYMENTS_QUEUE));
+      await eventually(async () => {
+        expect(paystack.failNextRefund).toBeUndefined();
+        expect(await queue.getJob(`event-${eventId}`)).toBeUndefined();
+      });
+    };
+
+    it('confirms a payment left over from a long outage', async () => {
+      const cinema = await setupCinema();
+      const id = await hold(cinema, ['A1']);
+      const event = await stuck(cinema, await checkout(cinema, id), '1 hour');
+
+      await retry();
+      await eventuallyStatus(cinema, id, 'confirmed');
+      expect((await reservation(cinema, id)).tickets).toHaveLength(1);
+      await eventually(async () => {
+        expect((await eventOf(event.id)).processed_at).not.toBeNull();
+      });
+    });
+
+    it('leaves a new payment to its own tries', async () => {
+      const cinema = await setupCinema();
+      const id = await hold(cinema, ['A1']);
+      const reference = await checkout(cinema, id);
+      const event = await stuck(cinema, reference, '14 minutes');
+
+      const queue = ctx.app.get<Queue>(getQueueToken(PAYMENTS_QUEUE));
+      const add = jest.spyOn(queue, 'add');
+      await retry();
+      const queued = add.mock.calls.map(([, job]) => job.eventId as string);
+      add.mockRestore();
+      expect(queued).not.toContain(event.id);
+      expect((await reservation(cinema, id)).status).toBe('pending');
+    });
+
+    it('keeps trying a refund that Paystack refuses, and refunds once', async () => {
+      const cinema = await setupCinema();
+      const { id, reference } = await needsRefund(cinema);
+      const event = await stuck(cinema, reference, '1 hour');
+
+      await retryRefused(event.id);
+      expect(await refundsOf(id)).toEqual([]);
+      expect(await eventOf(event.id)).toEqual({
+        processed_at: null,
+        failed_at: null,
+      });
+
+      await retry();
+      await eventually(async () => {
+        expect((await eventOf(event.id)).processed_at).not.toBeNull();
+      });
+      await retry();
+      expect(await refundsOf(id)).toEqual([
+        { reason: 'payment_conflict', status: 'pending' },
+      ]);
+      expect(
+        paystack.refunds.filter((refund) => refund.reference === reference),
+      ).toHaveLength(1);
+    });
+
+    it('stops after three days, unless Paystack sends it again', async () => {
+      const cinema = await setupCinema();
+      const { id, reference } = await needsRefund(cinema);
+      const { id: eventId, payload } = await stuck(
+        cinema,
+        reference,
+        '73 hours',
+      );
+
+      await retryRefused(eventId);
+      expect(await eventOf(eventId)).toEqual({
+        processed_at: null,
+        failed_at: expect.any(Date) as Date,
+      });
+      await retry();
+      expect(await refundsOf(id)).toEqual([]);
+
+      await paystackWebhook(
+        cinema.owner.orgId,
+        'test',
+        cinema.testKey,
+        payload,
+      ).expect(200);
+      await eventually(async () => {
+        expect(await eventOf(eventId)).toEqual({
+          processed_at: expect.any(Date) as Date,
+          failed_at: null,
+        });
+      });
+      expect(await refundsOf(id)).toHaveLength(1);
     });
   });
 

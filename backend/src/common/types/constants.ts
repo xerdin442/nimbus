@@ -19,6 +19,8 @@ export const PAYMENTS_QUEUE = 'payments';
 export const PROCESS_EVENT_JOB = 'process-event';
 /** After a broken key is reconnected: verifies pending payments with the provider. */
 export const RECONCILE_JOB = 'reconcile';
+/** Every 15 minutes: tries the webhooks that aren't finished again. */
+export const RETRY_EVENTS_JOB = 'retry-events';
 
 export const WEBHOOKS_QUEUE = 'webhooks';
 /** Points one stored delivery at its endpoint URL (jobId `deliver-<deliveryId>`). */
