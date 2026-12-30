@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import type { EntitlementKey } from '@src/common/types';
 import { createdAt, id, timestamps } from './columns';
 import { organizations } from './organizations';
@@ -132,8 +133,14 @@ export const billingEvents = pgTable(
     providerEventId: text('provider_event_id').notNull(),
     subscriptionCode: text('subscription_code'),
     planCode: text('plan_code'),
+    customerCode: text('customer_code'),
     payload: jsonb('payload').notNull(),
+    /** Applied, or ignored by the super admin. */
     processedAt: timestamp('processed_at', { withTimezone: true }),
+    /** When Nimbus stopped trying. With no organization, it couldn't tell whose it is. */
+    failedAt: timestamp('failed_at', { withTimezone: true }),
+    /** Why the last try failed, when that's safe to show to platform admins. */
+    error: text('error'),
     createdAt: createdAt(),
   },
   (table) => [
@@ -143,5 +150,8 @@ export const billingEvents = pgTable(
       table.providerEventId,
     ),
     index('billing_events_organization_id_idx').on(table.organizationId),
+    index('billing_events_unprocessed_idx')
+      .on(table.createdAt)
+      .where(sql`${table.processedAt} is null`),
   ],
 );
