@@ -13,8 +13,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { planTierEnum } from '@src/db/schema';
-import type { PlanTier } from '@src/db/schema/types';
+import { PLAN_TIERS, type PlanTier } from '@src/db/schema/types';
 import type { Entitlements, PlanStatus } from '@src/common/types';
 import { PAYSTACK_PLAN_CODE } from '@src/common/util';
 
@@ -90,7 +89,7 @@ export class PlanEntitlementsDto implements Entitlements {
 }
 
 export class CreatePlanDto extends PlanCodeDto {
-  @IsIn(planTierEnum.enumValues)
+  @IsIn(PLAN_TIERS)
   tier: PlanTier;
 
   /** Enterprise plans only: the cinema it's for. */
