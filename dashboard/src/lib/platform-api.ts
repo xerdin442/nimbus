@@ -10,8 +10,10 @@ import type {
   PlanEntitlements,
   PlanChanges,
   PlatformAdmin,
+  PlatformCinema,
   PlatformCinemaSummary,
   PlatformCinemaView,
+  PlatformPayment,
   PlatformLog,
   PlatformPlan,
   PlatformSession,
@@ -112,6 +114,27 @@ export const platformApi = {
         `/platform/cinemas/${id}/extend-grace-period`,
         own({ method: 'POST', body: { until } }),
       ),
+    ),
+  /** Newest first. */
+  payments: (page: number) =>
+    signedIn(
+      requestPage<PlatformPayment>(`/platform/payments?page=${page}`, own()),
+    ),
+  /** Also matches everything else that's waiting from the same customer. */
+  matchPayment: ({ id, cinema }: { id: string; cinema: PlatformCinema }) =>
+    signedIn(
+      request<{ matched: number; failed: number }>(
+        `/platform/payments/${id}/match`,
+        own({ method: 'POST', body: { organizationId: cinema.id } }),
+      ),
+    ),
+  retryPayment: (id: string) =>
+    signedIn(
+      request<void>(`/platform/payments/${id}/retry`, own({ method: 'POST' })),
+    ),
+  ignorePayment: (id: string) =>
+    signedIn(
+      request<void>(`/platform/payments/${id}/ignore`, own({ method: 'POST' })),
     ),
   plans: () => signedIn(request<PlatformPlan[]>('/platform/plans', own())),
   lookupPlan: (planCode: string) =>

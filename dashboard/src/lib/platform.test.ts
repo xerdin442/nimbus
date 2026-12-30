@@ -83,6 +83,9 @@ describe('describeLog', () => {
         details: { from: null, to: '2027-01-12T09:00:00Z' },
       }),
     ).toBe('You gave Lagoon Pictures until 12 January 2027 to pay');
+    expect(
+      cinema({ action: 'payment.matched', details: { from: 'a@b.example' } }),
+    ).toBe('You matched a@b.example to Lagoon Pictures');
   });
 });
 

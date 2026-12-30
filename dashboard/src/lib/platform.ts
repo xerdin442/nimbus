@@ -67,5 +67,11 @@ export const describeLog = (
       return `${actor} changed ${target}’s limits: ${details?.reason}`;
     case 'cinema.payment_deadline_extended':
       return `${actor} gave ${target} until ${formatDay(String(details?.to))} to pay`;
+    case 'payment.matched':
+      return `${actor} matched ${details?.from ?? 'a payment'} to ${target}`;
+    case 'payment.retried':
+      return `${actor} got a payment from ${target} through`;
+    case 'payment.ignored':
+      return `${actor} ignored a payment from ${target}`;
   }
 };

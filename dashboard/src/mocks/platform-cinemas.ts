@@ -27,8 +27,11 @@ const cinemasOf = ({ data }: Context): AnyCinema[] => [
   ...data.platform.cinemas,
 ];
 
-const findCinema = (context: Context): AnyCinema => {
-  const found = cinemasOf(context).find(({ id }) => id === context.params[0]);
+export const findCinema = (
+  context: Context,
+  cinemaId = context.params[0],
+): AnyCinema => {
+  const found = cinemasOf(context).find(({ id }) => id === cinemaId);
   if (!found) throw new MockError(404, 'NotFound', 'Cinema not found');
   return found;
 };
