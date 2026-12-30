@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
-import { organizations, plans, subscriptions } from '@src/db/schema';
+import { organizations, subscriptions } from '@src/db/schema';
 import type { NewSubscription, Organization, Plan } from '@src/db/schema/types';
 import { CodedException } from '@src/common/errors';
 import { Secrets } from '@src/common/secrets';
@@ -56,7 +56,7 @@ export class BillingService {
       );
     }
 
-    const plan = await this.plan(input.planId);
+    const plan = await this.plan(orgId, input.planId);
     if (!plan.planCode) {
       throw new CodedException(
         HttpStatus.CONFLICT,
@@ -104,7 +104,7 @@ export class BillingService {
    */
   async upgrade(orgId: string, input: ChangePlanDto): Promise<CheckoutView> {
     const current = await this.activeSubscription(orgId);
-    const plan = await this.plan(input.planId);
+    const plan = await this.plan(orgId, input.planId);
 
     // An unpaid discontinued plan has no renewal to switch at, so its replacement is paid for now.
     const isReplacement =
@@ -151,7 +151,7 @@ export class BillingService {
     input: ChangePlanDto,
   ): Promise<{ pendingPlanId: string; startsAt: Date }> {
     const current = await this.activeSubscription(orgId);
-    const plan = await this.plan(input.planId);
+    const plan = await this.plan(orgId, input.planId);
 
     if (this.planRank(plan) >= this.planRank(current.plan)) {
       throw new CodedException(
@@ -164,28 +164,29 @@ export class BillingService {
   }
 
   /**
-   * Moves a cinema off a discontinued plan at its next renewal, on the card it already pays with.
+   * Moves a cinema to the plan now on sale in place of its own, such as a new Enterprise price. It
+   * starts at the next renewal, on the card it already pays with.
    * The billing email, card and plan all come from here, so the request carries none of them.
    */
   async switchPlan(
     orgId: string,
   ): Promise<{ pendingPlanId: string; startsAt: Date }> {
     const current = await this.activeSubscription(orgId);
-    if (current.plan.isActive) {
-      throw new CodedException(
-        HttpStatus.CONFLICT,
-        'plan_not_discontinued',
-        'This plan has not been discontinued',
-      );
-    }
     if (current.status !== 'active') {
       throw new CodedException(
         HttpStatus.CONFLICT,
         'subscription_unpaid',
-        'Pay for the new plan now instead',
+        'This plan has a missed payment to settle first',
       );
     }
-    const plan = await this.subscriptions.replacementFor(current.plan);
+    const plan = await this.subscriptions.replacementFor(current.plan, orgId);
+    if (plan?.id === current.planId) {
+      throw new CodedException(
+        HttpStatus.CONFLICT,
+        'plan_still_on_sale',
+        'Nothing has replaced this plan, because it is still on sale',
+      );
+    }
     if (!plan) {
       throw new CodedException(
         HttpStatus.CONFLICT,
@@ -500,17 +501,9 @@ export class BillingService {
     return org;
   }
 
-  private async plan(planId: string): Promise<Plan> {
-    const [plan] = await this.db.client
-      .select()
-      .from(plans)
-      .where(
-        and(
-          eq(plans.id, planId),
-          eq(plans.isPublic, true),
-          eq(plans.isActive, true),
-        ),
-      );
+  private async plan(orgId: string, planId: string): Promise<Plan> {
+    const onSale = await this.subscriptions.plansOnSale(orgId);
+    const plan = onSale.find(({ id }) => id === planId);
     if (!plan) {
       throw new NotFoundException('Plan not found');
     }

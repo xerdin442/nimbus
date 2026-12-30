@@ -95,8 +95,8 @@ function EditForm({
     >
       {canEdit && isLocked && (
         <p className="rounded-lg bg-secondary p-4">
-          {subscribedText(plan.subscribers)} to this plan, so its code and
-          limits are locked. To change them, add a new plan and retire this one.
+          {subscribedText(plan)} to this plan, so its code and limits are
+          locked. To change them, add a new plan and retire this one.
         </p>
       )}
       {plan.interval === 'annually' && (

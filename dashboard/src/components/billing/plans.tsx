@@ -11,12 +11,14 @@ import {
   discountTag,
   EVERY,
   moveTo,
+  plansFor,
   type PlanMove,
   priceOf,
   TIER_NAMES,
   yearlySaving,
 } from '@/lib/billing';
 import { countOf } from '@/lib/errors';
+import { useSession } from '@/hooks/use-session';
 import { formatMoney } from '@/lib/money';
 import type {
   BillingOverview,
@@ -24,6 +26,7 @@ import type {
   Plan,
   PlanInterval,
 } from '@/lib/types';
+import { cn } from '@/lib/utils';
 import { PlanDialog } from './plan-dialog';
 
 /** Bigger cinemas agree a plan with Nimbus directly. */
@@ -74,9 +77,17 @@ function PlanTicket({
   const price = priceOf(plan);
   const name = TIER_NAMES[plan.tier];
   const tag = discountTag(plan);
+  const { data: session } = useSession();
+  const isEnterprise = plan.tier === 'enterprise';
 
   return (
-    <li className="flex flex-col md:row-span-2 md:grid md:grid-rows-subgrid md:gap-0">
+    <li
+      className={cn(
+        'flex flex-col md:row-span-2 md:grid md:grid-rows-subgrid md:gap-0',
+        // Above the plans that everyone sees.
+        isEnterprise && 'md:col-span-2 md:mb-6',
+      )}
+    >
       <div className="relative grid flex-1 content-start gap-6 rounded-t-xl bg-card p-6 pb-8 tear-bottom">
         {tag && (
           <p className="absolute top-0 right-0 rounded-tr-xl rounded-bl-xl bg-tungsten px-3 py-1.5 text-xs font-semibold text-[#0d2b2f]">
@@ -85,6 +96,7 @@ function PlanTicket({
         )}
         <div className="grid gap-3">
           <h3 className="type-heading text-4xl">{name}</h3>
+          {isEnterprise && <p>Just for {session?.organization?.name}</p>}
           {price ? (
             <p>
               <span className="text-2xl font-semibold">{price}</span>{' '}
@@ -99,7 +111,12 @@ function PlanTicket({
             </p>
           )}
         </div>
-        <ul className="grid gap-2.5">
+        <ul
+          className={cn(
+            'grid gap-x-6 gap-y-2.5',
+            isEnterprise && 'md:grid-cols-2',
+          )}
+        >
           {included(plan.entitlements).map((line) => (
             <li key={line} className="flex gap-3">
               <Check
@@ -168,24 +185,24 @@ export function Plans({ overview }: { overview: BillingOverview }) {
       }
     >
       <ul className="grid gap-x-6 max-md:gap-y-6 md:grid-cols-2">
-        {plans
-          .filter((plan) => plan.interval === interval)
-          .map((plan) => (
-            <PlanTicket
-              key={plan.id}
-              plan={plan}
-              saving={
-                interval === 'annually' ? yearlySaving(plans, plan.tier) : null
-              }
-              overview={overview}
-              onChoose={() => {
-                setChosen(plan);
-                setOpen(true);
-              }}
-            />
-          ))}
+        {plansFor(plans, interval).map((plan) => (
+          <PlanTicket
+            key={plan.id}
+            plan={plan}
+            saving={
+              plan.interval === 'annually'
+                ? yearlySaving(plans, plan.tier)
+                : null
+            }
+            overview={overview}
+            onChoose={() => {
+              setChosen(plan);
+              setOpen(true);
+            }}
+          />
+        ))}
       </ul>
-      {CONTACT_EMAIL && (
+      {CONTACT_EMAIL && !plans.some(({ tier }) => tier === 'enterprise') && (
         <p>
           Need more than Pro allows?{' '}
           <TextLink href={`mailto:${CONTACT_EMAIL}`}>Contact us</TextLink> about

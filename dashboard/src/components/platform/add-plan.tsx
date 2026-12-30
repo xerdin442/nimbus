@@ -30,7 +30,13 @@ import {
   parseLimits,
   realDiscount,
 } from '@/lib/platform-plans';
-import type { NewPlan, PaystackPlan, PlatformPlan } from '@/lib/types';
+import type {
+  NewPlan,
+  PaystackPlan,
+  PlatformCinema,
+  PlatformPlan,
+} from '@/lib/types';
+import { CinemaPicker } from './cinema-picker';
 import {
   DISCOUNT_ERROR,
   DiscountField,
@@ -46,7 +52,7 @@ const DemoPlanCodes =
       )
     : null;
 
-const TIERS = ['basic', 'pro'] as const;
+const TIERS = Object.keys(TIER_NAMES) as NewPlan['tier'][];
 
 function CodeStep({ onFound }: { onFound: (plan: PaystackPlan) => void }) {
   const [code, setCode] = useState('');
@@ -116,22 +122,26 @@ function DetailsStep({
   onDone: () => void;
 }) {
   const isYearly = found.interval === 'annually';
-  /** The tier's own plan is the best start: what's on sale comes first. */
-  const startFor = (tier: NewPlan['tier']) =>
-    draftOf(
-      (byTier(plans).find((group) => group.tier === tier)?.plans ?? plans)[0]
+  /** The tier's own plan is the best start: what's on sale comes first. Enterprise starts from Pro. */
+  const startFor = (tier: NewPlan['tier']) => {
+    const from = tier === 'enterprise' ? 'pro' : tier;
+    return draftOf(
+      (byTier(plans).find((group) => group.tier === from)?.plans ?? plans)[0]
         .entitlements,
     );
+  };
   const [tier, setTier] = useState<NewPlan['tier']>('pro');
   const [draft, setDraft] = useState(() => startFor('pro'));
+  const [cinema, setCinema] = useState<PlatformCinema | null>(null);
   const [discount, setDiscount] = useState('');
   const [errors, setErrors] = useState<{
     limits: ReturnType<typeof parseLimits>['errors'];
     discount?: string;
+    cinema?: string;
   }>({ limits: {} });
-  const add = usePlatformChange(platformApi.addPlan, ({ name }) => {
-    toast.success(`${name} added`, {
-      description: 'Cinemas can’t see it until you put it on sale.',
+  const add = usePlatformChange(platformApi.addPlan, (added) => {
+    toast.success(`${added.name} added`, {
+      description: `${added.cinema?.name ?? 'Cinemas'} can’t see it until you put it on sale.`,
     });
     onDone();
   });
@@ -139,14 +149,17 @@ function DetailsStep({
   const submit = () => {
     const parsed = parseLimits(draft);
     const share = parseDiscount(discount);
+    const isCinemaMissing = tier === 'enterprise' && !cinema;
     setErrors({
       limits: parsed.errors,
       discount: share === undefined ? DISCOUNT_ERROR : undefined,
+      cinema: isCinemaMissing ? 'Choose a cinema from the list' : undefined,
     });
-    if (!parsed.limits || share === undefined) return;
+    if (!parsed.limits || share === undefined || isCinemaMissing) return;
     add.mutate({
       planCode: found.planCode,
       tier,
+      ...(tier === 'enterprise' && { organizationId: cinema!.id }),
       entitlements: parsed.limits,
       ...(isYearly && { discount: share }),
     });
@@ -170,7 +183,7 @@ function DetailsStep({
       </div>
       <fieldset>
         <legend className="mb-3 text-base font-semibold">Tier</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           {TIERS.map((value) => (
             <Choice
               key={value}
@@ -187,10 +200,33 @@ function DetailsStep({
           ))}
         </div>
       </fieldset>
+      {tier === 'enterprise' && (
+        <Field
+          label="Cinema"
+          hint="Only this cinema can see and choose the plan."
+          error={errors.cinema}
+        >
+          <CinemaPicker
+            value={cinema}
+            onChange={(picked) => {
+              setCinema(picked);
+              setErrors((current) => ({ ...current, cinema: undefined }));
+              // A new price usually keeps the limits of the cinema's last plan.
+              const last = plans.findLast(
+                (plan) => picked && plan.cinema?.id === picked.id,
+              );
+              if (last) setDraft(draftOf(last.entitlements));
+            }}
+          />
+        </Field>
+      )}
       {isYearly && (
         <DiscountField
           value={discount}
-          real={realDiscount({ ...found, tier }, plans)}
+          real={realDiscount(
+            { ...found, tier, cinema: tier === 'enterprise' ? cinema : null },
+            plans,
+          )}
           error={errors.discount}
           onChange={setDiscount}
         />

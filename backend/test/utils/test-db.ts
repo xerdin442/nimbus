@@ -23,11 +23,14 @@ export async function resetPlans(pool: Pool): Promise<void> {
   await pool.query('delete from plans where key <> all($1)', [
     PUBLIC_PLANS.map(({ key }) => key),
   ]);
-  for (const { key, entitlements } of PUBLIC_PLANS) {
+  // Emptying organizations takes these with it, since a plan can belong to one.
+  for (const { key, name, tier, interval, entitlements } of PUBLIC_PLANS) {
     await pool.query(
-      `update plans set plan_code = $2, entitlements = $3, discount = null,
-         is_public = true, is_active = true, retired_at = null where key = $1`,
-      [key, `PLN_${key}_test`, entitlements],
+      `insert into plans (key, name, tier, interval, plan_code, entitlements)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (key) do update set plan_code = $5, entitlements = $6, discount = null,
+         is_public = true, is_active = true, retired_at = null`,
+      [key, name, tier, interval, `PLN_${key}_test`, entitlements],
     );
   }
 }

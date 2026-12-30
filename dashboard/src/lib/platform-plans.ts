@@ -14,23 +14,34 @@ export const parseDiscount = (text: string): number | null | undefined => {
   return Number((Number(plain) / 100).toFixed(3));
 };
 
-/** "1 cinema is subscribed", "6 cinemas are subscribed" */
-export const subscribedText = (count: number) =>
-  count === 1
+/** "1 cinema is subscribed", "6 cinemas are subscribed", "Harbour Cinemas is subscribed" */
+export const subscribedText = ({
+  subscribers,
+  cinema,
+}: Pick<PlatformPlan, 'subscribers' | 'cinema'>) => {
+  if (cinema) {
+    return `${cinema.name} ${subscribers ? 'is' : 'isn’t'} subscribed`;
+  }
+  return subscribers === 1
     ? '1 cinema is subscribed'
-    : `${count || 'No'} cinemas are subscribed`;
+    : `${subscribers || 'No'} cinemas are subscribed`;
+};
 
 const byInterval = (plans: PlatformPlan[]) =>
   [...plans].sort((a, b) => b.interval.localeCompare(a.interval));
 const ORDER = { on_sale: 0, hidden: 1, retired: 2 };
 
-/** Each tier's plans: what cinemas can buy first, monthly before yearly. */
+const cinemaName = ({ cinema }: PlatformPlan) => cinema?.name ?? '';
+
+/** Each tier's plans: what cinemas can buy first, monthly before yearly. Enterprise goes by cinema. */
 export const byTier = (plans: PlatformPlan[]) =>
   (Object.keys(TIER_NAMES) as Plan['tier'][])
     .map((tier) => ({
       tier,
       plans: byInterval(plans.filter((plan) => plan.tier === tier)).sort(
-        (a, b) => ORDER[a.status] - ORDER[b.status],
+        (a, b) =>
+          cinemaName(a).localeCompare(cinemaName(b)) ||
+          ORDER[a.status] - ORDER[b.status],
       ),
     }))
     .filter((group) => group.plans.length > 0);
@@ -45,12 +56,14 @@ export const realDiscount = (
     interval,
     amount,
     currency,
-  }: Pick<PlatformPlan, 'tier' | 'interval' | 'amount' | 'currency'>,
+    cinema,
+  }: Pick<PlatformPlan, 'tier' | 'interval' | 'amount' | 'currency' | 'cinema'>,
   plans: PlatformPlan[],
 ): number | null => {
   const monthly = plans.find(
     (plan) =>
       plan.tier === tier &&
+      plan.cinema?.id === cinema?.id &&
       plan.interval === 'monthly' &&
       plan.status === 'on_sale',
   );

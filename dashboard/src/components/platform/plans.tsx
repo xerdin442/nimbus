@@ -88,11 +88,8 @@ function StatusButton({
   );
 }
 
-function RetireButton({
-  plan: { id, name, subscribers },
-}: {
-  plan: PlatformPlan;
-}) {
+function RetireButton({ plan }: { plan: PlatformPlan }) {
+  const { id, name, subscribers } = plan;
   const [open, setOpen] = useState(false);
   const retire = usePlatformChange(platformApi.changePlan, () => {
     setOpen(false);
@@ -109,7 +106,7 @@ function RetireButton({
       title={`Retire ${name}?`}
       description={
         subscribers
-          ? `No one new can choose it. ${subscribedText(subscribers)}. We’ll email them to switch to its replacement, and their plan ends at their next renewal date.`
+          ? `No one new can choose it. ${subscribedText(plan)}. We’ll email them to switch to its replacement, and their plan ends at their next renewal date.`
           : 'No one can choose it. You can restore it later.'
       }
       action="Retire"
@@ -181,7 +178,7 @@ function PlanRow({
   canEdit: boolean;
   turn: number;
 }) {
-  const { name, interval, status, planCode, discount, subscribers } = plan;
+  const { name, interval, status, planCode, discount } = plan;
   const { tone, label } = planStatus(plan);
   const price = priceOf(plan);
   const real = discountMismatch(plan, plans);
@@ -210,7 +207,7 @@ function PlanRow({
           )}
         </p>
         <p className="text-sm text-muted-foreground">
-          {subscribedText(subscribers)}
+          {subscribedText(plan)}
           {plan.syncedAt && `, price checked ${ago(plan.syncedAt)}`}
         </p>
       </div>
@@ -262,7 +259,7 @@ export function Plans() {
   return (
     <SettingsPage
       title="Plans"
-      intro={`What cinemas pay to use Nimbus. Prices come from Paystack, and only plans on sale can be chosen.${canEdit ? '' : ' Only the super admin can change plans.'}`}
+      intro={`What cinemas pay to use Nimbus. Prices come from Paystack, and only plans on sale can be chosen. Each Enterprise plan is for one cinema, and no other cinema sees it.${canEdit ? '' : ' Only the super admin can change plans.'}`}
       action={
         query.data && (
           <div className="flex flex-wrap gap-3">

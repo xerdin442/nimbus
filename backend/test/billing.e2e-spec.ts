@@ -1193,6 +1193,75 @@ describe('Billing (e2e)', () => {
     });
   });
 
+  describe('on an Enterprise plan', () => {
+    const add = async (
+      orgId: string,
+      code: string,
+      amount: number,
+      isOnSale = true,
+    ) => {
+      const { rows } = await ctx.ownerPool.query<{ id: string }>(
+        `insert into plans (key, plan_code, name, tier, interval, organization_id, is_public,
+           entitlements, amount, currency)
+         select $1, $1, 'Enterprise', 'enterprise', interval, $2, $3, entitlements, $4, 'NGN'
+         from plans where key = 'pro_monthly' returning id`,
+        [code, orgId, isOnSale, amount],
+      );
+      return rows[0].id;
+    };
+    const overview = async (session: { accessToken: string }) =>
+      (await dash('get', '/billing', session).expect(200)).body.data;
+
+    afterEach(async () => {
+      await ctx.ownerPool.query('truncate table subscriptions cascade');
+      await resetPlans(ctx.ownerPool);
+    });
+
+    it('moves to a new price at the next renewal, on the same card', async () => {
+      const [session, other] = [await signup(), await signup()];
+      await add(session.orgId, 'PLN_ent_first', 60_000_000);
+      await add(other.orgId, 'PLN_ent_other', 10_000_000);
+      const active = await activate(session, 'PLN_ent_first');
+      const early = await dash('post', '/billing/switch', session).expect(409);
+      expect(early.body.error.code).toBe('plan_still_on_sale');
+
+      await ctx.ownerPool.query(
+        `update plans set is_public = false where key = 'PLN_ent_first'`,
+      );
+      const none = await dash('post', '/billing/switch', session).expect(409);
+      expect(none.body.error.code).toBe('plan_not_available');
+
+      const nextId = await add(session.orgId, 'PLN_ent_next', 70_000_000);
+      const { body } = await dash('post', '/billing/switch', session).expect(
+        200,
+      );
+      expect(body.data.pendingPlanId).toBe(nextId);
+      expect(paystack.scheduledSubscriptions).toContainEqual({
+        customer: active.provider.customerCode,
+        plan: 'PLN_ent_next',
+        authorization: active.provider.authorizationCode,
+        startDate: body.data.startsAt as string,
+      });
+
+      const next = scheduledPlan(active, 'PLN_ent_next');
+      await billingWebhook(next.created).expect(200);
+      await processed(next.created.data.id);
+      expect((await overview(session)).subscription).toMatchObject({
+        isDiscontinued: false,
+        pendingPlanId: nextId,
+        plan: { amount: 60_000_000 },
+      });
+      await endPeriod(session.orgId);
+      await billingWebhook(next.paid).expect(200);
+      await processed(next.paid.data.id);
+      expect((await overview(session)).subscription).toMatchObject({
+        status: 'active',
+        pendingPlanId: null,
+        plan: { id: nextId, amount: 70_000_000 },
+      });
+    });
+  });
+
   describe('on a discontinued plan', () => {
     const run = () => ctx.app.get(RetiredPlansService).run();
     const subjects = (email: string) =>
@@ -1320,7 +1389,7 @@ describe('Billing (e2e)', () => {
       const active = await activate(session, 'basic_monthly');
       const { checkout, provider } = active;
       const early = await dash('post', '/billing/switch', session).expect(409);
-      expect(early.body.error.code).toBe('plan_not_discontinued');
+      expect(early.body.error.code).toBe('plan_still_on_sale');
 
       await retire(false);
       const none = await dash('post', '/billing/switch', session).expect(409);

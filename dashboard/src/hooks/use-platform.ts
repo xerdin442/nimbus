@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -64,6 +65,14 @@ export const usePlatformPlans = () =>
   useQuery({
     queryKey: [...DATA_KEY, 'plans'],
     queryFn: platformApi.plans,
+  });
+
+/** Keeps the last results up while the next ones load. */
+export const usePlatformCinemas = (search: string) =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'cinemas', search],
+    queryFn: () => platformApi.cinemas(search),
+    placeholderData: keepPreviousData,
   });
 
 export const usePlatformLogs = () =>

@@ -119,6 +119,27 @@ describe('mock billing', () => {
     expect((await api.billing.get()).subscription?.status).toBe('cancelled');
   });
 
+  it('moves an Enterprise cinema to its new price at renewal', async () => {
+    await show('enterprise');
+    const { plans, subscription } = await api.billing.get();
+    expect(
+      plans.filter(({ tier }) => tier === 'enterprise').map(({ id }) => id),
+    ).toEqual(['plan-enterprise-lagoon']);
+    expect(subscription?.isDiscontinued).toBe(false);
+    const { startsAt } = await api.billing.switchPlan();
+    vi.setSystemTime(Date.parse(startsAt) + 1000);
+    expect((await api.billing.get()).subscription).toMatchObject({
+      status: 'active',
+      plan: { id: 'plan-enterprise-lagoon' },
+    });
+  });
+
+  it('refuses another cinema’s Enterprise plan', async () => {
+    await expect(
+      api.billing.upgrade({ planId: 'plan-enterprise-harbour' }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   it('is for owners only', async () => {
     await api.auth.login({ email: DEMO_USERS.manager, password: 'anything' });
     await expect(api.billing.get()).rejects.toMatchObject({ status: 403 });

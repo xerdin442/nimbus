@@ -211,6 +211,13 @@
       "when": 1798527409939,
       "tag": "0029_pending_subscription",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798594196230,
+      "tag": "0030_enterprise_plans",
+      "breakpoints": true
     }
   ]
 }

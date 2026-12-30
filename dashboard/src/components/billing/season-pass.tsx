@@ -45,8 +45,8 @@ const statusOf = (
       return end ? `Ended ${end}.` : 'This plan has ended.';
   }
   if (pending) {
-    return isDiscontinued && planName(pending) === planName(plan)
-      ? `Switches to the current plan on ${end}.`
+    return planName(pending) === planName(plan)
+      ? `Switches to the ${isDiscontinued ? 'current plan' : 'new price'} on ${end}.`
       : `Moves to ${planName(pending)} on ${end}.`;
   }
   if (cancelAtPeriodEnd || isDiscontinued)

@@ -1,8 +1,13 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, count, eq, ne, or } from 'drizzle-orm';
+import {
+  BadRequestException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { and, asc, count, eq, isNull, ne, or } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'util';
 import { DbService } from '@src/db/db.service';
-import { plans, subscriptions } from '@src/db/schema';
+import { organizations, plans, subscriptions } from '@src/db/schema';
 import type {
   NewPlan,
   Plan,
@@ -16,9 +21,11 @@ import {
   isPgError,
   PG_UNIQUE_VIOLATION,
 } from '@src/common/errors';
+import { CINEMA_COLUMNS } from '@src/common/types';
 import type {
   PlanStatus,
   PlatformAdminContext,
+  PlatformCinema,
   PlatformLogDetails,
   PlatformPlanView,
   SyncedPlan,
@@ -27,6 +34,7 @@ import type {
 import { pluralize, randomAlphanumeric } from '@src/common/util';
 import { PaymentProviderError } from '@src/payments/providers/payment-provider.interface';
 import type { CreatePlanDto, UpdatePlanDto } from './dto/platform-plans.dto';
+import { PlatformCinemasService } from './platform-cinemas.service';
 import { PlatformLogsService } from './platform-logs.service';
 
 /** The ones cinemas can choose between on their billing page. */
@@ -59,17 +67,25 @@ export class PlatformPlansService {
     private readonly billingClient: PaystackBillingClient,
     private readonly planSync: PlanSyncService,
     private readonly logs: PlatformLogsService,
+    private readonly cinemas: PlatformCinemasService,
   ) {}
 
   list(): Promise<PlatformPlanView[]> {
     return this.db.withPlatform(async (tx) => {
       const rows = await tx
-        .select({ plan: plans, subscribers: count(subscriptions.id) })
+        .select({
+          plan: plans,
+          cinema: CINEMA_COLUMNS,
+          subscribers: count(subscriptions.id),
+        })
         .from(plans)
+        .leftJoin(organizations, eq(organizations.id, plans.organizationId))
         .leftJoin(subscriptions, this.isSubscribed())
-        .groupBy(plans.id)
+        .groupBy(plans.id, organizations.id)
         .orderBy(asc(plans.tier), asc(plans.interval), asc(plans.createdAt));
-      return rows.map(({ plan, subscribers }) => this.view(plan, subscribers));
+      return rows.map(({ plan, cinema, subscribers }) =>
+        this.view(plan, cinema, subscribers),
+      );
     });
   }
 
@@ -110,9 +126,17 @@ export class PlatformPlansService {
 
   /** New plans stay hidden until someone puts them on sale. */
   async create(
-    { planCode, tier, entitlements, discount }: CreatePlanDto,
+    { planCode, tier, organizationId, entitlements, discount }: CreatePlanDto,
     actor: PlatformAdminContext,
   ): Promise<PlatformPlanView> {
+    if (organizationId && tier !== 'enterprise') {
+      throw new BadRequestException(
+        'Only Enterprise plans are restricted to one cinema',
+      );
+    }
+    const cinema = organizationId
+      ? await this.cinemas.get(organizationId)
+      : null;
     const remote = await this.lookup(planCode);
     if (discount) this.assertAnnual(remote.interval);
 
@@ -123,6 +147,7 @@ export class PlatformPlansService {
           ...remote,
           key: `${tier}_${remote.interval}_${randomAlphanumeric(6)}`,
           tier,
+          organizationId,
           entitlements: { ...entitlements },
           discount: discount ?? null,
           ...STATUS_COLUMNS.hidden,
@@ -139,7 +164,7 @@ export class PlatformPlansService {
       });
       return created;
     });
-    return this.view(plan, 0);
+    return this.view(plan, cinema, 0);
   }
 
   async update(
@@ -167,6 +192,9 @@ export class PlatformPlansService {
         .for('update');
       if (!plan) throw new NotFoundException('Plan not found');
       const subscribers = await this.subscribers(tx, id);
+      const cinema = plan.organizationId
+        ? await this.cinemas.get(plan.organizationId)
+        : null;
 
       const changes: Partial<NewPlan> = {};
       const actions: {
@@ -215,7 +243,7 @@ export class PlatformPlansService {
         });
         actions.push({ action: statusAction(statusOf(plan), status) });
       }
-      if (!actions.length) return this.view(plan, subscribers);
+      if (!actions.length) return this.view(plan, cinema, subscribers);
 
       const [updated] = await tx
         .update(plans)
@@ -236,7 +264,7 @@ export class PlatformPlansService {
           target: updated.name,
         });
       }
-      return this.view(updated, subscribers);
+      return this.view(updated, cinema, subscribers);
     });
   }
 
@@ -305,6 +333,9 @@ export class PlatformPlansService {
         and(
           eq(plans.tier, plan.tier),
           eq(plans.interval, plan.interval),
+          plan.organizationId
+            ? eq(plans.organizationId, plan.organizationId)
+            : isNull(plans.organizationId),
           eq(plans.isPublic, true),
           eq(plans.isActive, true),
           ne(plans.id, plan.id),
@@ -359,7 +390,11 @@ export class PlatformPlansService {
     );
   }
 
-  private view(plan: Plan, subscribers: number): PlatformPlanView {
+  private view(
+    plan: Plan,
+    cinema: PlatformCinema | null,
+    subscribers: number,
+  ): PlatformPlanView {
     return {
       id: plan.id,
       key: plan.key,
@@ -372,6 +407,7 @@ export class PlatformPlansService {
       discount: plan.discount,
       entitlements: plan.entitlements,
       status: statusOf(plan),
+      cinema,
       subscribers,
       syncedAt: plan.syncedAt,
     };

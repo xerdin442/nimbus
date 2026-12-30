@@ -1,12 +1,14 @@
 import type {
   NewPlan,
   PaystackPlan,
+  PlatformCinema,
   PlanChanges,
   PlanStatus,
   PlatformLog,
   PlatformPlan,
 } from '@/lib/types';
 import { type Context, id, MockError, now, type Route } from './context';
+import { OTHER_CINEMAS } from './billing';
 import { record, signedIn, superAdminOnly } from './platform';
 
 /** Prices that changed in Paystack since the sample data was copied from it. */
@@ -52,6 +54,16 @@ const view = ({ data }: Context, plan: PlatformPlan): PlatformPlan => ({
       ),
     ).length,
 });
+
+const cinemasOf = ({ data }: Context): PlatformCinema[] =>
+  [
+    ...data.organizations.map(({ id: cinemaId, name, slug }) => ({
+      id: cinemaId,
+      name,
+      slug,
+    })),
+    ...OTHER_CINEMAS,
+  ].sort((a, b) => a.name.localeCompare(b.name));
 
 const statusAction = (
   from: PlanStatus,
@@ -112,6 +124,7 @@ const change = (
         other !== plan &&
         other.tier === plan.tier &&
         other.interval === plan.interval &&
+        other.cinema?.id === plan.cinema?.id &&
         other.status === 'on_sale',
     );
     if (status === 'on_sale' && rival) {
@@ -126,6 +139,20 @@ const change = (
 };
 
 export const platformPlanRoutes: Route<Context>[] = [
+  [
+    'GET',
+    /^\/platform\/cinemas$/,
+    signedIn((context) => {
+      const search = (context.query.get('search') ?? '').trim().toLowerCase();
+      return {
+        data: cinemasOf(context)
+          .filter(({ name, slug }) =>
+            [name.toLowerCase(), slug].some((text) => text.includes(search)),
+          )
+          .slice(0, 10),
+      };
+    }),
+  ],
   [
     'GET',
     /^\/platform\/plans$/,
@@ -157,8 +184,13 @@ export const platformPlanRoutes: Route<Context>[] = [
     'POST',
     /^\/platform\/plans$/,
     superAdminOnly((context, me) => {
-      const { planCode, tier, entitlements, discount } =
+      const { planCode, tier, organizationId, entitlements, discount } =
         context.body as NewPlan;
+      const cinema =
+        cinemasOf(context).find((item) => item.id === organizationId) ?? null;
+      if ((tier === 'enterprise') !== Boolean(cinema)) {
+        throw new MockError(404, 'NotFound', 'Cinema not found');
+      }
       const plan: PlatformPlan = {
         ...lookup(context, planCode),
         id: id(),
@@ -166,6 +198,7 @@ export const platformPlanRoutes: Route<Context>[] = [
         entitlements,
         discount: discount ?? null,
         status: 'hidden',
+        cinema,
         subscribers: 0,
         syncedAt: now(),
       };

@@ -1,8 +1,15 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, Matches, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { CODE_LENGTH } from '../platform.constants';
 
 const EMAIL_MAX = 254;
+const SEARCH_MAX = 100;
 
 export class PlatformEmailDto {
   @Transform(({ value }: { value: unknown }) =>
@@ -18,4 +25,12 @@ export class PlatformSignInDto extends PlatformEmailDto {
     message: `code must be ${CODE_LENGTH} digits`,
   })
   code: string;
+}
+
+export class CinemaSearchDto {
+  /** Part of its name or slug. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(SEARCH_MAX)
+  search?: string;
 }

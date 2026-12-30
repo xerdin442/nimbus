@@ -683,11 +683,20 @@ export interface PlanEntitlements extends Entitlements {
 
 export type PlanStatus = 'on_sale' | 'hidden' | 'retired';
 
+/** Enough to tell one cinema from another. */
+export interface PlatformCinema {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface PlatformPlan extends Plan {
   entitlements: PlanEntitlements;
   /** Null until someone adds it. */
   planCode: string | null;
   status: PlanStatus;
+  /** The one an Enterprise plan is for. Null on every other tier. */
+  cinema: PlatformCinema | null;
   /** Cinemas on it or moving to it. With any, its code and limits are locked. */
   subscribers: number;
   /** When its price was last copied from Paystack. */
@@ -703,7 +712,9 @@ export type PaystackPlan = Pick<Plan, 'name' | 'interval'> & {
 
 export interface NewPlan {
   planCode: string;
-  tier: 'basic' | 'pro';
+  tier: Plan['tier'];
+  /** Enterprise plans only: the cinema it's for. */
+  organizationId?: string;
   entitlements: PlanEntitlements;
   discount?: number | null;
 }

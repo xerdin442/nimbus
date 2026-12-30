@@ -81,7 +81,7 @@ export const refundReasonEnum = pgEnum('refund_reason', [
   'duplicate_payment',
 ]);
 
-/** Public plans are Basic/Pro monthly/annual; Enterprise plans are private rows. */
+/** Public plans are Basic/Pro monthly/annual; each Enterprise plan belongs to one cinema. */
 export const planTierEnum = pgEnum('plan_tier', ['basic', 'pro', 'enterprise']);
 
 /** Paystack plan intervals. Hourly exists for development renewal tests. */

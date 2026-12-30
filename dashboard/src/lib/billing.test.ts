@@ -3,6 +3,7 @@ import {
   billingAlert,
   blockedMove,
   moveTo,
+  plansFor,
   replacementOf,
   discountTag,
   punchCard,
@@ -63,6 +64,29 @@ describe('changing plans', () => {
     expect(replacementOf(overview({ status: 'cancelled' }))).toBe(next);
     expect(replacementOf(overview({ pendingPlanId: 'next' }))).toBeUndefined();
     expect(replacementOf(overview({ isDiscontinued: false }))).toBeUndefined();
+  });
+
+  it('switches a renewing plan to its new price, once it’s paid for', () => {
+    const current = subscription({ plan: plan('enterprise', 'monthly') });
+    const next = { ...plan('enterprise', 'monthly'), id: 'next' };
+    expect(moveTo(next, current)).toBe('switch');
+    expect(blockedMove('switch', current)).toBeNull();
+    expect(blockedMove('switch', { ...current, status: 'past_due' })).toMatch(
+      /Pay/,
+    );
+    expect(
+      blockedMove('switch', { ...current, pendingPlanId: 'next' }),
+    ).toMatch(/on its way/);
+  });
+
+  it('keeps an Enterprise plan in view at either interval', () => {
+    const ids = (plans: Plan[], interval: Plan['interval']) =>
+      plansFor(plans, interval).map(({ id }) => id);
+    const everyone = [plan('pro', 'monthly'), plan('pro', 'annually')];
+    const one = [...everyone, plan('enterprise', 'annually')];
+    expect(ids(one, 'monthly')).toEqual(['enterprise-annually', 'pro-monthly']);
+    const both = [...one, plan('enterprise', 'monthly')];
+    expect(ids(both, 'monthly')).toEqual(['enterprise-monthly', 'pro-monthly']);
   });
 
   it('starts over once a plan has stopped', () => {
