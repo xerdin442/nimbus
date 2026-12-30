@@ -83,7 +83,7 @@ The people who run Nimbus itself sign in at `/platform` on the dashboard. That p
 
 Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=log`, the code is printed in the API's output.
 
-### Look after cinemas
+### Manage cinemas
 
 The Cinemas page lists everyone who has signed up, starting with those who owe a payment. Each has its plan, its status and how much of its limits it uses. Admins never see a cinema's bookings, customers or keys. These two changes are restricted to the super admin:
 
