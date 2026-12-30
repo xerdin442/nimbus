@@ -275,6 +275,7 @@ describe('RLS isolation (e2e)', () => {
       'invitations',
       'api_keys',
       'billing_events',
+      'plans',
     ];
 
     it('global tables are exactly the allowlisted ones', async () => {
