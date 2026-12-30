@@ -72,11 +72,14 @@ export function DiscountField({
 
 export function LimitFields({
   draft,
+  plan,
   errors,
   disabled,
   onChange,
 }: {
   draft: LimitsDraft;
+  /** For a cinema's own limits: what its plan includes, shown where the two differ. */
+  plan?: LimitsDraft;
   errors: Partial<Record<keyof LimitsDraft, string>>;
   disabled?: boolean;
   onChange: (draft: LimitsDraft) => void;
@@ -86,7 +89,16 @@ export function LimitFields({
       <legend className="mb-3 text-base font-semibold">What it includes</legend>
       <div className="grid items-start gap-4 sm:grid-cols-2">
         {COUNTS.map(({ key, label }) => (
-          <Field key={key} label={label} error={errors[key]}>
+          <Field
+            key={key}
+            label={label}
+            error={errors[key]}
+            hint={
+              plan && draft[key] !== plan[key]
+                ? `The plan has ${Number(plan[key]).toLocaleString('en')}`
+                : undefined
+            }
+          >
             <Input
               inputMode="numeric"
               autoComplete="off"
@@ -105,7 +117,14 @@ export function LimitFields({
             key={key}
             className="flex items-center justify-between gap-4 font-semibold"
           >
-            {label}
+            <span>
+              {label}
+              {plan && draft[key] !== plan[key] && (
+                <span className="block text-sm font-normal text-muted-foreground">
+                  {plan[key] ? 'On' : 'Off'} in the plan
+                </span>
+              )}
+            </span>
             <Switch
               disabled={disabled}
               checked={draft[key]}

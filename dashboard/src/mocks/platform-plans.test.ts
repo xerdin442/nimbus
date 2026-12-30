@@ -73,8 +73,9 @@ describe('mock platform plans', () => {
   });
 
   it('adds an Enterprise plan for one cinema', async () => {
-    const [cinema] = await platformApi.cinemas('palm');
-    expect(cinema.name).toBe('Palm Grove Cinema');
+    const { data } = await platformApi.cinemas('palm');
+    const [{ id, name, slug }] = data;
+    expect(name).toBe('Palm Grove Cinema');
     const { entitlements } = await planOf('plan-enterprise-harbour');
     const plan = { planCode: 'PLN_new', tier: 'enterprise', entitlements };
     await expect(platformApi.addPlan(plan as NewPlan)).rejects.toMatchObject({
@@ -82,9 +83,9 @@ describe('mock platform plans', () => {
     });
     const added = await platformApi.addPlan({
       ...(plan as NewPlan),
-      organizationId: cinema.id,
+      organizationId: id,
     });
-    expect(added.cinema).toEqual(cinema);
+    expect(added.cinema).toEqual({ id, name, slug });
     // Other cinemas having one on sale doesn't matter.
     await platformApi.changePlan({ id: added.id, status: 'on_sale' });
 

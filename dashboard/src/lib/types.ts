@@ -664,13 +664,19 @@ export interface PlatformLog {
     | 'plan.shown'
     | 'plan.hidden'
     | 'plan.retired'
-    | 'plan.restored';
+    | 'plan.restored'
+    | 'cinema.limits_changed'
+    | 'cinema.payment_deadline_extended';
   /** Null when Nimbus did it by itself. */
   actorEmail: string | null;
-  /** An admin's email, or a plan's name. */
+  /** An admin's email, or a plan's or cinema's name. */
   target: string;
-  /** Old and new values, for changes to a discount or a Paystack code. */
-  details: { from: string | number | null; to: string | number | null } | null;
+  /** Old and new values, for changes that fit on one line, or the reason given. */
+  details: {
+    from?: string | number | null;
+    to?: string | number | null;
+    reason?: string;
+  } | null;
   createdAt: string;
 }
 
@@ -688,6 +694,30 @@ export interface PlatformCinema {
   id: string;
   name: string;
   slug: string;
+}
+
+/** A limit set for one cinema, in place of its plan's. */
+export interface CustomLimit {
+  key: keyof PlanEntitlements;
+  value: number | boolean;
+  reason: string;
+  /** An admin's email. */
+  setBy: string;
+  updatedAt: string;
+}
+
+export interface PlatformCinemaSummary extends PlatformCinema {
+  subscription: Subscription | null;
+  tickets: TicketUsage;
+}
+
+export interface PlatformCinemaView extends PlatformCinema {
+  billingEmail: string | null;
+  subscription: Subscription | null;
+  usage: PlanUsage;
+  /** What its plan includes, or Basic without one. */
+  planLimits: PlanEntitlements;
+  customLimits: CustomLimit[];
 }
 
 export interface PlatformPlan extends Plan {

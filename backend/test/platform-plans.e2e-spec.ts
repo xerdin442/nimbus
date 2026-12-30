@@ -352,8 +352,8 @@ describe('Platform plans (e2e)', () => {
             .expect(200)
         ).body.data as { id: string }[];
 
-      expect(await search('palm 100')).toEqual([
-        { id: orgId, name: 'Palm 100% Cinema', slug: expect.any(String) },
+      expect(await search('palm 100')).toMatchObject([
+        { id: orgId, name: 'Palm 100% Cinema' },
       ]);
       expect(await search('100%c')).toEqual([]);
       await http().get('/platform/cinemas').expect(401);

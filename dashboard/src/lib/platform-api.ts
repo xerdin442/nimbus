@@ -7,9 +7,11 @@ import {
 import type {
   NewPlan,
   PaystackPlan,
+  PlanEntitlements,
   PlanChanges,
   PlatformAdmin,
-  PlatformCinema,
+  PlatformCinemaSummary,
+  PlatformCinemaView,
   PlatformLog,
   PlatformPlan,
   PlatformSession,
@@ -79,11 +81,36 @@ export const platformApi = {
     signedIn(
       request<void>(`/platform/admins/${id}/unblock`, own({ method: 'POST' })),
     ),
-  cinemas: (search: string) =>
+  /** Unpaid ones first, then by name. */
+  cinemas: (search: string, page = 1) =>
     signedIn(
-      request<PlatformCinema[]>(
-        `/platform/cinemas?search=${encodeURIComponent(search)}`,
+      requestPage<PlatformCinemaSummary>(
+        `/platform/cinemas?search=${encodeURIComponent(search)}&page=${page}`,
         own(),
+      ),
+    ),
+  cinema: (id: string) =>
+    signedIn(request<PlatformCinemaView>(`/platform/cinemas/${id}`, own())),
+  /** `limits` are all the custom ones. The rest come from the plan. */
+  setLimits: ({
+    id,
+    ...body
+  }: {
+    id: string;
+    limits: Partial<PlanEntitlements>;
+    reason: string;
+  }) =>
+    signedIn(
+      request<PlatformCinemaView>(
+        `/platform/cinemas/${id}/limits`,
+        own({ method: 'PUT', body }),
+      ),
+    ),
+  extendPaymentDeadline: ({ id, until }: { id: string; until: string }) =>
+    signedIn(
+      request<PlatformCinemaView>(
+        `/platform/cinemas/${id}/extend-grace-period`,
+        own({ method: 'POST', body: { until } }),
       ),
     ),
   plans: () => signedIn(request<PlatformPlan[]>('/platform/plans', own())),

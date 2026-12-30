@@ -67,6 +67,23 @@ describe('describeLog', () => {
       }),
     ).toBe('You connected Pro annual to PLN_a');
   });
+
+  it('gives the reason for new limits, and the new date to pay by', () => {
+    const cinema = (overrides: Partial<PlatformLog>) =>
+      describeLog(log({ target: 'Lagoon Pictures', ...overrides }), ME);
+    expect(
+      cinema({
+        action: 'cinema.limits_changed',
+        details: { reason: 'Festival week' },
+      }),
+    ).toBe('You changed Lagoon Pictures’s limits: Festival week');
+    expect(
+      cinema({
+        action: 'cinema.payment_deadline_extended',
+        details: { from: null, to: '2027-01-12T09:00:00Z' },
+      }),
+    ).toBe('You gave Lagoon Pictures until 12 January 2027 to pay');
+  });
 });
 
 describe('who is who', () => {

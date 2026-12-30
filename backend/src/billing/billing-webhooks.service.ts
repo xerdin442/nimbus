@@ -1,12 +1,13 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { createHash } from 'crypto';
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, lte } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import {
   billingEvents,
@@ -21,17 +22,19 @@ import type {
   Subscription,
   SubscriptionStatus,
 } from '@src/db/schema/types';
+import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
 import { Secrets } from '@src/common/secrets';
 import type {
   ProcessBillingEventJob,
   SuspendSubscriptionJob,
 } from '@src/common/types/job';
-import type { OrgContact, RenderedEmail } from '@src/common/types';
+import type { OrgContact, RenderedEmail, Transaction } from '@src/common/types';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import { PlatformMailService } from '@src/notifications/platform-mail.service';
 import {
   cardExpiringEmail,
+  paymentDeadlineExtendedEmail,
   paymentFailedEmail,
   planDiscontinuedEndedEmail,
   renewalReminderEmail,
@@ -169,34 +172,23 @@ export class BillingWebhooksService {
     const subscription = await this.db.withTenant(
       { orgId, livemode: true },
       async (tx) => {
-        const [row] = await tx
-          .select()
-          .from(subscriptions)
+        const [suspended] = await tx
+          .update(subscriptions)
+          .set({ status: 'suspended', suspendedAt: new Date() })
           .where(
             and(
               eq(subscriptions.id, subscriptionId),
               eq(subscriptions.organizationId, orgId),
+              eq(subscriptions.status, 'past_due'),
+              lte(subscriptions.graceEndsAt, new Date()),
             ),
-          );
-        return row;
+          )
+          .returning();
+        return suspended;
       },
     );
+    if (!subscription) return;
 
-    if (
-      !subscription ||
-      subscription.status !== 'past_due' ||
-      !subscription.graceEndsAt ||
-      subscription.graceEndsAt.getTime() > Date.now()
-    ) {
-      return;
-    }
-
-    await this.db.withTenant({ orgId, livemode: true }, (tx) =>
-      tx
-        .update(subscriptions)
-        .set({ status: 'suspended', suspendedAt: new Date() })
-        .where(eq(subscriptions.id, subscriptionId)),
-    );
     await Promise.all([
       this.subscriptions.clear(orgId),
       this.entitlements.clear(orgId),
@@ -207,6 +199,77 @@ export class BillingWebhooksService {
       subscriptionSuspendedEmail({
         orgName: org.name,
         plan,
+        billingUrl: this.billingUrl(),
+      }),
+    );
+  }
+
+  /**
+   * Moves the date an unpaid subscription is suspended on, and reopens live sales if that has
+   * already happened. `record` runs in the same transaction.
+   */
+  async extendPaymentDeadline(
+    orgId: string,
+    graceEndsAt: Date,
+    record: (tx: Transaction, before: Subscription) => Promise<void>,
+  ): Promise<void> {
+    const before = await this.db.withTenant(
+      { orgId, livemode: true },
+      async (tx) => {
+        const [subscription] = await tx
+          .select()
+          .from(subscriptions)
+          .where(eq(subscriptions.organizationId, orgId))
+          .orderBy(desc(subscriptions.startedAt))
+          .limit(1)
+          .for('update');
+        if (
+          subscription?.status !== 'past_due' &&
+          subscription?.status !== 'suspended'
+        ) {
+          throw new CodedException(
+            HttpStatus.CONFLICT,
+            'subscription_current',
+            'This subscription does not need a payment',
+          );
+        }
+        if (
+          subscription.graceEndsAt &&
+          graceEndsAt.getTime() <= subscription.graceEndsAt.getTime()
+        ) {
+          throw new CodedException(
+            HttpStatus.CONFLICT,
+            'grace_already_longer',
+            'They already have until then, or longer',
+            { graceEndsAt: subscription.graceEndsAt },
+          );
+        }
+
+        await tx
+          .update(subscriptions)
+          .set({ status: 'past_due', graceEndsAt, suspendedAt: null })
+          .where(eq(subscriptions.id, subscription.id));
+        await record(tx, subscription);
+        // Before the commit, so the date is never saved without its job. The old job does nothing.
+        await this.scheduleSuspension(orgId, {
+          id: subscription.id,
+          graceEndsAt,
+        });
+        return subscription;
+      },
+    );
+    await Promise.all([
+      this.subscriptions.clear(orgId),
+      this.entitlements.clear(orgId),
+    ]);
+
+    const plan = await this.planById(before.planId);
+    await this.notify(orgId, (org) =>
+      paymentDeadlineExtendedEmail({
+        orgName: org.name,
+        plan,
+        graceEndsAt,
+        isReopened: before.status === 'suspended',
         billingUrl: this.billingUrl(),
       }),
     );

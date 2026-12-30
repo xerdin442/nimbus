@@ -218,6 +218,13 @@
       "when": 1798594196230,
       "tag": "0030_enterprise_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798639806537,
+      "tag": "0031_platform_cinemas",
+      "breakpoints": true
     }
   ]
 }

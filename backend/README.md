@@ -83,6 +83,13 @@ The people who run Nimbus itself sign in at `/platform` on the dashboard. That p
 
 Every change is listed on the page with who made it. With `PLATFORM_MAIL_DRIVER=log`, the code is printed in the API's output.
 
+### Manage cinemas
+
+The Cinemas page lists everyone who has signed up, starting with those who owe a payment. Each has its plan, its status and how much of its limits it uses. Admins never see a cinema's bookings, customers or keys. These two changes are restricted to the super admin:
+
+- **Custom limits** replace the plan's for one cinema, with a reason. They stay in place when the cinema changes plans. A limit below what the cinema already has removes nothing, but it can't add more.
+- **More time to pay** is for a cinema that missed a payment. Choose a new date, up to 30 days away. If live sales had stopped, they open again, and stop on the new date if the cinema still hasn't paid. The cinema gets an email.
+
 ## Plans and prices
 
 Cinemas pay for Nimbus through its own Paystack account. Prices live on the plans there, and the API copies them each time it starts, once a day, and when an admin presses "Refresh prices".

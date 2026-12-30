@@ -69,10 +69,19 @@ export const usePlatformPlans = () =>
 
 /** Keeps the last results up while the next ones load. */
 export const usePlatformCinemas = (search: string) =>
-  useQuery({
-    queryKey: [...DATA_KEY, 'cinemas', search],
-    queryFn: () => platformApi.cinemas(search),
+  useInfiniteQuery({
+    queryKey: [...DATA_KEY, 'cinemas', 'list', search],
+    queryFn: ({ pageParam }) => platformApi.cinemas(search, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: ({ meta }) =>
+      meta.hasNextPage ? meta.page + 1 : undefined,
     placeholderData: keepPreviousData,
+  });
+
+export const usePlatformCinema = (id: string) =>
+  useQuery({
+    queryKey: [...DATA_KEY, 'cinemas', id],
+    queryFn: () => platformApi.cinema(id),
   });
 
 export const usePlatformLogs = () =>
@@ -84,7 +93,7 @@ export const usePlatformLogs = () =>
       meta.hasNextPage ? meta.page + 1 : undefined,
   });
 
-/** A change to the admins or plans. The lists and the activity all reload. */
+/** A change to the admins, plans or cinemas. The lists and the activity all reload. */
 export const usePlatformChange = <I, T>(
   change: (input: I) => Promise<T>,
   onDone: (result: T, input: I) => void,

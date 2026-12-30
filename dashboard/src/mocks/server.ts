@@ -19,6 +19,7 @@ import {
   takenSeats,
 } from './reservations';
 import { platformRoutes } from './platform';
+import { platformCinemaRoutes } from './platform-cinemas';
 import { platformPlanRoutes } from './platform-plans';
 import {
   extendProgramme,
@@ -69,7 +70,7 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-12';
+const STORAGE_KEY = 'nimbus-mock-14';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 
 const fallback = { value: null as string | null };
@@ -328,6 +329,7 @@ const publicRoutes: Route<Context>[] = [
         id: organizationId,
         slug: organizationId,
         billing: NO_BILLING,
+        customLimits: [],
         notificationEmail: address,
         settings: DEFAULT_SETTINGS,
         testEmailsSince: null,
@@ -1034,6 +1036,7 @@ const respond = (
   const open =
     match(publicRoutes, method, url.pathname) ??
     match(platformRoutes, method, url.pathname) ??
+    match(platformCinemaRoutes, method, url.pathname) ??
     match(platformPlanRoutes, method, url.pathname);
   let reply: Reply;
   if (open) {

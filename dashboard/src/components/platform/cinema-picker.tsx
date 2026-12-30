@@ -24,11 +24,11 @@ export function CinemaPicker({
     const timer = setTimeout(() => setSearch(text.trim()), TYPING_MS);
     return () => clearTimeout(timer);
   }, [text]);
-  const { data = [], error, isPending } = usePlatformCinemas(search);
+  const { data, error, isPending } = usePlatformCinemas(search);
 
   return (
     <Combobox.Root
-      items={data}
+      items={data?.pages[0].data ?? []}
       // The API has already searched.
       filter={null}
       value={value}

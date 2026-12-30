@@ -78,6 +78,27 @@ export const paymentFailedEmail = (
     footnote: footnote(input.orgName),
   });
 
+export const paymentDeadlineExtendedEmail = (
+  input: BillingEmailInput & {
+    graceEndsAt: Date;
+    /** Live sales had stopped. */
+    isReopened: boolean;
+  },
+): RenderedEmail =>
+  nimbusEmail({
+    subject: `Nimbus: More time to pay for ${input.orgName}`,
+    title: 'You have more time to pay.',
+    intro: input.isReopened
+      ? `Live sales are open again. Pay by ${formatDay(input.graceEndsAt)} to keep them open.`
+      : `Pay by ${formatDay(input.graceEndsAt)} to keep live sales open. Until then, everything keeps working.`,
+    pass: {
+      ...planPass(input.plan),
+      stub: daysStub(input.graceEndsAt, 'to pay'),
+    },
+    action: { label: 'Pay now', url: input.billingUrl },
+    footnote: footnote(input.orgName),
+  });
+
 export const subscriptionSuspendedEmail = (
   input: BillingEmailInput,
 ): RenderedEmail =>

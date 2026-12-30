@@ -33,19 +33,24 @@ export class BillingOverviewService {
   ) {}
 
   async get(orgId: string): Promise<BillingOverview> {
-    const [plansOnSale, current, entitlements, org] = await Promise.all([
-      this.subscriptions.plansOnSale(orgId),
-      this.subscriptions.getLatest(orgId),
-      this.entitlements.getAll(orgId),
-      this.db.client
-        .select({ billingEmail: organizations.billingEmail })
-        .from(organizations)
-        .where(eq(organizations.id, orgId))
-        .then(([row]) => row),
-    ]);
+    const [plansOnSale, current, entitlements, customLimits, org] =
+      await Promise.all([
+        this.subscriptions.plansOnSale(orgId),
+        this.subscriptions.getLatest(orgId),
+        this.entitlements.getAll(orgId),
+        this.entitlements.customLimits(orgId),
+        this.db.client
+          .select({ billingEmail: organizations.billingEmail })
+          .from(organizations)
+          .where(eq(organizations.id, orgId))
+          .then(([row]) => row),
+      ]);
 
     return {
-      plans: plansOnSale.map((plan) => this.planView(plan)),
+      plans: plansOnSale.map((plan) => ({
+        ...this.planView(plan),
+        entitlements: { ...plan.entitlements, ...customLimits },
+      })),
       subscription: current ? this.subscriptionView(current) : null,
       entitlements,
       usage: await this.usage(orgId, entitlements),
@@ -152,7 +157,7 @@ export class BillingOverviewService {
   }
 
   /** Paystack's tokens and authorization codes stay out of the response. */
-  private subscriptionView(row: CurrentSubscription): SubscriptionView {
+  subscriptionView(row: CurrentSubscription): SubscriptionView {
     return {
       id: row.id,
       status: row.status,

@@ -5,6 +5,7 @@ import {
   confirmationEmail,
   deliveryFailedAlertEmail,
   invitationEmail,
+  paymentDeadlineExtendedEmail,
   paymentFailedEmail,
   planDiscontinuedEmail,
   planDiscontinuedEndedEmail,
@@ -158,6 +159,18 @@ describe('emails from Nimbus', () => {
       }),
     ).toContain('Pro\n₦75,000 a month\n1 day to pay');
     expect(failed(null)).toContain('Your plan\n1 day to pay');
+  });
+
+  it('says when more time to pay has opened live sales again', () => {
+    const extended = (isReopened: boolean) =>
+      paymentDeadlineExtendedEmail({
+        ...billing,
+        plan: null,
+        graceEndsAt: new Date(Date.now() + DAY_MS),
+        isReopened,
+      }).text;
+    expect(extended(true)).toContain('Live sales are open again.');
+    expect(extended(false)).toContain('to keep live sales open.');
   });
 });
 

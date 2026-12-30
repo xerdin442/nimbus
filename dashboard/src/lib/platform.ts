@@ -1,4 +1,5 @@
 import { discountText } from './billing';
+import { formatDay } from './schedule';
 import type { PlatformAdmin, PlatformLog } from './types';
 
 /** Waiting to join. Being blocked comes first: they can't, for now. */
@@ -62,5 +63,9 @@ export const describeLog = (
       return `${actor} retired ${target}`;
     case 'plan.restored':
       return `${actor} restored ${target}`;
+    case 'cinema.limits_changed':
+      return `${actor} changed ${target}’s limits: ${details?.reason}`;
+    case 'cinema.payment_deadline_extended':
+      return `${actor} gave ${target} until ${formatDay(String(details?.to))} to pay`;
   }
 };

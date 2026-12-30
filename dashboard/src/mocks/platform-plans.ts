@@ -8,7 +8,6 @@ import type {
   PlatformPlan,
 } from '@/lib/types';
 import { type Context, id, MockError, now, type Route } from './context';
-import { OTHER_CINEMAS } from './billing';
 import { record, signedIn, superAdminOnly } from './platform';
 
 /** Prices that changed in Paystack since the sample data was copied from it. */
@@ -41,29 +40,22 @@ const lookup = ({ data }: Context, planCode: string): PaystackPlan => {
   return paystackPlan(planCode);
 };
 
-/** Counts the demo's own cinema on top of the made-up ones. */
 const view = ({ data }: Context, plan: PlatformPlan): PlatformPlan => ({
   ...plan,
-  subscribers:
-    plan.subscribers +
-    data.organizations.filter(({ billing: { subscription } }) =>
+  subscribers: [...data.organizations, ...data.platform.cinemas].filter(
+    ({ billing: { subscription } }) =>
       Boolean(
         subscription &&
         subscription.status !== 'cancelled' &&
         [subscription.planId, subscription.pendingPlanId].includes(plan.id),
       ),
-    ).length,
+  ).length,
 });
 
 const cinemasOf = ({ data }: Context): PlatformCinema[] =>
-  [
-    ...data.organizations.map(({ id: cinemaId, name, slug }) => ({
-      id: cinemaId,
-      name,
-      slug,
-    })),
-    ...OTHER_CINEMAS,
-  ].sort((a, b) => a.name.localeCompare(b.name));
+  [...data.organizations, ...data.platform.cinemas].map(
+    ({ id: cinemaId, name, slug }) => ({ id: cinemaId, name, slug }),
+  );
 
 const statusAction = (
   from: PlanStatus,
@@ -139,20 +131,6 @@ const change = (
 };
 
 export const platformPlanRoutes: Route<Context>[] = [
-  [
-    'GET',
-    /^\/platform\/cinemas$/,
-    signedIn((context) => {
-      const search = (context.query.get('search') ?? '').trim().toLowerCase();
-      return {
-        data: cinemasOf(context)
-          .filter(({ name, slug }) =>
-            [name.toLowerCase(), slug].some((text) => text.includes(search)),
-          )
-          .slice(0, 10),
-      };
-    }),
-  ],
   [
     'GET',
     /^\/platform\/plans$/,

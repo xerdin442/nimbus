@@ -8,6 +8,7 @@ import type {
   ApiKeyType,
   ConfigStatus,
   EmailDelivery,
+  EntitlementOverride,
   Invitation,
   MailConfig,
   Movie,
@@ -542,9 +543,28 @@ export type PlatformPlanView = PlanView &
     subscribers: number;
   };
 
+/** A cinema in the platform's list, with its latest subscription. */
+export type PlatformCinemaSummary = PlatformCinema & {
+  subscription: SubscriptionView | null;
+  tickets: TicketUsage;
+};
+
+export type PlatformCinemaView = PlatformCinema & {
+  billingEmail: string | null;
+  subscription: SubscriptionView | null;
+  usage: PlanUsage;
+  /** What its plan includes, or Basic without one. Custom limits are left out. */
+  planLimits: Entitlements;
+  customLimits: Pick<
+    EntitlementOverride,
+    'key' | 'value' | 'reason' | 'setBy' | 'updatedAt'
+  >[];
+};
+
 export type PlatformLogDetails = {
-  from: string | number | null;
-  to: string | number | null;
+  from?: string | number | null;
+  to?: string | number | null;
+  reason?: string;
 };
 
 export interface PlanSyncFailure {
