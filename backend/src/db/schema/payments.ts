@@ -9,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { createdAt, id, livemode, timestamps } from './columns';
 import { organizationId } from './organizations';
 import { reservations } from './reservations';
@@ -72,6 +73,8 @@ export const paymentEvents = pgTable(
     reference: text('reference'),
     payload: jsonb('payload').notNull(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
+    /** When Nimbus stopped trying. Paystack sending the event again starts it over. */
+    failedAt: timestamp('failed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [
@@ -82,5 +85,8 @@ export const paymentEvents = pgTable(
       table.eventType,
       table.providerEventId,
     ),
+    index('payment_events_unprocessed_idx')
+      .on(table.organizationId, table.livemode, table.createdAt)
+      .where(sql`${table.processedAt} is null`),
   ],
 );

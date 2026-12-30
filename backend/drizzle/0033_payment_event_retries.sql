@@ -1,0 +1,2 @@
+ALTER TABLE "payment_events" ADD COLUMN "failed_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "payment_events_unprocessed_idx" ON "payment_events" USING btree ("organization_id","livemode","created_at") WHERE "payment_events"."processed_at" is null;
