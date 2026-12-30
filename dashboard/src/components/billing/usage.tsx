@@ -5,7 +5,7 @@ import { formatDay } from '@/lib/schedule';
 import type { BillingOverview } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-function Meter({
+export function Meter({
   used,
   limit,
   turn,

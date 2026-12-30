@@ -86,6 +86,43 @@ export const EVERY: Record<Plan['interval'], string> = {
 export const priceOf = ({ amount, currency }: Plan) =>
   amount !== null && currency ? formatMoney(amount, currency) : null;
 
+/** Where a subscription stands, in a sentence. */
+export const subscriptionText = (
+  {
+    status,
+    plan,
+    currentPeriodEnd,
+    nextPaymentDate,
+    graceEndsAt,
+    cancelAtPeriodEnd,
+    isDiscontinued,
+  }: Subscription,
+  pending: Plan | undefined,
+): string => {
+  const end = currentPeriodEnd && formatDay(currentPeriodEnd);
+  switch (status) {
+    case 'past_due':
+      return graceEndsAt
+        ? `Payment missed. Everything keeps working until ${formatDay(graceEndsAt)}.`
+        : 'Payment missed.';
+    case 'suspended':
+      return 'Not paid for, so live sales are off.';
+    case 'cancelled':
+      return end ? `Ended ${end}.` : 'This plan has ended.';
+  }
+  if (pending) {
+    return planName(pending) === planName(plan)
+      ? `Switches to the ${isDiscontinued ? 'current plan' : 'new price'} on ${end}.`
+      : `Moves to ${planName(pending)} on ${end}.`;
+  }
+  if (cancelAtPeriodEnd || isDiscontinued)
+    return `Ends ${end} and won’t renew.`;
+  const price = priceOf(plan);
+  return nextPaymentDate
+    ? `Renews ${formatDay(nextPaymentDate)}${price ? ` for ${price}` : ''}.`
+    : 'Paid for and running.';
+};
+
 const TIERS = Object.keys(TIER_NAMES);
 /** The API ranks plans the same way: by tier, then yearly over monthly. */
 const rankOf = ({ tier, interval }: Plan) =>

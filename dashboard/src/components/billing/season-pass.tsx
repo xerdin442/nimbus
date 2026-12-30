@@ -2,12 +2,11 @@ import {
   daysUntil,
   EVERY,
   isLive,
-  planName,
   priceOf,
   punchCard,
+  subscriptionText,
   TIER_NAMES,
 } from '@/lib/billing';
-import { formatDay } from '@/lib/schedule';
 import type { Plan, Subscription, SubscriptionStatus } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -19,42 +18,6 @@ const SEALS: Record<SubscriptionStatus, string> = {
   past_due: 'Unpaid',
   suspended: 'On hold',
   cancelled: 'Ended',
-};
-
-const statusOf = (
-  {
-    status,
-    plan,
-    currentPeriodEnd,
-    nextPaymentDate,
-    graceEndsAt,
-    cancelAtPeriodEnd,
-    isDiscontinued,
-  }: Subscription,
-  pending: Plan | undefined,
-): string => {
-  const end = currentPeriodEnd && formatDay(currentPeriodEnd);
-  switch (status) {
-    case 'past_due':
-      return graceEndsAt
-        ? `Payment missed. Everything keeps working until ${formatDay(graceEndsAt)}.`
-        : 'Payment missed.';
-    case 'suspended':
-      return 'Not paid for, so live sales are off.';
-    case 'cancelled':
-      return end ? `Ended ${end}.` : 'This plan has ended.';
-  }
-  if (pending) {
-    return planName(pending) === planName(plan)
-      ? `Switches to the ${isDiscontinued ? 'current plan' : 'new price'} on ${end}.`
-      : `Moves to ${planName(pending)} on ${end}.`;
-  }
-  if (cancelAtPeriodEnd || isDiscontinued)
-    return `Ends ${end} and won’t renew.`;
-  const price = priceOf(plan);
-  return nextPaymentDate
-    ? `Renews ${formatDay(nextPaymentDate)}${price ? ` for ${price}` : ''}.`
-    : 'Paid for and running.';
 };
 
 /** The plan as a season pass, with a hole punched for each day that has gone by. */
@@ -119,7 +82,9 @@ export function SeasonPass({
             ))}
           </div>
         )}
-        <p className="font-semibold">{statusOf(subscription, pending)}</p>
+        <p className="font-semibold">
+          {subscriptionText(subscription, pending)}
+        </p>
       </div>
       <div
         className={cn(
