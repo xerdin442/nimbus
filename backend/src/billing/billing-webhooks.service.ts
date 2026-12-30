@@ -7,7 +7,7 @@ import {
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { createHash } from 'crypto';
-import { and, desc, eq, isNotNull, lte } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, lte } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import {
   billingEvents,
@@ -45,10 +45,11 @@ import {
 } from '@src/notifications/templates';
 import { PaymentProviderError } from '@src/payments/providers/payment-provider.interface';
 import { BILLING_GRACE_PERIOD_MS } from './billing.constants';
-import type {
-  PaystackBillingEvent,
-  PaystackBillingEventData,
-  PaystackBillingWebhook,
+import {
+  BillingEventError,
+  type PaystackBillingEvent,
+  type PaystackBillingEventData,
+  type PaystackBillingWebhook,
 } from './billing-events';
 import { PaystackBillingClient } from './paystack-billing.client';
 import { SubscriptionsService } from './subscriptions.service';
@@ -70,6 +71,17 @@ const NO_PENDING_PLAN = {
   pendingSubscriptionCode: null,
   pendingEmailToken: null,
 } satisfies Partial<NewSubscription>;
+
+const HANDLED_EVENTS = [
+  'subscription.create',
+  'charge.success',
+  'invoice.create',
+  'invoice.update',
+  'invoice.payment_failed',
+  'subscription.not_renew',
+  'subscription.disable',
+  'subscription.expiring_cards',
+];
 
 const subscriptionCodeOf = (data?: PaystackBillingEventData): string | null =>
   data?.subscription_code ?? data?.subscription?.subscription_code ?? null;
@@ -130,11 +142,15 @@ export class BillingWebhooksService {
       attempts: 8,
       backoff: { type: 'exponential', delay: 5_000 },
       removeOnComplete: true,
-      removeOnFail: 1000,
+      // A kept job would block this event when Paystack sends it again. giveUp() records the failure.
+      removeOnFail: true,
     });
   }
 
-  /** The `process-billing-event` job: applies one stored event, then marks it processed. */
+  /**
+   * Applies one stored event, then marks it processed. Run by the `process-billing-event` job, and
+   * when the super admin matches or retries it.
+   */
   async process(eventId: string): Promise<void> {
     const [event] = await this.db.client
       .select()
@@ -145,23 +161,99 @@ export class BillingWebhooksService {
     const payload = event.payload as PaystackBillingEvent;
     const data = payload.data ?? {};
     const orgId =
-      event.organizationId ??
-      (await this.resolveOrganization(data, event.subscriptionCode));
-
-    if (!orgId || !payload.event) {
-      this.logger.warn(
-        `Skipped billing event ${event.eventType} ${event.providerEventId}: no organization`,
-      );
-      await this.markProcessed(event, null);
+      event.organizationId ?? (await this.resolveOrganization(data));
+    if (!orgId) {
+      await this.skipUnmatched(event);
       return;
     }
+    if (!event.organizationId) {
+      await this.updateEvent(eventId, { organizationId: orgId });
+    }
 
-    await this.dispatch(orgId, payload.event, data);
-    await this.markProcessed(event, orgId);
-    await Promise.all([
-      this.subscriptions.clear(orgId),
-      this.entitlements.clear(orgId),
-    ]);
+    try {
+      await this.apply(event, orgId, data);
+    } catch (error) {
+      await this.updateEvent(eventId, { error: this.reasonFor(error) });
+      throw error;
+    } finally {
+      await Promise.all([
+        this.subscriptions.clear(orgId),
+        this.entitlements.clear(orgId),
+      ]);
+    }
+  }
+
+  /** Puts an event that keeps failing on the platform page. */
+  async giveUp(eventId: string): Promise<void> {
+    this.logger.error(`Gave up on billing event ${eventId}`);
+    try {
+      await this.updateEvent(eventId, { failedAt: new Date() });
+    } catch (error) {
+      // The page also lists events left waiting for an hour, so this one still turns up.
+      this.logger.error(`Could not save that: ${String(error)}`);
+    }
+  }
+
+  /** Holds the event's row, so the job and an admin can't apply it at the same time. */
+  private async apply(
+    { id, eventType, createdAt }: BillingEvent,
+    orgId: string,
+    data: PaystackBillingEventData,
+  ): Promise<void> {
+    await this.db.client.transaction(async (tx) => {
+      const [waiting] = await tx
+        .select({ id: billingEvents.id })
+        .from(billingEvents)
+        .where(and(eq(billingEvents.id, id), isNull(billingEvents.processedAt)))
+        .for('update');
+      if (!waiting) return;
+
+      await this.dispatch(orgId, eventType, data, createdAt);
+      await tx
+        .update(billingEvents)
+        .set({ processedAt: new Date(), failedAt: null, error: null })
+        .where(eq(billingEvents.id, id));
+    });
+  }
+
+  /** Someone has to match these, unless they have nothing to do with a subscription. */
+  private async skipUnmatched({
+    id,
+    eventType,
+    providerEventId,
+    planCode,
+    subscriptionCode,
+  }: BillingEvent): Promise<void> {
+    this.logger.warn(
+      `No organization for billing event ${eventType} ${providerEventId}`,
+    );
+    const isForSubscription =
+      HANDLED_EVENTS.includes(eventType) &&
+      Boolean(planCode ?? subscriptionCode);
+    await this.updateEvent(
+      id,
+      isForSubscription
+        ? { failedAt: new Date() }
+        : { processedAt: new Date() },
+    );
+  }
+
+  /** Database errors can hold card tokens, so only messages written for people are kept. */
+  private reasonFor(error: unknown): string | null {
+    return error instanceof BillingEventError ||
+      error instanceof PaymentProviderError
+      ? error.message
+      : null;
+  }
+
+  private async updateEvent(
+    id: string,
+    values: Partial<BillingEvent>,
+  ): Promise<void> {
+    await this.db.client
+      .update(billingEvents)
+      .set(values)
+      .where(and(eq(billingEvents.id, id), isNull(billingEvents.processedAt)));
   }
 
   /** Delayed `suspend-subscription` job: suspends only if the sub is still past due. */
@@ -301,6 +393,7 @@ export class BillingWebhooksService {
         providerEventId,
         subscriptionCode,
         planCode,
+        customerCode: data.customer?.customer_code ?? null,
         payload,
       })
       .onConflictDoNothing()
@@ -323,23 +416,11 @@ export class BillingWebhooksService {
     return existing && !existing.processedAt ? existing.id : null;
   }
 
-  private async markProcessed(
-    event: BillingEvent,
-    orgId: string | null,
-  ): Promise<void> {
-    await this.db.client
-      .update(billingEvents)
-      .set({
-        processedAt: new Date(),
-        ...(orgId && !event.organizationId ? { organizationId: orgId } : {}),
-      })
-      .where(eq(billingEvents.id, event.id));
-  }
-
   private async dispatch(
     orgId: string,
     eventType: string,
     data: PaystackBillingEventData,
+    receivedAt: Date,
   ): Promise<void> {
     switch (eventType) {
       case 'subscription.create':
@@ -352,10 +433,10 @@ export class BillingWebhooksService {
         await this.onInvoiceCreate(orgId, data);
         break;
       case 'invoice.update':
-        await this.onInvoiceUpdate(orgId, data);
+        await this.onInvoiceUpdate(orgId, data, receivedAt);
         break;
       case 'invoice.payment_failed':
-        await this.onPaymentFailed(orgId, data);
+        await this.onPaymentFailed(orgId, data, receivedAt);
         break;
       case 'subscription.not_renew':
         await this.onNotRenew(orgId, data);
@@ -377,7 +458,7 @@ export class BillingWebhooksService {
   ): Promise<void> {
     const plan = await this.findPlan(data);
     if (!plan) {
-      throw new Error(`Billing plan not found for ${subscriptionCodeOf(data)}`);
+      throw this.unknownPlan(data);
     }
 
     const existing = await this.findSubscription(orgId, data);
@@ -494,7 +575,7 @@ export class BillingWebhooksService {
       (await this.findPlan(data)) ??
       (existing ? await this.planById(existing.planId) : null);
     if (!existing && !plan) {
-      throw new Error(`Billing plan not found for charge ${data.reference}`);
+      throw this.unknownPlan(data);
     }
 
     const paidAt = toDate(data.paid_at) ?? new Date();
@@ -583,7 +664,8 @@ export class BillingWebhooksService {
     const nextPaymentDate = toDate(
       data.next_payment_date ?? data.subscription?.next_payment_date,
     );
-    if (!nextPaymentDate) return;
+    // One that was tried again late can be about a renewal that has passed.
+    if (!nextPaymentDate || nextPaymentDate.getTime() <= Date.now()) return;
 
     await this.db.withTenant({ orgId, livemode: true }, (tx) =>
       tx
@@ -609,17 +691,19 @@ export class BillingWebhooksService {
   private async onInvoiceUpdate(
     orgId: string,
     data: PaystackBillingEventData,
+    receivedAt: Date,
   ): Promise<void> {
     if (data.status === 'success') {
       await this.onChargeSuccess(orgId, data);
     } else if (data.status === 'failed') {
-      await this.onPaymentFailed(orgId, data);
+      await this.onPaymentFailed(orgId, data, receivedAt);
     }
   }
 
   private async onPaymentFailed(
     orgId: string,
     data: PaystackBillingEventData,
+    receivedAt: Date,
   ): Promise<void> {
     const existing = await this.startPendingIfPaid(
       await this.findSubscription(orgId, data),
@@ -628,7 +712,11 @@ export class BillingWebhooksService {
     if (
       !existing ||
       existing.status === 'cancelled' ||
-      this.isForAnother(existing, data)
+      // Live sales are already off, and they've been told.
+      existing.status === 'suspended' ||
+      this.isForAnother(existing, data) ||
+      // They've paid since. This one was tried again late.
+      (existing.currentPeriodStart && receivedAt < existing.currentPeriodStart)
     ) {
       return;
     }
@@ -985,6 +1073,14 @@ export class BillingWebhooksService {
     });
   }
 
+  private unknownPlan({ plan }: PaystackBillingEventData): BillingEventError {
+    return new BillingEventError(
+      plan?.plan_code
+        ? `No plan in Nimbus has the code ${plan.plan_code}. Add it, then try again.`
+        : 'Paystack didn’t say which plan this is for.',
+    );
+  }
+
   private async findPlan(data: PaystackBillingEventData): Promise<Plan | null> {
     const planId = data.metadata?.planId;
     if (planId && isUUID(planId, 'all')) {
@@ -1012,7 +1108,6 @@ export class BillingWebhooksService {
 
   private async resolveOrganization(
     data: PaystackBillingEventData,
-    fallbackCode?: string | null,
   ): Promise<string | null> {
     const metadataOrgId = data.metadata?.orgId;
     if (metadataOrgId && isUUID(metadataOrgId, 'all')) {
@@ -1032,17 +1127,16 @@ export class BillingWebhooksService {
       if (org) return org.id;
     }
 
-    const subscriptionCode = subscriptionCodeOf(data) ?? fallbackCode;
-    if (subscriptionCode) {
+    // Paystack keeps a customer's first email, and renewals don't say which cinema they're for.
+    for (const [column, code] of [
+      [billingEvents.subscriptionCode, subscriptionCodeOf(data)],
+      [billingEvents.customerCode, data.customer?.customer_code],
+    ] as const) {
+      if (!code) continue;
       const [event] = await this.db.client
         .select({ organizationId: billingEvents.organizationId })
         .from(billingEvents)
-        .where(
-          and(
-            eq(billingEvents.subscriptionCode, subscriptionCode),
-            isNotNull(billingEvents.organizationId),
-          ),
-        )
+        .where(and(eq(column, code), isNotNull(billingEvents.organizationId)))
         .orderBy(desc(billingEvents.createdAt))
         .limit(1);
       if (event?.organizationId) return event.organizationId;

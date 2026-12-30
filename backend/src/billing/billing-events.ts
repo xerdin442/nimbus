@@ -1,3 +1,6 @@
+/** A problem with an event that platform admins can read and act on. */
+export class BillingEventError extends Error {}
+
 export interface PaystackBillingEventData {
   id?: string | number;
   status?: string;
