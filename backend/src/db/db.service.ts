@@ -3,12 +3,14 @@ import {
   Injectable,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { sql } from 'drizzle-orm';
+import { asc, gt, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool, PoolConfig } from 'pg';
 import { isUUID } from 'class-validator';
 import * as schema from './schema';
 import type { Database, TenantContext, Transaction } from '@src/common/types';
+
+const ORG_BATCH_SIZE = 500;
 
 @Injectable()
 export class DbService implements OnModuleDestroy {
@@ -60,6 +62,25 @@ export class DbService implements OnModuleDestroy {
 
       return fn(tx);
     });
+  }
+
+  /** Every organization's id, for jobs that visit each one inside withTenant. */
+  async *orgIds(): AsyncGenerator<string> {
+    let lastId: string | undefined;
+
+    for (;;) {
+      const orgs = await this.client
+        .select({ id: schema.organizations.id })
+        .from(schema.organizations)
+        .where(lastId ? gt(schema.organizations.id, lastId) : undefined)
+        .orderBy(asc(schema.organizations.id))
+        .limit(ORG_BATCH_SIZE);
+
+      for (const { id } of orgs) yield id;
+
+      if (orgs.length < ORG_BATCH_SIZE) return;
+      lastId = orgs[orgs.length - 1].id;
+    }
   }
 
   async onModuleDestroy() {
