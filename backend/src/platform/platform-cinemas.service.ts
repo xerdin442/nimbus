@@ -2,15 +2,9 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { asc, eq, ilike, or } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import { organizations } from '@src/db/schema';
-import type { PlatformCinema } from '@src/common/types';
+import { CINEMA_COLUMNS, type PlatformCinema } from '@src/common/types';
 
 const SEARCH_LIMIT = 10;
-
-export const CINEMA_COLUMNS = {
-  id: organizations.id,
-  name: organizations.name,
-  slug: organizations.slug,
-};
 
 @Injectable()
 export class PlatformCinemasService {

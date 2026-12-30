@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type * as schema from '@src/db/schema';
+import { organizations } from '@src/db/schema/organizations';
 import type {
   ActivityLog,
   ApiKey,
@@ -524,6 +525,12 @@ export type PlanStatus = 'on_sale' | 'hidden' | 'retired';
 
 /** Enough to tell one cinema from another. */
 export type PlatformCinema = Pick<Organization, 'id' | 'name' | 'slug'>;
+
+export const CINEMA_COLUMNS = {
+  id: organizations.id,
+  name: organizations.name,
+  slug: organizations.slug,
+};
 
 /** A plan as platform admins see it. */
 export type PlatformPlanView = PlanView &

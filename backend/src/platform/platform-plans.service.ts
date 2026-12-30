@@ -21,6 +21,7 @@ import {
   isPgError,
   PG_UNIQUE_VIOLATION,
 } from '@src/common/errors';
+import { CINEMA_COLUMNS } from '@src/common/types';
 import type {
   PlanStatus,
   PlatformAdminContext,
@@ -33,10 +34,7 @@ import type {
 import { pluralize, randomAlphanumeric } from '@src/common/util';
 import { PaymentProviderError } from '@src/payments/providers/payment-provider.interface';
 import type { CreatePlanDto, UpdatePlanDto } from './dto/platform-plans.dto';
-import {
-  CINEMA_COLUMNS,
-  PlatformCinemasService,
-} from './platform-cinemas.service';
+import { PlatformCinemasService } from './platform-cinemas.service';
 import { PlatformLogsService } from './platform-logs.service';
 
 /** The ones cinemas can choose between on their billing page. */
@@ -132,7 +130,9 @@ export class PlatformPlansService {
     actor: PlatformAdminContext,
   ): Promise<PlatformPlanView> {
     if (organizationId && tier !== 'enterprise') {
-      throw new BadRequestException('Only Enterprise plans are for one cinema');
+      throw new BadRequestException(
+        'Only Enterprise plans are restricted to one cinema',
+      );
     }
     const cinema = organizationId
       ? await this.cinemas.get(organizationId)

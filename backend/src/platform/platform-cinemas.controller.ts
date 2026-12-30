@@ -8,7 +8,7 @@ import { PlatformCinemasService } from './platform-cinemas.service';
 export class PlatformCinemasController {
   constructor(private readonly cinemas: PlatformCinemasService) {}
 
-  /** The first ten whose name matches, for choosing who a plan is for. */
+  /** The first ten whose name matches, to choose who an enterprise plan is for. */
   @Get()
   search(@Query() { search }: CinemaSearchDto) {
     return this.cinemas.search(search);
