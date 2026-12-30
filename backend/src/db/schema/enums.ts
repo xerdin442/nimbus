@@ -163,4 +163,6 @@ export const platformActionEnum = pgEnum('platform_action', [
   'plan.hidden',
   'plan.retired',
   'plan.restored',
+  'cinema.limits_changed',
+  'cinema.given_time',
 ]);

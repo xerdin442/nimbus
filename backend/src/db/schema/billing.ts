@@ -72,7 +72,7 @@ export const subscriptions = pgTable(
   ],
 );
 
-/** A per-org value merged over its plan defaults. Hand-edited for Enterprise/goodwill changes. */
+/** A per-org value merged over its plan defaults, set by the super admin on the platform page. */
 export const entitlementOverrides = pgTable(
   'entitlement_overrides',
   {
