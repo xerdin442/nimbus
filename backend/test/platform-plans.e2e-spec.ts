@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type { RedisClientType } from 'redis';
 import { EntitlementsService } from '@src/entitlements/entitlements.service';
 import {
@@ -166,14 +167,13 @@ describe('Platform plans (e2e)', () => {
       expect(await codeOf('PLN_new')).toBe('billing_key_rejected');
     });
 
-    it('needs every limit, a tier on sale, and no discount on monthly plans', async () => {
+    it('needs every limit, and no discount on monthly plans', async () => {
       await add('PLN_new', {
         entitlements: { ...LIMITS, 'tickets.monthly': undefined },
       }).expect(400);
       await add('PLN_new', {
         entitlements: { ...LIMITS, 'locations.max': 0 },
       }).expect(400);
-      await add('PLN_new', { tier: 'enterprise' }).expect(400);
       expect(errorOf(await add('PLN_new', { discount: 0.1 }))).toBe(
         'discount_annual_only',
       );
@@ -329,6 +329,93 @@ describe('Platform plans (e2e)', () => {
       );
       expect(errorOf(await change('pro_monthly', { status: 'on_sale' }))).toBe(
         'plan_not_connected',
+      );
+    });
+  });
+
+  describe('Enterprise plans', () => {
+    const addFor = async (code: string, organizationId?: string) =>
+      add(code, { tier: 'enterprise', organizationId });
+
+    it('finds cinemas by part of their name', async () => {
+      const { orgId } = await signup();
+      await ctx.ownerPool.query(
+        `update organizations set name = 'Palm 100% Cinema' where id = $1`,
+        [orgId],
+      );
+      const search = async (text: string) =>
+        (
+          await http()
+            .get('/platform/cinemas')
+            .query({ search: text })
+            .set('cookie', cookie)
+            .expect(200)
+        ).body.data as { id: string }[];
+
+      expect(await search('palm 100')).toEqual([
+        { id: orgId, name: 'Palm 100% Cinema', slug: expect.any(String) },
+      ]);
+      expect(await search('100%c')).toEqual([]);
+      await http().get('/platform/cinemas').expect(401);
+    });
+
+    it('needs a cinema, and other tiers can’t have one', async () => {
+      const { orgId } = await signup();
+      expect((await addFor('PLN_new')).status).toBe(400);
+      expect((await addFor('PLN_new', randomUUID())).status).toBe(404);
+      await add('PLN_new', { organizationId: orgId }).expect(400);
+
+      const added = await addFor('PLN_new', orgId);
+      expect(added.body.data).toMatchObject({
+        tier: 'enterprise',
+        status: 'hidden',
+        cinema: { id: orgId },
+      });
+      const { key } = added.body.data as PlatformPlanView;
+      expect((await planOf(key)).cinema).toMatchObject({ id: orgId });
+      expect((await planOf('pro_monthly')).cinema).toBeNull();
+    });
+
+    it('is seen and bought by its own cinema only, once on sale', async () => {
+      const [owner, stranger] = [await signup(), await signup()];
+      const added = await addFor('PLN_ours', owner.orgId);
+      const { id } = added.body.data as PlatformPlanView;
+      const buy = (session: typeof owner) =>
+        dash('post', '/billing/subscribe', session).send({
+          planId: id,
+          billingEmail: `billing-${session.orgId}@cinema.test`,
+        });
+      const offered = async (session: typeof owner) =>
+        (
+          (await dash('get', '/billing', session).expect(200)).body.data
+            .plans as { id: string }[]
+        ).some((plan) => plan.id === id);
+
+      expect(await offered(owner)).toBe(false);
+      await buy(owner).expect(404);
+
+      await send('patch', `/${id}`, { status: 'on_sale' }).expect(200);
+      expect(await offered(owner)).toBe(true);
+      expect(await offered(stranger)).toBe(false);
+      await buy(stranger).expect(404);
+
+      const paid = await buy(owner).expect(201);
+      expect(
+        paystack.transactions.get(paid.body.data.reference as string)!.plan,
+      ).toBe('PLN_ours');
+    });
+
+    it('sells one to each cinema at each interval', async () => {
+      const [first, second] = [await signup(), await signup()];
+      const sell = async (code: string, orgId: string) => {
+        const { id } = (await addFor(code, orgId)).body
+          .data as PlatformPlanView;
+        return send('patch', `/${id}`, { status: 'on_sale' });
+      };
+      expect((await sell('PLN_a', first.orgId)).status).toBe(200);
+      expect((await sell('PLN_b', second.orgId)).status).toBe(200);
+      expect(errorOf(await sell('PLN_c', first.orgId))).toBe(
+        'plan_already_on_sale',
       );
     });
   });

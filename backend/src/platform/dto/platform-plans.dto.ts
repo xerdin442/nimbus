@@ -6,12 +6,14 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsUUID,
   Matches,
   Max,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { planTierEnum } from '@src/db/schema';
 import type { PlanTier } from '@src/db/schema/types';
 import type { Entitlements, PlanStatus } from '@src/common/types';
 import { PAYSTACK_PLAN_CODE } from '@src/common/util';
@@ -88,8 +90,16 @@ export class PlanEntitlementsDto implements Entitlements {
 }
 
 export class CreatePlanDto extends PlanCodeDto {
-  @IsIn(['basic', 'pro'])
-  tier: Exclude<PlanTier, 'enterprise'>;
+  @IsIn(planTierEnum.enumValues)
+  tier: PlanTier;
+
+  /** Enterprise plans only: the cinema it's for. */
+  @ValidateIf(
+    ({ tier, organizationId }: CreatePlanDto) =>
+      tier === 'enterprise' || organizationId !== undefined,
+  )
+  @IsUUID()
+  organizationId?: string;
 
   @IsDefined()
   @ValidateNested()
