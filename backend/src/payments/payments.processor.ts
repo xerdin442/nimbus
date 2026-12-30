@@ -10,6 +10,7 @@ import {
   PAYMENTS_QUEUE,
   PROCESS_EVENT_JOB,
   RECONCILE_JOB,
+  RETRY_EVENTS_JOB,
 } from '@src/common/types/constants';
 
 @Processor(PAYMENTS_QUEUE)
@@ -35,6 +36,9 @@ export class PaymentsProcessor extends WorkerHost {
         await this.payments.reconcile({ orgId, livemode }, new Date(since));
         break;
       }
+      case RETRY_EVENTS_JOB:
+        await this.webhooks.retryUnfinished();
+        break;
     }
   }
 }
