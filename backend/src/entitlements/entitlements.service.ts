@@ -70,13 +70,7 @@ export class EntitlementsService {
           .orderBy(desc(subscriptions.startedAt))
           .limit(1);
 
-        const overrides = await tx
-          .select({
-            key: entitlementOverrides.key,
-            value: entitlementOverrides.value,
-          })
-          .from(entitlementOverrides)
-          .where(eq(entitlementOverrides.organizationId, orgId));
+        const overrides = await this.overrides(tx, orgId);
 
         const currentPlan = subscription
           ? await this.planEntitlements(tx, subscription.planId)
@@ -103,17 +97,21 @@ export class EntitlementsService {
 
   /** Effective entitlements for an arbitrary plan, used to check a downgrade before it starts. */
   async forPlan(orgId: string, planId: string): Promise<Entitlements> {
-    return this.db.withTenant({ orgId, livemode: true }, async (tx) => {
-      const overrides = await tx
-        .select({
-          key: entitlementOverrides.key,
-          value: entitlementOverrides.value,
-        })
-        .from(entitlementOverrides)
-        .where(eq(entitlementOverrides.organizationId, orgId));
+    return this.db.withTenant({ orgId, livemode: true }, async (tx) =>
+      this.effective(
+        await this.planEntitlements(tx, planId),
+        await this.overrides(tx, orgId),
+      ),
+    );
+  }
 
-      return this.effective(await this.planEntitlements(tx, planId), overrides);
-    });
+  /** The org's own limits, which apply on top of any plan it chooses. */
+  async customLimits(orgId: string): Promise<Partial<Entitlements>> {
+    const overrides = await this.db.withTenant(
+      { orgId, livemode: true },
+      (tx) => this.overrides(tx, orgId),
+    );
+    return Object.fromEntries(overrides.map(({ key, value }) => [key, value]));
   }
 
   async get<K extends EntitlementKey>(
@@ -159,6 +157,16 @@ export class EntitlementsService {
         { key, limit, current },
       );
     }
+  }
+
+  private overrides(tx: Transaction, orgId: string) {
+    return tx
+      .select({
+        key: entitlementOverrides.key,
+        value: entitlementOverrides.value,
+      })
+      .from(entitlementOverrides)
+      .where(eq(entitlementOverrides.organizationId, orgId));
   }
 
   private async planEntitlements(
