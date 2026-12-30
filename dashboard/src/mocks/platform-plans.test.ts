@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { request, setAccessToken } from '@/lib/api-client';
 import { platformApi } from '@/lib/platform-api';
 import { discountMismatch } from '@/lib/platform-plans';
+import type { NewPlan } from '@/lib/types';
 import { DEMO_USERS } from './data';
 import { DEMO_ADMINS } from './platform';
 import { resetMockData } from './server';
@@ -53,7 +54,7 @@ describe('mock platform plans', () => {
 
     await api.auth.login({ email: DEMO_USERS.owner, password: 'demo' });
     const { plans } = await api.billing.get();
-    expect(plans).toHaveLength(4);
+    expect(plans).toHaveLength(5);
     expect(plans.map(({ id }) => id)).toContain(added.id);
     expect(plans[0]).not.toHaveProperty('planCode');
   });
@@ -61,7 +62,7 @@ describe('mock platform plans', () => {
   it('lets other admins look and refresh, but not add or change', async () => {
     const { id, entitlements } = await planOf('plan-pro-annually');
     await enter(DEMO_ADMINS.admin);
-    await expect(platformApi.plans()).resolves.toHaveLength(6);
+    await expect(platformApi.plans()).resolves.toHaveLength(9);
     await platformApi.refreshPrices();
     for (const change of [
       platformApi.changePlan({ id, discount: 0.1 }),
@@ -69,6 +70,27 @@ describe('mock platform plans', () => {
     ]) {
       await expect(change).rejects.toMatchObject({ code: 'super_admin_only' });
     }
+  });
+
+  it('adds an Enterprise plan for one cinema', async () => {
+    const [cinema] = await platformApi.cinemas('palm');
+    expect(cinema.name).toBe('Palm Grove Cinema');
+    const { entitlements } = await planOf('plan-enterprise-harbour');
+    const plan = { planCode: 'PLN_new', tier: 'enterprise', entitlements };
+    await expect(platformApi.addPlan(plan as NewPlan)).rejects.toMatchObject({
+      status: 404,
+    });
+    const added = await platformApi.addPlan({
+      ...(plan as NewPlan),
+      organizationId: cinema.id,
+    });
+    expect(added.cinema).toEqual(cinema);
+    // Other cinemas having one on sale doesn't matter.
+    await platformApi.changePlan({ id: added.id, status: 'on_sale' });
+
+    await api.auth.login({ email: DEMO_USERS.owner, password: 'demo' });
+    const { plans } = await api.billing.get();
+    expect(plans.map(({ id }) => id)).not.toContain(added.id);
   });
 
   it('turns down codes that are unknown or taken', async () => {

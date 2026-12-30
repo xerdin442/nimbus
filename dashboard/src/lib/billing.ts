@@ -97,7 +97,7 @@ export const isLive = (
 ): subscription is Subscription =>
   subscription?.status === 'active' || subscription?.status === 'past_due';
 
-/** `switch` is from a discontinued plan to the one that replaced it. */
+/** `switch` is to the plan now on sale in place of the current one, such as a new Enterprise price. */
 export type PlanMove =
   'subscribe' | 'current' | 'switch' | 'upgrade' | 'downgrade';
 
@@ -108,7 +108,7 @@ export const moveTo = (
   if (!isLive(subscription)) return 'subscribe';
   const step = rankOf(plan) - rankOf(subscription.plan);
   if (step) return step > 0 ? 'upgrade' : 'downgrade';
-  return subscription.isDiscontinued ? 'switch' : 'current';
+  return plan.id === subscription.plan.id ? 'current' : 'switch';
 };
 
 /** The plan on sale in place of a discontinued one, until the cinema has switched. */
@@ -120,6 +120,19 @@ export const replacementOf = ({
     ? plans.find((plan) => rankOf(plan) === rankOf(subscription.plan))
     : undefined;
 
+/** What to show for an interval. An Enterprise plan stays in view when it has no other interval. */
+export const plansFor = (plans: Plan[], interval: Plan['interval']): Plan[] => {
+  const enterprise = plans.filter(({ tier }) => tier === 'enterprise');
+  return [
+    ...(enterprise.length > 1
+      ? enterprise.filter((plan) => plan.interval === interval)
+      : enterprise),
+    ...plans.filter(
+      (plan) => plan.tier !== 'enterprise' && plan.interval === interval,
+    ),
+  ];
+};
+
 /** Why a move can't be made now, if it can't. */
 export const blockedMove = (
   move: PlanMove,
@@ -127,7 +140,13 @@ export const blockedMove = (
 ): string | null => {
   if (!isLive(subscription) || move === 'current') return null;
   if (subscription.pendingPlanId) return 'A change is already on its way.';
-  if (move === 'upgrade' || move === 'switch') return null;
+  if (move === 'upgrade') return null;
+  if (
+    move === 'switch' &&
+    (subscription.isDiscontinued || subscription.status === 'active')
+  ) {
+    return null;
+  }
   if (subscription.status === 'past_due') {
     return subscription.isDiscontinued
       ? 'You can choose this once your plan ends.'

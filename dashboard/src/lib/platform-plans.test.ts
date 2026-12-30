@@ -39,6 +39,7 @@ const plan = (overrides: Partial<PlatformPlan>): PlatformPlan => ({
   entitlements: LIMITS,
   planCode: 'PLN_a',
   status: 'on_sale',
+  cinema: null,
   subscribers: 0,
   syncedAt: null,
   ...overrides,
@@ -134,7 +135,9 @@ describe('the list', () => {
   });
 
   it('counts the cinemas on a plan', () => {
-    expect([0, 1, 6].map(subscribedText)).toEqual([
+    const count = (subscribers: number) =>
+      subscribedText({ subscribers, cinema: null });
+    expect([0, 1, 6].map(count)).toEqual([
       'No cinemas are subscribed',
       '1 cinema is subscribed',
       '6 cinemas are subscribed',
@@ -146,5 +149,39 @@ describe('the list', () => {
       'Needs a Paystack code',
     );
     expect(planStatus(plan({})).label).toBe('On sale');
+  });
+});
+
+describe('Enterprise plans', () => {
+  const [palm, harbour] = ['Palm', 'Harbour'].map((name) => ({
+    id: name,
+    name,
+    slug: name,
+  }));
+  const forCinema = (overrides: Partial<PlatformPlan>) =>
+    plan({ tier: 'enterprise', cinema: palm, ...overrides });
+
+  it('go by cinema, with what’s on sale first', () => {
+    const [group] = byTier([
+      forCinema({ id: 'old', status: 'hidden' }),
+      forCinema({ id: 'new' }),
+      forCinema({ id: 'harbour', cinema: harbour, status: 'retired' }),
+    ]);
+    expect(group.plans.map(({ id }) => id)).toEqual(['harbour', 'new', 'old']);
+  });
+
+  it('are only compared with the same cinema’s monthly price', () => {
+    const monthly = forCinema({});
+    const yearlyFor = (cinema: typeof palm) =>
+      forCinema({ interval: 'annually', amount: 76_500_000, cinema });
+    expect(realDiscount(yearlyFor(palm), [monthly])).toBe(0.15);
+    expect(realDiscount(yearlyFor(harbour), [monthly])).toBeNull();
+  });
+
+  it('say whether their cinema is subscribed', () => {
+    expect(subscribedText(forCinema({ subscribers: 1 }))).toBe(
+      'Palm is subscribed',
+    );
+    expect(subscribedText(forCinema({}))).toBe('Palm isn’t subscribed');
   });
 });

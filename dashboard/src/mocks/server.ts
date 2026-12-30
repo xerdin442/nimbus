@@ -69,7 +69,7 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-11';
+const STORAGE_KEY = 'nimbus-mock-12';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 
 const fallback = { value: null as string | null };

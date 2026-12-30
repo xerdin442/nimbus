@@ -4,6 +4,7 @@ import type {
   Plan,
   PlanChoice,
   PlanEntitlements,
+  PlatformCinema,
   PlatformPlan,
   Subscription,
 } from '@/lib/types';
@@ -80,6 +81,54 @@ const SUBSCRIBERS = {
   basic: { monthly: 6, annually: 2 },
   pro: { monthly: 3, annually: 0 },
 };
+export const LAGOON = {
+  id: 'org-lagoon',
+  name: 'Lagoon Pictures',
+  slug: 'lagoon-pictures',
+};
+export const OTHER_CINEMAS: PlatformCinema[] = [
+  'Harbour Cinemas',
+  'Palm Grove Cinema',
+  'Sunbird Screens',
+  'The Old Mill Picturehouse',
+].map((name) => {
+  const slug = name.toLowerCase().replaceAll(' ', '-');
+  return { id: `org-${slug}`, name, slug };
+});
+const ENTERPRISE: PlanEntitlements = {
+  ...TIERS.pro.includes,
+  'locations.max': 40,
+  'screens.max': 200,
+  'members.max': 100,
+  'api_keys.live.max': 20,
+  'webhook_endpoints.live.max': 10,
+  'tickets.monthly': 250_000,
+  'reports.history_days': 1825,
+  'api.rate_limit_per_sec': 150,
+};
+
+const enterprisePlan = (
+  key: string,
+  name: string,
+  amount: number,
+  cinema: PlatformCinema,
+  overrides: Partial<PlatformPlan> = {},
+): PlatformPlan => ({
+  id: `plan-enterprise-${key}`,
+  name,
+  tier: 'enterprise',
+  interval: 'monthly',
+  amount,
+  currency: CURRENCY,
+  discount: null,
+  entitlements: ENTERPRISE,
+  planCode: `PLN_demo_enterprise_${key.replace('-', '_')}`,
+  status: 'on_sale',
+  cinema,
+  subscribers: 0,
+  syncedAt: daysFrom(-0.2),
+  ...overrides,
+});
 
 export const seedPlans = (): PlatformPlan[] => [
   ...(['basic', 'pro'] as const).flatMap((tier) =>
@@ -97,9 +146,24 @@ export const seedPlans = (): PlatformPlan[] => [
       entitlements: TIERS[tier].includes,
       planCode: `PLN_demo_${tier}_${interval}`,
       status: 'on_sale' as const,
+      cinema: null,
       subscribers: SUBSCRIBERS[tier][interval],
       syncedAt: daysFrom(-0.2),
     })),
+  ),
+  enterprisePlan('lagoon', 'Lagoon Enterprise 2027', 70_000_000, LAGOON),
+  enterprisePlan('lagoon-first', 'Lagoon Enterprise', 60_000_000, LAGOON, {
+    status: 'hidden',
+  }),
+  enterprisePlan(
+    'harbour',
+    'Harbour Enterprise',
+    900_000_000,
+    OTHER_CINEMAS[0],
+    {
+      interval: 'annually',
+      subscribers: 1,
+    },
   ),
   {
     id: 'plan-pro-next',
@@ -112,6 +176,7 @@ export const seedPlans = (): PlatformPlan[] => [
     entitlements: { ...TIERS.pro.includes, 'locations.max': 15 },
     planCode: 'PLN_demo_pro_next',
     status: 'hidden',
+    cinema: null,
     subscribers: 0,
     syncedAt: daysFrom(-0.2),
   },
@@ -126,6 +191,7 @@ export const seedPlans = (): PlatformPlan[] => [
     entitlements: TIERS.basic.includes,
     planCode: 'PLN_demo_basic_first',
     status: 'retired',
+    cinema: null,
     subscribers: 1,
     syncedAt: daysFrom(-0.2),
   },
@@ -134,6 +200,12 @@ export const seedPlans = (): PlatformPlan[] => [
 /** The saved plans, for looking one up without passing them around. */
 let catalog: PlatformPlan[] = [];
 export const loadPlans = (plans: PlatformPlan[]) => (catalog = plans);
+/** Everyone's plans, and the cinema's own Enterprise ones. */
+const onSaleTo = (organization: MockOrganization) =>
+  catalog.filter(
+    ({ status, cinema }) =>
+      status === 'on_sale' && (!cinema || cinema.id === organization.id),
+  );
 const planOf = (planId: string) => catalog.find((plan) => plan.id === planId)!;
 
 /** What an owner gets to see of a plan. */
@@ -208,6 +280,7 @@ export const BILLING_SAMPLES = {
   busy: 'Close to the ticket limit',
   past_due: 'Payment failed',
   suspended: 'Live sales off',
+  enterprise: 'New Enterprise price',
   discontinued: 'Plan discontinued',
   ended: 'Discontinued plan ended',
   none: 'No plan yet',
@@ -236,7 +309,12 @@ export const sampleBilling = (
           : old,
     };
   }
-  const subscription = startOf('plan-pro-monthly', daysFrom(-12));
+  const subscription = startOf(
+    sample === 'enterprise'
+      ? 'plan-enterprise-lagoon-first'
+      : 'plan-pro-monthly',
+    daysFrom(-12),
+  );
   return {
     email,
     checkout: null,
@@ -414,11 +492,10 @@ const checkoutFor = (organization: MockOrganization, planId: string) => {
   };
 };
 
-const chosen = ({ body }: SignedInContext) => {
-  const choice = body as PlanChoice;
-  const plan = catalog.find(
-    ({ id: planId, status }) =>
-      planId === choice.planId && status === 'on_sale',
+const chosen = (context: SignedInContext) => {
+  const choice = context.body as PlanChoice;
+  const plan = onSaleTo(organizationOf(context)).find(
+    ({ id: planId }) => planId === choice.planId,
   );
   if (!plan) throw new MockError(404, 'NotFound', 'Plan not found');
   return { plan, email: choice.billingEmail };
@@ -457,9 +534,7 @@ export const billingRoutes: Route<SignedInContext>[] = [
       const organization = ownBilling(context);
       return {
         data: {
-          plans: catalog
-            .filter(({ status }) => status === 'on_sale')
-            .map(planView),
+          plans: onSaleTo(organization).map(planView),
           subscription: subscriptionOf(organization),
           entitlements: entitlementsOf(organization),
           usage: usageOf(context),
@@ -511,9 +586,8 @@ export const billingRoutes: Route<SignedInContext>[] = [
       const current = currentOf(organization);
       const isSwitch = context.params[0] === 'switch';
       const plan = isSwitch
-        ? catalog.find(
-            (other) =>
-              other.status === 'on_sale' && moveTo(other, current) === 'switch',
+        ? onSaleTo(organization).find(
+            (other) => moveTo(other, current) === 'switch',
           )
         : chosen(context).plan;
       if (!plan) {

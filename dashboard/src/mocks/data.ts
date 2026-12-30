@@ -24,6 +24,7 @@ import {
   type MockBilling,
   sampleBilling,
   seedPlans,
+  LAGOON,
 } from './billing';
 import { seedMovies } from './movies';
 import type { ReservationChange } from './reservations';
@@ -105,7 +106,7 @@ export const DEFAULT_SETTINGS: OrganizationSettings = {
   twitter: null,
 };
 
-const ORG = 'org-lagoon';
+const ORG = LAGOON.id;
 const LEKKI = 'loc-lekki';
 const SURULERE = 'loc-surulere';
 const ABUJA = 'loc-abuja';
@@ -255,9 +256,7 @@ export const seedData = (): MockData => ({
   ],
   organizations: [
     {
-      id: ORG,
-      name: 'Lagoon Pictures',
-      slug: 'lagoon-pictures',
+      ...LAGOON,
       country: 'NG',
       currency: 'NGN',
       billing: sampleBilling('pro', DEMO_USERS.owner),

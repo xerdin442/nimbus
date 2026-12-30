@@ -9,6 +9,7 @@ import type {
   PaystackPlan,
   PlanChanges,
   PlatformAdmin,
+  PlatformCinema,
   PlatformLog,
   PlatformPlan,
   PlatformSession,
@@ -77,6 +78,13 @@ export const platformApi = {
   unblock: (id: string) =>
     signedIn(
       request<void>(`/platform/admins/${id}/unblock`, own({ method: 'POST' })),
+    ),
+  cinemas: (search: string) =>
+    signedIn(
+      request<PlatformCinema[]>(
+        `/platform/cinemas?search=${encodeURIComponent(search)}`,
+        own(),
+      ),
     ),
   plans: () => signedIn(request<PlatformPlan[]>('/platform/plans', own())),
   lookupPlan: (planCode: string) =>
