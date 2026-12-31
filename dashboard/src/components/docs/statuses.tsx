@@ -5,7 +5,7 @@ const STATUSES = [
     status: 'pending',
     how: 'You reserve seats',
     meaning: 'Held while the customer pays.',
-    place: 'sm:row-span-3 sm:content-center',
+    place: 'sm:max-xl:row-span-3 sm:max-xl:content-center',
   },
   {
     status: 'confirmed',

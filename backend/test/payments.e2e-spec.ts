@@ -142,7 +142,7 @@ describe('Payments (e2e)', () => {
   let transactionId = 5_000_000_000;
 
   /** What Paystack sends once a reference it initialized is paid. */
-  const chargeOf = (reference: string) => {
+  const chargeOf = (reference: string, overrides: object = {}) => {
     const { amount, currency } = paystack.transactions.get(reference)!;
     return {
       event: 'charge.success',
@@ -153,16 +153,17 @@ describe('Payments (e2e)', () => {
         amount,
         currency,
         paid_at: new Date().toISOString(),
+        ...overrides,
       },
     };
   };
 
-  const pay = (cinema: Cinema, reference: string) =>
+  const pay = (cinema: Cinema, reference: string, overrides?: object) =>
     paystackWebhook(
       cinema.owner.orgId,
       'test',
       cinema.testKey,
-      chargeOf(reference),
+      chargeOf(reference, overrides),
     ).expect(200);
 
   const refundEvent = (cinema: Cinema, reference: string, status: string) =>
@@ -315,6 +316,41 @@ describe('Payments (e2e)', () => {
         cinema.testKey,
         payload,
       ).expect(401);
+    });
+  });
+
+  describe('the amount paid', () => {
+    const paymentStatus = async (reference: string) =>
+      (
+        await ctx.ownerPool.query<{ status: string }>(
+          'select status from payments where reference = $1',
+          [reference],
+        )
+      ).rows[0].status;
+
+    it('can be more than was due, as when the customer pays the fees', async () => {
+      const cinema = await setupCinema();
+      const id = await hold(cinema, ['A1']);
+      await pay(cinema, await checkout(cinema, id), { amount: 314_721 });
+
+      await eventuallyStatus(cinema, id, 'confirmed');
+      expect((await reservation(cinema, id)).tickets).toHaveLength(1);
+    });
+
+    it.each([
+      ['less than was due', { amount: 299_999 }],
+      ['in another currency', { currency: 'GHS' }],
+      ['missing', { amount: undefined }],
+    ])('is refused when it’s %s', async (_, overrides) => {
+      const cinema = await setupCinema();
+      const id = await hold(cinema, ['A1']);
+      const reference = await checkout(cinema, id);
+      await pay(cinema, reference, overrides);
+
+      await eventually(async () => {
+        expect(await paymentStatus(reference)).toBe('failed');
+      });
+      expect((await reservation(cinema, id)).status).toBe('pending');
     });
   });
 

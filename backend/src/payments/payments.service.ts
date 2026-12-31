@@ -128,8 +128,9 @@ export class PaymentsService {
       }
       if (found.status === 'succeeded') return found;
 
+      // More than was due is fine: Paystack's fees may have been added for the customer to pay.
       if (
-        transaction.amount !== found.amount ||
+        !(transaction.amount >= found.amount) ||
         transaction.currency !== found.currency
       ) {
         this.logger.error(
