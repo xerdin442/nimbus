@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { posterPalette } from '@/components/movies/poster';
+import { Link } from '@/components/shared/link';
 import type { boardFor } from '@/lib/schedule';
 import { timeIn } from '@/lib/time-zones';
 import type { ShowtimeView } from '@/lib/types';

@@ -2,12 +2,13 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { TextLink } from '@/components/shared/text-link';
 import { Input } from '@/components/ui/input';
+import { useRouter } from '@/hooks/use-navigation';
 import { useStartSession } from '@/hooks/use-session';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api-client';

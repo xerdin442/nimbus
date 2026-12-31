@@ -1,8 +1,8 @@
 'use client';
 
 import { Play } from 'lucide-react';
-import Link from 'next/link';
 import { ArchiveButton } from '@/components/shared/archive-button';
+import { Link } from '@/components/shared/link';
 import { TextLink } from '@/components/shared/text-link';
 import { buttonVariants } from '@/components/ui/button';
 import { movieKey, moviesKey } from '@/hooks/use-movies';

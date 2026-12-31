@@ -1,11 +1,11 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { DemoOnly } from '@/components/site-provider';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useKeepMovie } from '@/hooks/use-movies';
+import { useRouter } from '@/hooks/use-navigation';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api-client';
 import { errorMessage } from '@/lib/errors';
@@ -120,11 +121,11 @@ function Search() {
           Search
         </LoadingButton>
       </form>
-      {process.env.NEXT_PUBLIC_MOCK_API === 'true' && (
+      <DemoOnly>
         <p className="text-muted-foreground">
           This demo searches a few made-up films. Try “night”.
         </p>
-      )}
+      </DemoOnly>
       <FormError message={error ? errorMessage(error) : undefined} />
       <div aria-live="polite">
         {search.data?.length === 0 && (

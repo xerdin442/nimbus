@@ -7,6 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Screen, useAudience } from '@/components/auth/screen';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { DemoOnly } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEnterPlatform } from '@/hooks/use-platform';
@@ -22,19 +23,15 @@ import { CODE_LENGTH, CodeInput } from './code-input';
 
 const RESEND_AFTER_SECONDS = 60;
 
-// The condition is spelled out so a normal build leaves the demo out entirely.
-const DemoAdmins =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-platform').then((demo) => demo.DemoAdmins))
-    : null;
-const DemoCode =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-platform').then((demo) => demo.DemoCode))
-    : null;
-const DemoNote =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-platform').then((demo) => demo.DemoNote))
-    : null;
+const DemoAdmins = dynamic(() =>
+  import('./demo-platform').then((demo) => demo.DemoAdmins),
+);
+const DemoCode = dynamic(() =>
+  import('./demo-platform').then((demo) => demo.DemoCode),
+);
+const DemoNote = dynamic(() =>
+  import('./demo-platform').then((demo) => demo.DemoNote),
+);
 
 const isBlockedError = (error: unknown) =>
   error instanceof ApiError && error.code === 'platform_email_blocked';
@@ -84,7 +81,9 @@ function EmailStep({
       title="The projection booth."
       description="For the people who run Nimbus. We’ll email you a login code."
     >
-      {DemoAdmins && <DemoAdmins onPick={send} />}
+      <DemoOnly>
+        <DemoAdmins onPick={send} />
+      </DemoOnly>
       <form
         onSubmit={form.handleSubmit(({ email }) => send(email))}
         noValidate
@@ -186,7 +185,9 @@ function CodeStep({
         </button>
       }
     >
-      {DemoCode && <DemoCode email={email} codesSent={codesSent} />}
+      <DemoOnly>
+        <DemoCode email={email} codesSent={codesSent} />
+      </DemoOnly>
       <form onSubmit={submit} noValidate className="grid gap-5">
         <Field
           label="Six-digit code"
@@ -244,7 +245,9 @@ function BlockedStep({ email, onBack }: { email: string; onBack: () => void }) {
       <Button variant="outline" size="lg" onClick={onBack}>
         Use a different email
       </Button>
-      {DemoNote && <DemoNote />}
+      <DemoOnly>
+        <DemoNote />
+      </DemoOnly>
     </Screen>
   );
 }

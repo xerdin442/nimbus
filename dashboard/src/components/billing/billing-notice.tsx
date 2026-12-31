@@ -1,9 +1,9 @@
 'use client';
 
 import { TicketCheck, TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link } from '@/components/shared/link';
 import { buttonVariants } from '@/components/ui/button';
+import { usePathname } from '@/hooks/use-navigation';
 import { useBilling } from '@/hooks/use-settings';
 import { type BillingAlert, billingAlert } from '@/lib/billing';
 import { cn } from '@/lib/utils';

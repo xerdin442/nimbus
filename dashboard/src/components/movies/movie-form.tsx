@@ -1,7 +1,6 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -13,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useLeaveGuard } from '@/hooks/use-leave-guard';
 import { useKeepMovie } from '@/hooks/use-movies';
+import { useRouter } from '@/hooks/use-navigation';
 import { useSession } from '@/hooks/use-session';
 import { canManage } from '@/lib/access';
 import { api } from '@/lib/api';

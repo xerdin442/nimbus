@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { CopyValue } from '@/components/shared/copy-value';
+import { Link } from '@/components/shared/link';
 import { TextLink } from '@/components/shared/text-link';
 import { Wordmark } from '@/components/shared/wordmark';
 import { API_GROUPS, operation } from '@/lib/docs';

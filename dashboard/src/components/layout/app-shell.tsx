@@ -1,11 +1,11 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { BillingBanner } from '@/components/billing/billing-notice';
 import { FullPageNotice } from '@/components/shared/notice';
 import { Wordmark } from '@/components/shared/wordmark';
 import { useModeLighting } from '@/hooks/use-mode';
+import { usePathname, useRouter } from '@/hooks/use-navigation';
 import { useLogout, useSession } from '@/hooks/use-session';
 import { useSidebarStore } from '@/lib/store';
 import type { Membership, User } from '@/lib/types';

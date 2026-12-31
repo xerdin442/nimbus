@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { SEAT_NAMES } from '@/components/screens/seat-canvas';
@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useLeaveGuard } from '@/hooks/use-leave-guard';
 import { useLocations, useScreens, useSeatLayout } from '@/hooks/use-locations';
 import { useAllMovies } from '@/hooks/use-movies';
+import { useRouter } from '@/hooks/use-navigation';
 import { useNow } from '@/hooks/use-now';
 import { useSession } from '@/hooks/use-session';
 import { ORGANIZATION_KEY } from '@/hooks/use-setup';

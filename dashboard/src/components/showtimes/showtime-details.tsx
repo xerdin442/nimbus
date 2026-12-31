@@ -1,13 +1,13 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Poster } from '@/components/movies/poster';
 import { SEAT_NAMES } from '@/components/screens/seat-canvas';
 import { SEAT_FILL, SeatMap } from '@/components/screens/seat-map';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { Link } from '@/components/shared/link';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { TextLink } from '@/components/shared/text-link';
 import { Button, buttonVariants } from '@/components/ui/button';

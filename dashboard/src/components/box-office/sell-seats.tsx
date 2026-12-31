@@ -1,7 +1,6 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { IconButton } from '@/components/shared/icon-button';
 import { Poster } from '@/components/movies/poster';
@@ -10,6 +9,7 @@ import { LoadError } from '@/components/shared/load-error';
 import { TextLink } from '@/components/shared/text-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ShowtimeLoader } from '@/components/showtimes/showtime-loader';
+import { useRouter } from '@/hooks/use-navigation';
 import { useNow } from '@/hooks/use-now';
 import { useShowtimeSeats } from '@/hooks/use-showtimes';
 import { formatMoney } from '@/lib/money';

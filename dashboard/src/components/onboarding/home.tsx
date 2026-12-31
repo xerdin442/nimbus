@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { Link } from '@/components/shared/link';
 import { SeatRow } from '@/components/shared/seat-row';
 import { buttonVariants } from '@/components/ui/button';
 import { useSession } from '@/hooks/use-session';

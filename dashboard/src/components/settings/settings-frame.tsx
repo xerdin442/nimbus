@@ -1,13 +1,13 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef } from 'react';
+import { Link } from '@/components/shared/link';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { usePathname, useRouter } from '@/hooks/use-navigation';
 import { useSession } from '@/hooks/use-session';
 import { useLamps } from '@/hooks/use-settings';
 import { LAMP_LABELS, SECTIONS, sectionsFor } from '@/lib/settings';

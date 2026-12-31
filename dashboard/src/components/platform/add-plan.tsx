@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Choice } from '@/components/settings/choice';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { DemoOnly } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -44,13 +45,9 @@ import {
   showFirstError,
 } from './plan-fields';
 
-// The condition is spelled out so a normal build leaves the demo out entirely.
-const DemoPlanCodes =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() =>
-        import('./demo-platform').then((demo) => demo.DemoPlanCodes),
-      )
-    : null;
+const DemoPlanCodes = dynamic(() =>
+  import('./demo-platform').then((demo) => demo.DemoPlanCodes),
+);
 
 const TIERS = Object.keys(TIER_NAMES) as NewPlan['tier'][];
 
@@ -97,14 +94,14 @@ function CodeStep({ onFound }: { onFound: (plan: PaystackPlan) => void }) {
           }}
         />
       </Field>
-      {DemoPlanCodes && (
+      <DemoOnly>
         <DemoPlanCodes
           onPick={(example) => {
             setError(undefined);
             setCode(example);
           }}
         />
-      )}
+      </DemoOnly>
       <LoadingButton type="submit" loading={lookup.isPending}>
         Find the plan
       </LoadingButton>

@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { Poster } from '@/components/movies/poster';
+import { Link } from '@/components/shared/link';
 import { formatMoney } from '@/lib/money';
 import type { Currency, TopMovie } from '@/lib/types';
 

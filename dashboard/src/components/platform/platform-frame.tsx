@@ -1,8 +1,8 @@
 import { LogOut, UserRound } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link } from '@/components/shared/link';
 import { Wordmark } from '@/components/shared/wordmark';
+import { DemoOnly } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -11,14 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { usePathname } from '@/hooks/use-navigation';
 import { useLeavePlatform, usePlatformPayments } from '@/hooks/use-platform';
 import type { PlatformSession } from '@/lib/types';
 
-// The condition is spelled out so a normal build leaves the demo out entirely.
-const DemoPlatform =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-platform').then((demo) => demo.DemoNote))
-    : null;
+const DemoPlatform = dynamic(() =>
+  import('./demo-platform').then((demo) => demo.DemoNote),
+);
 
 const clock = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
@@ -134,7 +133,9 @@ export function PlatformFrame({
       </header>
       <main className="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
         {children}
-        {DemoPlatform && <DemoPlatform />}
+        <DemoOnly>
+          <DemoPlatform />
+        </DemoOnly>
       </main>
     </>
   );

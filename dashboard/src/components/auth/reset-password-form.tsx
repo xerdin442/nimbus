@@ -1,13 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { TextLink } from '@/components/shared/text-link';
 import { Input } from '@/components/ui/input';
+import { useRouter } from '@/hooks/use-navigation';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { filledShare, resetPasswordSchema } from '@/lib/schema';
