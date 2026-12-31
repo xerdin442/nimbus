@@ -1,3 +1,4 @@
+import { DEMO_PATH } from '@/lib/demo';
 import type {
   Currency,
   Entitlements,
@@ -513,7 +514,7 @@ const checkoutFor = (organization: MockOrganization, planId: string) => {
     data: {
       reference,
       // Straight back to the page Paystack returns to, since the demo never leaves the browser.
-      authorizationUrl: `/billing?reference=${reference}`,
+      authorizationUrl: `${DEMO_PATH}/billing?reference=${reference}`,
     },
   };
 };

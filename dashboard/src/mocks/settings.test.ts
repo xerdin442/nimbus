@@ -9,7 +9,7 @@ const signIn = (role: keyof typeof DEMO_USERS) =>
 const code = (value: string) => ({ code: value });
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('location', { pathname: '/demo' });
   // Noon, so today has both past and coming showings.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T12:00:00Z') });
   resetMockData();

@@ -24,7 +24,7 @@ const enter = async (email: string) => {
 const lastLog = async () => (await platformApi.logs(1)).data[0];
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('location', { pathname: '/demo' });
   vi.stubGlobal('fetch', () => {
     throw new Error('The mock must never use the network');
   });

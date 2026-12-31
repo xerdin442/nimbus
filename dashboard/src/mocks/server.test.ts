@@ -21,7 +21,7 @@ const newLocation = {
 
 // Goes through the real client, so the mock has to answer in the API's own shape.
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('location', { pathname: '/demo' });
   vi.stubGlobal('fetch', () => {
     throw new Error('The mock must never use the network');
   });
