@@ -1,5 +1,5 @@
-import Link from 'next/link';
 import { Section } from '@/components/settings/section';
+import { Link } from '@/components/shared/link';
 import { isLive, RESOURCES, ticketsResetOn } from '@/lib/billing';
 import { formatDay } from '@/lib/schedule';
 import type { BillingOverview } from '@/lib/types';

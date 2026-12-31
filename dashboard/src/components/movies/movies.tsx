@@ -1,8 +1,8 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { ArchiveButton } from '@/components/shared/archive-button';
+import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { Button, buttonVariants } from '@/components/ui/button';

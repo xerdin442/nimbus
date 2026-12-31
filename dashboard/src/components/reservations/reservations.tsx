@@ -1,10 +1,10 @@
 'use client';
 
 import { Search, X } from 'lucide-react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/shared/icon-button';
+import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { Input } from '@/components/ui/input';

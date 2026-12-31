@@ -2,7 +2,7 @@
 
 Nimbus runs the box-office behind a cinema's website: screens and seat maps, showtimes, bookings, payments, tickets and the box office. The cinema's site talks to the API, and its team works from the dashboard.
 
-**Try it:** [Dashboard](https://nimbus.kevwe.dev) · [Storefront](https://lagoon-pictures-demo.vercel.app) · [API docs](https://nimbus.kevwe.dev/docs)
+**Try it:** [Dashboard](https://nimbus.kevwe.dev/demo) · [Storefront](https://lagoon-pictures-demo.vercel.app) · [API docs](https://nimbus.kevwe.dev/docs)
 
 Both demos run on sample data in your browser, so there is nothing to set up or break.
 

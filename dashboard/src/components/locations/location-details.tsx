@@ -1,11 +1,10 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ScreenDialog } from '@/components/screens/screen-dialog';
 import { SeatMap } from '@/components/screens/seat-map';
 import { ArchiveButton } from '@/components/shared/archive-button';
+import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { TextLink } from '@/components/shared/text-link';
 import { Button } from '@/components/ui/button';
@@ -19,6 +18,7 @@ import {
   useScreens,
   useSeatLayout,
 } from '@/hooks/use-locations';
+import { useRouter } from '@/hooks/use-navigation';
 import { useSession } from '@/hooks/use-session';
 import { canManage, canManageAllLocations } from '@/lib/access';
 import { api } from '@/lib/api';

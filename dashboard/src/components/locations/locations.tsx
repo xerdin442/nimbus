@@ -1,10 +1,9 @@
 'use client';
 
 import { ChevronRight, Plus } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArchiveButton } from '@/components/shared/archive-button';
+import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +12,7 @@ import {
   locationKey,
   useLocations,
 } from '@/hooks/use-locations';
+import { useRouter } from '@/hooks/use-navigation';
 import { useSession } from '@/hooks/use-session';
 import { canManageAllLocations } from '@/lib/access';
 import { api } from '@/lib/api';

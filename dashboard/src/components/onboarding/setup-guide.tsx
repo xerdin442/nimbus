@@ -1,13 +1,13 @@
 'use client';
 
 import { TriangleAlert } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { LoadError } from '@/components/shared/load-error';
 import { Seat } from '@/components/shared/seat';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useRouter } from '@/hooks/use-navigation';
 import { useSetup } from '@/hooks/use-setup';
 import type { SetupStep, StepId } from '@/lib/setup-steps';
 import { cn } from '@/lib/utils';

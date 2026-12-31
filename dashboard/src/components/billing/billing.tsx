@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Loaded } from '@/components/settings/section';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { LoadingButton } from '@/components/shared/loading-button';
+import { DemoOnly } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { useCheckout, useCheckoutReturn } from '@/hooks/use-checkout';
@@ -32,11 +33,7 @@ import { Plans } from './plans';
 import { SeasonPass } from './season-pass';
 import { Usage } from './usage';
 
-// The condition is spelled out so a normal build leaves the demo out entirely.
-const DemoBilling =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-billing'))
-    : null;
+const DemoBilling = dynamic(() => import('./demo-billing'));
 
 function PayNow({ planId }: { planId: string }) {
   const checkout = useCheckout(planId, api.billing.payNow);
@@ -216,7 +213,9 @@ export function Billing() {
           <Loaded query={billing} what="Your plan">
             {(data) => <Overview overview={data} />}
           </Loaded>
-          {DemoBilling && <DemoBilling />}
+          <DemoOnly>
+            <DemoBilling />
+          </DemoOnly>
         </>
       ) : (
         <p className="text-lg text-muted-foreground">

@@ -20,7 +20,7 @@ const wrong = (code: string | null) =>
   code === '000000' ? '111111' : '000000';
 
 beforeEach(() => {
-  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('location', { pathname: '/demo' });
   vi.stubGlobal('fetch', () => {
     throw new Error('The mock must never use the network');
   });

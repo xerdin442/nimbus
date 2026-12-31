@@ -10,7 +10,7 @@ const show = (sample: BillingSample) =>
 const code = (value: string) => ({ code: value });
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_MOCK_API', 'true');
+  vi.stubGlobal('location', { pathname: '/demo' });
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T12:00:00Z') });
   resetMockData();
   setAccessToken(null);
@@ -29,7 +29,7 @@ describe('mock billing', () => {
       ...choice,
       billingEmail: 'money@lagoon.example',
     });
-    expect(authorizationUrl).toMatch(/^\/billing\?reference=/);
+    expect(authorizationUrl).toMatch(/^\/demo\/billing\?reference=/);
     expect((await api.billing.get()).subscription).toBeNull();
 
     vi.setSystemTime(Date.now() + 5000);

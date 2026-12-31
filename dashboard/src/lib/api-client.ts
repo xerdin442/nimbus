@@ -1,10 +1,8 @@
+import { isDemo } from './demo';
 import type { AccessToken, Mode, Page } from './types';
 
 export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ??
-  (process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? 'https://api.nimbus.example'
-    : 'http://localhost:3000');
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
 
 const REFRESH_LOCK = 'nimbus-refresh';
 
@@ -35,8 +33,8 @@ export const handleSignedOut = (handler: () => void) => {
 };
 
 const send = async (path: string, init: RequestInit): Promise<Response> => {
-  // The build drops this branch, and the sample data with it, unless the demo is switched on.
-  if (process.env.NEXT_PUBLIC_MOCK_API === 'true') {
+  // Only the demo downloads the sample data.
+  if (isDemo()) {
     const { handleMockRequest } = await import('@/mocks/server');
     return handleMockRequest(path, init);
   }

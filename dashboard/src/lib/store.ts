@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { isDemo } from './demo';
 import type { Mode } from './types';
+
+/** The demo remembers its own choices, apart from the dashboard's. */
+const keyFor = (name: string) => (isDemo() ? `${name}-demo` : name);
 
 interface ModeState {
   mode: Mode;
@@ -14,7 +18,7 @@ export const useModeStore = create<ModeState>()(
       mode: 'live',
       setMode: (mode) => set({ mode }),
     }),
-    { name: 'nimbus-mode' },
+    { name: keyFor('nimbus-mode') },
   ),
 );
 
@@ -30,7 +34,7 @@ export const useSidebarStore = create<SidebarState>()(
       isCollapsed: false,
       toggle: () => set(({ isCollapsed }) => ({ isCollapsed: !isCollapsed })),
     }),
-    { name: 'nimbus-sidebar' },
+    { name: keyFor('nimbus-sidebar') },
   ),
 );
 
@@ -50,6 +54,6 @@ export const useCounterStore = create<CounterState>()(
       isMuted: false,
       setMuted: (isMuted) => set({ isMuted }),
     }),
-    { name: 'nimbus-counter' },
+    { name: keyFor('nimbus-counter') },
   ),
 );

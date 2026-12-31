@@ -1,10 +1,10 @@
 'use client';
 
 import { Plus } from 'lucide-react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Poster } from '@/components/movies/poster';
+import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { LocationSelect } from '@/components/shared/location-select';
 import { TextLink } from '@/components/shared/text-link';

@@ -9,6 +9,7 @@ import { Field } from '@/components/shared/field';
 import { LoadError } from '@/components/shared/load-error';
 import { LoadingButton } from '@/components/shared/loading-button';
 import { LocationSelect } from '@/components/shared/location-select';
+import { DemoOnly } from '@/components/site-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,10 +26,7 @@ import { cn } from '@/lib/utils';
 import { ScanLog } from './scan-log';
 import { VerdictScreen } from './verdict-screen';
 
-const DemoTickets =
-  process.env.NEXT_PUBLIC_MOCK_API === 'true'
-    ? dynamic(() => import('./demo-tickets'))
-    : null;
+const DemoTickets = dynamic(() => import('./demo-tickets'));
 
 /** With the camera on, good news clears itself so the next ticket can be aimed. */
 const GO_SHOWS_MS = 2600;
@@ -309,14 +307,14 @@ function Door({ location, mode }: { location: Location; mode: Mode }) {
             Check
           </LoadingButton>
         </form>
-        {DemoTickets && (
+        <DemoOnly>
           <DemoTickets
             mode={mode}
             locationId={locationId}
             isBusy={isBusy}
             onTry={(words) => check.mutate(words)}
           />
-        )}
+        </DemoOnly>
       </div>
       <ScanLog scans={scans} timeZone={timeZone} />
     </div>

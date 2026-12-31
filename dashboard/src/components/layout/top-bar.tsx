@@ -2,8 +2,8 @@
 
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { LogOut, Menu, UserRound } from 'lucide-react';
-import Link from 'next/link';
 import { useState } from 'react';
+import { Link } from '@/components/shared/link';
 import { Button } from '@/components/ui/button';
 import { DialogOverlay } from '@/components/ui/dialog';
 import {

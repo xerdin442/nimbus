@@ -41,7 +41,7 @@
 - Say "Test mode" and "Live mode". Notes about test mode appear only in test mode. Don't reword them for
   live mode.
 - Give icon-only buttons a tooltip.
-- Every new slice comes with mock data, so it works in the demo (`NEXT_PUBLIC_MOCK_API=true`). The demo
+- Every new slice comes with mock data, so it works in the demo at `/demo`. The demo
   makes no outside requests and never keeps secrets that people type.
 
 ## Storefront (`demo/`)
