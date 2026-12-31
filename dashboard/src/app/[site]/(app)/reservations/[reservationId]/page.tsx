@@ -5,6 +5,6 @@ export const metadata: Metadata = { title: 'Reservation' };
 
 export default async function ReservationPage({
   params,
-}: PageProps<'/reservations/[reservationId]'>) {
+}: PageProps<'/[site]/reservations/[reservationId]'>) {
   return <ReservationDetails id={(await params).reservationId} />;
 }
