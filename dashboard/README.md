@@ -14,11 +14,14 @@ npm run dev
 
 The dashboard opens on http://localhost:3001. To start with a sample cinema instead of an empty one, [seed the API](../backend/README.md#fill-it-with-a-sample-cinema) and sign in as one of its team.
 
-## Run the demo
+## Try the demo
 
-To try the dashboard without the API, set `NEXT_PUBLIC_MOCK_API=true` before `npm run dev` or `npm run build`. It answers every request from sample data in `src/mocks/`, and changes stay in the visitor's browser. The setting is read when the app is built, and a build without it contains none of the sample data.
+Open http://localhost:3001/demo. It's the same dashboard with a sample cinema, and it doesn't need the API. Every request is answered from `src/mocks/`, and changes stay in the visitor's browser. `/demo/platform` is the platform's demo.
 
-When you add an endpoint to `src/lib/api.ts`, add it to `src/mocks/server.ts` too.
+Each page in `src/app/[site]` is built twice, for the dashboard and for the demo, so there is nothing to add for the demo except its data. When you add an endpoint to `src/lib/api.ts`, add it to `src/mocks/server.ts` too.
+
+- Use `Link` from `components/shared/link` and `useRouter` and `usePathname` from `hooks/use-navigation`, not Next's own. They keep people in the demo.
+- Wrap anything only the demo shows in `DemoOnly`. Its code and the sample data are downloaded only at `/demo`.
 
 ## How it works
 
