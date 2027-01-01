@@ -20,6 +20,7 @@ import { ApiError } from '@/lib/api-client';
 import {
   daysIn,
   formatRange,
+  incomeOf,
   type Period,
   periodsIn,
   rangeBefore,
@@ -145,7 +146,9 @@ function Report({
       <Figures
         totals={totals}
         before={
-          before.isPlaceholderData ? undefined : before.data?.totals.netRevenue
+          before.isPlaceholderData || !before.data
+            ? undefined
+            : incomeOf(before.data.totals)
         }
         days={daysIn(range)}
       />

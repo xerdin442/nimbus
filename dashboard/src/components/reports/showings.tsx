@@ -148,7 +148,7 @@ export function Showings({
         <span>Movie</span>
         <span>How full</span>
         <span className="text-right">Tickets</span>
-        <span className="text-right">Earned</span>
+        <span className="text-right">From tickets</span>
       </div>
       <ul className="divide-y">
         {showings.map((showing) => (
