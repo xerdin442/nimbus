@@ -30,6 +30,8 @@ export const concessionItems = pgTable(
       .references(() => locations.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     description: text('description'),
+    /** In Cloudinary. */
+    imagePublicId: text('image_public_id'),
     category: concessionCategoryEnum('category').notNull(),
     price: integer('price').notNull(),
     /** How many are left to sell. Null when the cinema doesn't count it. */

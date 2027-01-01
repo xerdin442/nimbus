@@ -11,6 +11,7 @@ import type {
   TenantContext,
   Transaction,
 } from '@src/common/types';
+import { CloudinaryService } from '@src/common/uploads/cloudinary.service';
 import { assertLocationAccess } from '@src/locations/location-access';
 import {
   CreateConcessionItemDto,
@@ -18,10 +19,16 @@ import {
   UpdateStockDto,
 } from './dto/concession.dto';
 
+/** Wide enough for a sharp card on a phone or a laptop. */
+const IMAGE_WIDTH = 800;
+
 /** Each location's menu. Orders are in ConcessionOrdersService. */
 @Injectable()
 export class ConcessionsService {
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   async list(
     ctx: TenantContext,
@@ -50,10 +57,20 @@ export class ConcessionsService {
   ): Promise<PublicConcessionItem[]> {
     const items = await this.list(ctx, locationId);
     return items.map(
-      ({ id, name, description, category, price, currency, available }) => ({
+      ({
         id,
         name,
         description,
+        imageUrl,
+        category,
+        price,
+        currency,
+        available,
+      }) => ({
+        id,
+        name,
+        description,
+        imageUrl,
         category,
         price,
         currency,
@@ -137,10 +154,63 @@ export class ConcessionsService {
     membership: MembershipContext,
     id: string,
   ): Promise<void> {
-    await this.db.withTenant(ctx, async (tx) => {
-      await this.load(tx, membership, id);
+    const { imagePublicId } = await this.db.withTenant(ctx, async (tx) => {
+      const item = await this.load(tx, membership, id);
       await tx.delete(concessionItems).where(eq(concessionItems.id, id));
+      return item;
     });
+    await this.cloudinary.discardImage(imagePublicId);
+  }
+
+  async uploadImage(
+    ctx: TenantContext,
+    membership: MembershipContext,
+    id: string,
+    file: Express.Multer.File | undefined,
+  ): Promise<ConcessionItemView> {
+    // Checked before the upload, which is too slow to hold a lock for.
+    await this.db.withTenant(ctx, (tx) => this.load(tx, membership, id));
+    const { publicId } = await this.cloudinary.storeImage(file, {
+      folder: `nimbus/orgs/${ctx.orgId}/concessions`,
+      name: 'item',
+    });
+
+    try {
+      return await this.setImage(ctx, membership, id, publicId);
+    } catch (error) {
+      await this.cloudinary.discardImage(publicId);
+      throw error;
+    }
+  }
+
+  async removeImage(
+    ctx: TenantContext,
+    membership: MembershipContext,
+    id: string,
+  ): Promise<ConcessionItemView> {
+    return this.setImage(ctx, membership, id, null);
+  }
+
+  private async setImage(
+    ctx: TenantContext,
+    membership: MembershipContext,
+    id: string,
+    imagePublicId: string | null,
+  ): Promise<ConcessionItemView> {
+    const { view, previous } = await this.db.withTenant(ctx, async (tx) => {
+      const item = await this.load(tx, membership, id);
+      const [updated] = await tx
+        .update(concessionItems)
+        .set({ imagePublicId, updatedAt: new Date() })
+        .where(eq(concessionItems.id, id))
+        .returning();
+      return {
+        view: this.toView(updated, await this.currency(tx, ctx)),
+        previous: item.imagePublicId,
+      };
+    });
+    await this.cloudinary.discardImage(previous);
+    return view;
   }
 
   private async load(
@@ -182,9 +252,12 @@ export class ConcessionsService {
 
   private toView(item: ConcessionItem, currency: string): ConcessionItemView {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { organizationId, livemode, ...rest } = item;
+    const { organizationId, livemode, imagePublicId, ...rest } = item;
     return {
       ...rest,
+      imageUrl: imagePublicId
+        ? this.cloudinary.webImageUrl(imagePublicId, IMAGE_WIDTH)
+        : null,
       currency,
       available: !item.isSoldOut && item.stockCount !== 0,
     };

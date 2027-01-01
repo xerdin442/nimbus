@@ -57,8 +57,6 @@ export const SUPPORTED_CURRENCIES = [
 
 export type Currency = (typeof SUPPORTED_CURRENCIES)[number];
 
-export type Asset = 'logo' | 'header';
-
 /** A staff action to log. `userId` is required here: automatic actions aren't activity. */
 export type ActivityEntry = Pick<ActivityLog, 'action' | 'entity'> & {
   userId: string;
@@ -360,8 +358,8 @@ export interface ConcessionLine {
 
 export type ConcessionItemView = Omit<
   ConcessionItem,
-  'organizationId' | 'livemode'
-> & { currency: string; available: boolean };
+  'organizationId' | 'livemode' | 'imagePublicId'
+> & { imageUrl: string | null; currency: string; available: boolean };
 
 /** What a storefront sees of a menu. */
 export type PublicConcessionItem = Pick<
@@ -369,6 +367,7 @@ export type PublicConcessionItem = Pick<
   | 'id'
   | 'name'
   | 'description'
+  | 'imageUrl'
   | 'category'
   | 'price'
   | 'currency'

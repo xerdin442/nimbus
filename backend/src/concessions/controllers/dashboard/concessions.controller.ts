@@ -10,8 +10,10 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
 } from '@nestjs/common';
 import { Dashboard } from '@src/common/decorators/auth.decorators';
+import { ImageUpload } from '@src/common/decorators/image-upload.decorator';
 import {
   CurrentMembership,
   CurrentTenant,
@@ -83,6 +85,29 @@ export class DashboardConcessionsController {
     @Body() dto: UpdateStockDto,
   ) {
     return this.concessions.updateStock(tenant, membership, id, dto);
+  }
+
+  @Post('items/:id/image')
+  @HttpCode(HttpStatus.OK)
+  @Dashboard('owner', 'manager')
+  @ImageUpload(5)
+  uploadImage(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentMembership() membership: MembershipContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    return this.concessions.uploadImage(tenant, membership, id, file);
+  }
+
+  @Delete('items/:id/image')
+  @Dashboard('owner', 'manager')
+  removeImage(
+    @CurrentTenant() tenant: TenantContext,
+    @CurrentMembership() membership: MembershipContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.concessions.removeImage(tenant, membership, id);
   }
 
   @Delete('items/:id')

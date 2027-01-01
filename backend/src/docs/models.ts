@@ -343,6 +343,16 @@ export class ConcessionItemModel {
   description: string | null;
 
   @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    example:
+      'https://res.cloudinary.com/nimbus/image/upload/c_limit,f_auto,w_800/large-popcorn',
+    description: 'At most 800 pixels wide.',
+  })
+  imageUrl: string | null;
+
+  @ApiProperty({
     enum: concessionCategoryEnum.enumValues,
     example: 'popcorn',
   })
