@@ -9,6 +9,7 @@ export * from './movies';
 export * from './org-settings';
 export * from './showtimes';
 export * from './reservations';
+export * from './concessions';
 export * from './payments';
 export * from './idempotency-keys';
 export * from './refunds';

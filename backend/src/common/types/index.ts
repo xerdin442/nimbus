@@ -6,6 +6,9 @@ import type {
   ActivityLog,
   ApiKey,
   ApiKeyType,
+  ConcessionItem,
+  ConcessionOrder,
+  ConcessionOrderItem,
   ConfigStatus,
   EmailDelivery,
   EntitlementOverride,
@@ -15,6 +18,7 @@ import type {
   Organization,
   OrgSettings,
   PaymentConfig,
+  PaymentMethod,
   Plan,
   BillingEvent,
   PlatformAdmin,
@@ -343,8 +347,52 @@ export type RefundView = Pick<
 export type ReservationView = Omit<Reservation, InternalReservationColumns> & {
   seats: (InventorySeat & { price: number })[];
   tickets: TicketView[];
+  /** Null when no snacks were added. */
+  concessions: ReservedConcessions | null;
   refund: RefundView | null;
 };
+
+/** A snack and how many. */
+export interface ConcessionLine {
+  itemId: string;
+  quantity: number;
+}
+
+export type ConcessionItemView = Omit<
+  ConcessionItem,
+  'organizationId' | 'livemode'
+> & { currency: string; available: boolean };
+
+/** What a storefront sees of a menu. */
+export type PublicConcessionItem = Pick<
+  ConcessionItemView,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'category'
+  | 'price'
+  | 'currency'
+  | 'available'
+>;
+
+type ConcessionOrderLine = Pick<
+  ConcessionOrderItem,
+  'itemId' | 'name' | 'price' | 'quantity'
+>;
+
+export interface ReservedConcessions {
+  id: string;
+  items: ConcessionOrderLine[];
+  total: number;
+  collectedAt: Date | null;
+}
+
+/** Snacks sold on their own at the counter. */
+export type CounterSaleView = ReservedConcessions &
+  Pick<
+    ConcessionOrder,
+    'livemode' | 'locationId' | 'code' | 'currency' | 'createdAt' | 'refundedAt'
+  > & { method: PaymentMethod; refund: RefundView | null };
 
 export const SCAN_RESULTS = [
   'valid',
@@ -391,12 +439,14 @@ export interface QrTokenPayload {
   livemode: boolean;
 }
 
-export interface OfflinePayment {
-  reservationId: string;
+export type OfflinePayment = {
   method: 'cash' | 'pos';
   amount: number;
   currency: string;
-}
+} & (
+  | { intent: 'ticket'; reservationId: string }
+  | { intent: 'concession'; concessionOrderId: string }
+);
 
 export const PAYSTACK_API_URL = 'https://api.paystack.co';
 
@@ -605,16 +655,25 @@ export interface SyncedPlan {
   currency: string;
 }
 
+/** Snack sales, kept apart from ticket revenue. */
+export type ConcessionFigures = {
+  orders: number;
+  revenue: number;
+  refunds: number;
+  netRevenue: number;
+};
+
 export type ReportTotals = {
   reservations: number;
   ticketsSold: number;
-  /** Everything paid, including what was later refunded. */
+  /** Everything paid for tickets, including what was later refunded. */
   revenue: number;
   refunds: number;
   netRevenue: number;
   seatsSold: number;
   capacity: number;
   occupancyPct: number;
+  concessions: ConcessionFigures;
   currency: string;
 };
 
@@ -625,6 +684,8 @@ export type ReportDay = {
   revenue: number;
   refunds: number;
   netRevenue: number;
+  /** Snacks-only sales count on the day they were sold, the rest on the day of the showing. */
+  concessions: ConcessionFigures;
 };
 
 export type TopMovieReport = {
@@ -652,6 +713,7 @@ export type ShowtimeReport = {
   revenue: number;
   refunds: number;
   netRevenue: number;
+  concessions: ConcessionFigures;
 };
 
 export type ReportSummary = {
@@ -664,4 +726,5 @@ export type ReportSummary = {
 
 export interface LoadedReport extends ReportSummary {
   rows: ShowtimeReport[];
+  counterSales: ConcessionFigures;
 }

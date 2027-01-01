@@ -1,5 +1,6 @@
 import {
   char,
+  check,
   index,
   integer,
   jsonb,
@@ -12,8 +13,10 @@ import {
 import { sql } from 'drizzle-orm';
 import { createdAt, id, livemode, timestamps } from './columns';
 import { organizationId } from './organizations';
+import { concessionOrders } from './concessions';
 import { reservations } from './reservations';
 import {
+  paymentIntentEnum,
   paymentMethodEnum,
   paymentProviderEnum,
   paymentStatusEnum,
@@ -26,9 +29,16 @@ export const payments = pgTable(
     id: id(),
     organizationId: organizationId(),
     livemode: livemode(),
-    reservationId: uuid('reservation_id')
-      .notNull()
-      .references(() => reservations.id, { onDelete: 'cascade' }),
+    intent: paymentIntentEnum('intent').notNull(),
+    /** Set for `ticket` payments only. */
+    reservationId: uuid('reservation_id').references(() => reservations.id, {
+      onDelete: 'cascade',
+    }),
+    /** Set for `concession` payments only. */
+    concessionOrderId: uuid('concession_order_id').references(
+      () => concessionOrders.id,
+      { onDelete: 'cascade' },
+    ),
     /** Null for box-office methods. */
     provider: paymentProviderEnum('provider'),
     method: paymentMethodEnum('method').notNull(),
@@ -44,6 +54,14 @@ export const payments = pgTable(
   },
   (table) => [
     index('payments_reservation_id_idx').on(table.reservationId),
+    index('payments_concession_order_id_idx').on(table.concessionOrderId),
+    check(
+      'payments_intent_check',
+      sql`case ${table.intent}
+        when 'ticket' then ${table.reservationId} is not null and ${table.concessionOrderId} is null
+        when 'concession' then ${table.concessionOrderId} is not null and ${table.reservationId} is null
+      end`,
+    ),
     uniqueIndex('payments_organization_id_livemode_reference_unique').on(
       table.organizationId,
       table.livemode,
