@@ -45,7 +45,7 @@ export class V1ReservationsController {
     operationId: 'createReservation',
     summary: 'Reserve seats',
     description:
-      'Holds the seats while the customer pays. All or none of the seats are claimed, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.',
+      'Holds the seats while the customer pays. Snacks can be added and are set aside too. You get all of it or none, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.',
   })
   @ApiIdempotencyKey('booking-1042-hold')
   @ApiData(ReservationModel, {
@@ -61,6 +61,7 @@ export class V1ReservationsController {
     'ticket_quota_exceeded',
     'Not Found',
     'seats_unavailable',
+    'concessions_unavailable',
     'showtime_not_bookable',
     'request_in_progress',
     'idempotency_key_reused',
