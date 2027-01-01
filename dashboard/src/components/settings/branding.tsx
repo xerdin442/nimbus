@@ -14,6 +14,7 @@ import { ORGANIZATION_SETTINGS_KEY } from '@/hooks/use-showtimes';
 import { api } from '@/lib/api';
 import { SOCIAL_NAMES } from '@/lib/emails';
 import { errorMessage } from '@/lib/errors';
+import { IMAGE_TYPES, sizeProblem } from '@/lib/images';
 import { socialsSchema } from '@/lib/schema';
 import {
   type BrandImage,
@@ -25,7 +26,6 @@ import {
 import { cn } from '@/lib/utils';
 import { Section } from './section';
 
-const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/heic,image/heif';
 const IMAGES: Record<
   BrandImage,
   { label: string; hint: string; maxMegabytes: number }
@@ -49,9 +49,8 @@ function ImageControl({ kind, url }: { kind: BrandImage; url: string | null }) {
   const change = useMutation({
     mutationFn: async (file: File | null) => {
       if (!file) return api.organization.removeImage(kind);
-      if (file.size > maxMegabytes * 1024 * 1024) {
-        throw new Error(`Use an image under ${maxMegabytes} MB.`);
-      }
+      const problem = sizeProblem(file, maxMegabytes);
+      if (problem) throw new Error(problem);
       return api.organization.uploadImage(kind, file);
     },
     onSuccess: (saved, file) => {
