@@ -8,10 +8,9 @@ import {
   Patch,
   Post,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { Dashboard } from '@src/common/decorators/auth.decorators';
+import { ImageUpload } from '@src/common/decorators/image-upload.decorator';
 import {
   CurrentMembership,
   CurrentTenant,
@@ -79,9 +78,7 @@ export class OrganizationsController {
   @HttpCode(HttpStatus.OK)
   @Dashboard('owner')
   @RequiresFeature('email.branding')
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
-  )
+  @ImageUpload(5)
   uploadLogo(
     @CurrentTenant() tenant: TenantContext,
     @UploadedFile() file?: Express.Multer.File,
@@ -100,9 +97,7 @@ export class OrganizationsController {
   @HttpCode(HttpStatus.OK)
   @Dashboard('owner')
   @RequiresFeature('email.branding')
-  @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
-  )
+  @ImageUpload(10)
   uploadHeaderImage(
     @CurrentTenant() tenant: TenantContext,
     @UploadedFile() file?: Express.Multer.File,
