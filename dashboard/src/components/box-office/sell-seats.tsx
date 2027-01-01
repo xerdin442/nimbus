@@ -5,13 +5,16 @@ import { useState } from 'react';
 import { IconButton } from '@/components/shared/icon-button';
 import { Poster } from '@/components/movies/poster';
 import { SEAT_NAMES, SeatShape } from '@/components/screens/seat-canvas';
+import { SnackPicker } from '@/components/concessions/snack-picker';
 import { LoadError } from '@/components/shared/load-error';
 import { TextLink } from '@/components/shared/text-link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ShowtimeLoader } from '@/components/showtimes/showtime-loader';
+import { useMenu } from '@/hooks/use-concessions';
 import { useRouter } from '@/hooks/use-navigation';
 import { useNow } from '@/hooks/use-now';
 import { useShowtimeSeats } from '@/hooks/use-showtimes';
+import { type Basket, snacksIn } from '@/lib/concessions';
 import { formatMoney } from '@/lib/money';
 import { formatMoment, localDate } from '@/lib/schedule';
 import {
@@ -138,6 +141,9 @@ function Selling({
   const seats = useShowtimeSeats(showtime.id, isPublished, REFRESH_MS);
   const [party, setParty] = useState(USUAL_PARTY);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const menu = useMenu(location.id, REFRESH_MS);
+  const [basket, setBasket] = useState<Basket>({});
+  const snacks = snacksIn(menu.data, basket);
 
   const chosen = pickedIds.flatMap(
     (id) => seats.data?.seats.find((seat) => seat.id === id) ?? [],
@@ -216,6 +222,18 @@ function Selling({
                 Faded seats are taken.
               </p>
             </div>
+            {menu.data?.length ? (
+              <section className="grid gap-4 pt-3">
+                <h2 className="type-heading text-2xl sm:text-3xl">
+                  Add snacks
+                </h2>
+                <SnackPicker
+                  menu={menu.data}
+                  basket={basket}
+                  onChange={setBasket}
+                />
+              </section>
+            ) : null}
             {picked.length > 0 && (
               <a
                 href={`#${TILL_ID}`}
@@ -223,11 +241,15 @@ function Selling({
               >
                 <span className="min-w-0 truncate">
                   {picked.map(seatName).join(', ')}
+                  {snacks.lines.length > 0 && ' and snacks'}
                 </span>
                 <span className="shrink-0">
                   Take{' '}
                   {formatMoney(
-                    picked.reduce((sum, { price }) => sum + price, 0),
+                    picked.reduce(
+                      (sum, { price }) => sum + price,
+                      snacks.total,
+                    ),
                     currency,
                   )}
                 </span>
@@ -239,6 +261,7 @@ function Selling({
             showtime={showtime}
             picked={picked}
             lost={lost}
+            snacks={snacks}
             onPick={pick}
             onSold={onSold}
           />
