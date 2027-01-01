@@ -148,6 +148,29 @@ export const FILMS = [
   },
 ];
 
+/** `stock` is left out of what nobody counts. */
+export const MENU = [
+  { name: 'Regular popcorn', category: 'popcorn', price: 200_000 },
+  {
+    name: 'Large popcorn',
+    category: 'popcorn',
+    price: 300_000,
+    description: 'Salted, sweet or half and half',
+  },
+  { name: 'Bottled water', category: 'drinks', price: 50_000 },
+  { name: 'Fountain drink', category: 'drinks', price: 150_000 },
+  { name: 'Zobo', category: 'drinks', price: 120_000, stock: 34 },
+  { name: 'Hot dog', category: 'snacks', price: 250_000, stock: 18 },
+  { name: 'Chin chin', category: 'snacks', price: 100_000, stock: 42 },
+  { name: 'Ice cream tub', category: 'snacks', price: 220_000, stock: 3 },
+  {
+    name: 'Date night',
+    category: 'combos',
+    price: 650_000,
+    description: 'Large popcorn and two fountain drinks',
+  },
+] as const;
+
 export const CUSTOMERS = [
   'Bola Adeyemi',
   'Chidi Nwosu',
