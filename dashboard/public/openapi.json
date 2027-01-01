@@ -2600,6 +2600,15 @@
             ],
             "example": "Salted or sweet"
           },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "example": "https://res.cloudinary.com/nimbus/image/upload/c_limit,f_auto,w_800/large-popcorn",
+            "description": "At most 800 pixels wide."
+          },
           "category": {
             "type": "string",
             "enum": [
@@ -2636,6 +2645,7 @@
           "id",
           "name",
           "description",
+          "imageUrl",
           "category",
           "price",
           "currency",
