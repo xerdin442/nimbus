@@ -33,6 +33,7 @@ describe('OpenAPI document', () => {
   it('covers the public API and nothing else', () => {
     expect(Object.keys(document.paths).sort()).toEqual([
       '/locations',
+      '/locations/{locationId}/concessions',
       '/locations/{locationId}/movies',
       '/locations/{locationId}/showtimes',
       '/movies',

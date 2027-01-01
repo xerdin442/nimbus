@@ -182,6 +182,10 @@ A test fires 50 holds at one seat and expects exactly one to win. See [`seat-inv
 
 A customer can finish paying after their seats were released. If the seats are still free and the showtime isn't over, the booking is confirmed anyway. If not, the payment is refunded automatically. A second payment for the same booking is refunded too. See `settlePayment` in [`reservations.service.ts`](src/reservations/reservations.service.ts).
 
+### The last hot dog
+
+Snacks can be added to a booking, and a cinema can keep a stock count for the ones it counts. Each sale lowers the count with a conditional update in the same transaction that holds the seats, so the last one is never sold twice and a booking gets everything or nothing. Cancelled, lapsed and refunded bookings put back what wasn't collected. Someone correcting the count sends the number they started from, and is told if a sale changed it meanwhile. See [`concession-orders.service.ts`](src/concessions/concession-orders.service.ts).
+
 ### The same message, twice
 
 Payment providers resend webhooks, and websites retry requests that timed out. Each Paystack event is stored under a unique key before anything acts on it, so a repeat changes nothing. Storefronts can send an `Idempotency-Key`, and a retry within 24 hours gets the first answer back instead of a second reservation. See [`payment-webhooks.service.ts`](src/payments/payment-webhooks.service.ts) and [`idempotency.interceptor.ts`](src/common/interceptors/idempotency.interceptor.ts).

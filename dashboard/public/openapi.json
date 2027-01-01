@@ -1030,9 +1030,162 @@
         ]
       }
     },
+    "/locations/{locationId}/concessions": {
+      "get": {
+        "description": "A location’s popcorn, drinks and snacks. Customers can add them when they reserve seats.",
+        "operationId": "listConcessions",
+        "parameters": [
+          {
+            "name": "locationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "example": "7d0c5b0e-3f43-4c0b-9a53-1b2f6a0c8e01",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The menu.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConcessionItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Something in the request is missing or not valid. The message says what.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Bad Request": {
+                    "summary": "Something in the request is missing or not valid. The message says what.",
+                    "value": {
+                      "error": {
+                        "code": "Bad Request",
+                        "message": "seatIds must contain at least 1 elements"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing, mistyped or revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "summary": "The API key is missing, mistyped or revoked.",
+                    "value": {
+                      "error": {
+                        "code": "Unauthorized",
+                        "message": "Invalid API key"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "A live key was used without an active Nimbus plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "subscription_inactive": {
+                    "summary": "A live key was used without an active Nimbus plan.",
+                    "value": {
+                      "error": {
+                        "code": "subscription_inactive",
+                        "message": "An active subscription is required for live mode"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "Not Found": {
+                    "summary": "Nothing has that id in the key’s mode. A showtime also has to be published.",
+                    "value": {
+                      "error": {
+                        "code": "Not Found",
+                        "message": "Showtime not found"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "rate_limit_exceeded": {
+                    "summary": "A live key sent more requests in one second than the plan allows. `details.limit` is the limit.",
+                    "value": {
+                      "error": {
+                        "code": "rate_limit_exceeded",
+                        "message": "Your plan allows 10 requests per second",
+                        "details": {
+                          "limit": 10
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List snacks",
+        "tags": [
+          "Catalogue"
+        ]
+      }
+    },
     "/reservations": {
       "post": {
-        "description": "Holds the seats while the customer pays. All or none of the seats are claimed, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.",
+        "description": "Holds the seats while the customer pays. Snacks can be added and are set aside too. You get all of it or none, no partials. The hold lasts until `expiresAt`, which is 10 minutes away unless the cinema changed it.",
         "operationId": "createReservation",
         "parameters": [
           {
@@ -1191,7 +1344,7 @@
             }
           },
           "409": {
-            "description": "Someone else has at least one of the seats, so none were held. `details.seatIds` lists them. The showtime has started or was cancelled. The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
+            "description": "Someone else has at least one of the seats, so none were held. `details.seatIds` lists them. At least one snack has run out or isn’t on this location’s menu, so nothing was held. `details.itemIds` lists them. The showtime has started or was cancelled. The first request with this `Idempotency-Key` hasn’t finished. Wait a moment and try again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1207,6 +1360,20 @@
                         "details": {
                           "seatIds": [
                             "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "concessions_unavailable": {
+                    "summary": "At least one snack has run out or isn’t on this location’s menu, so nothing was held. `details.itemIds` lists them.",
+                    "value": {
+                      "error": {
+                        "code": "concessions_unavailable",
+                        "message": "One or more snacks are no longer available",
+                        "details": {
+                          "itemIds": [
+                            "d4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08"
                           ]
                         }
                       }
@@ -2414,6 +2581,87 @@
           "seats"
         ]
       },
+      "ConcessionItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "d4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08"
+          },
+          "name": {
+            "type": "string",
+            "example": "Large popcorn"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Salted or sweet"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "popcorn",
+              "drinks",
+              "snacks",
+              "combos"
+            ],
+            "example": "popcorn"
+          },
+          "price": {
+            "type": "integer",
+            "example": 300000,
+            "description": "In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "NGN",
+              "GHS",
+              "ZAR",
+              "KES",
+              "USD"
+            ],
+            "example": "NGN"
+          },
+          "available": {
+            "type": "boolean",
+            "example": true,
+            "description": "False when it’s sold out."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "category",
+          "price",
+          "currency",
+          "available"
+        ]
+      },
+      "ConcessionLine": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "d4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "example": 2
+          }
+        },
+        "required": [
+          "itemId",
+          "quantity"
+        ]
+      },
       "ReservedSeat": {
         "type": "object",
         "properties": {
@@ -2537,6 +2785,75 @@
           "showtimeSeatId",
           "seat",
           "qrToken"
+        ]
+      },
+      "ReservedConcession": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "example": "d4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08",
+            "description": "Null if it was since removed from the menu."
+          },
+          "name": {
+            "type": "string",
+            "example": "Large popcorn"
+          },
+          "price": {
+            "type": "integer",
+            "example": 300000,
+            "description": "For one, when it was reserved. In the currency’s lowest unit: 400000 is ₦4,000.00."
+          },
+          "quantity": {
+            "type": "integer",
+            "example": 2
+          }
+        },
+        "required": [
+          "itemId",
+          "name",
+          "price",
+          "quantity"
+        ]
+      },
+      "ReservedConcessions": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "f5c7d9e1-3a2b-4d4e-8f60-8b9c0d1e2f09"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReservedConcession"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "example": 600000,
+            "description": "Already part of the reservation’s total."
+          },
+          "collectedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": null,
+            "description": "When staff handed them over."
+          }
+        },
+        "required": [
+          "id",
+          "items",
+          "total",
+          "collectedAt"
         ]
       },
       "Refund": {
@@ -2763,6 +3080,18 @@
               "$ref": "#/components/schemas/Ticket"
             }
           },
+          "concessions": {
+            "example": null,
+            "description": "The snacks, collected at the counter with the code.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReservedConcessions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "refund": {
             "example": null,
             "anyOf": [
@@ -2797,6 +3126,7 @@
           "updatedAt",
           "seats",
           "tickets",
+          "concessions",
           "refund"
         ]
       },
@@ -2847,6 +3177,14 @@
               "c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11"
             ],
             "description": "Seat ids from the seat map, up to 10."
+          },
+          "concessions": {
+            "maxItems": 20,
+            "description": "Snacks to add, from the location’s menu. They’re paid for with the seats.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConcessionLine"
+            }
           },
           "customer": {
             "$ref": "#/components/schemas/Customer"
@@ -3127,6 +3465,17 @@
             "items": {
               "$ref": "#/components/schemas/WebhookTicket"
             }
+          },
+          "concessions": {
+            "description": "Null when no snacks were added.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReservedConcessions"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3144,7 +3493,8 @@
           "movie",
           "screen",
           "seats",
-          "tickets"
+          "tickets",
+          "concessions"
         ]
       },
       "ReservationEventData": {
