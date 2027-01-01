@@ -38,6 +38,13 @@ export const rangeFrom = (
   return { ...recentRange(days, today), days };
 };
 
+/** Tickets and snacks together, after refunds. */
+export const incomeOf = ({
+  netRevenue,
+  concessions,
+}: Pick<ReportDay, 'netRevenue' | 'concessions'>): number =>
+  netRevenue + concessions.netRevenue;
+
 /** The same number of days, just before. */
 export const rangeBefore = (range: DateRange): DateRange => ({
   startDate: addDays(range.startDate, -daysIn(range)),
@@ -51,7 +58,9 @@ export const percentChange = (now: number, before: number): number | null =>
 export type Unit = 'day' | 'week' | 'month';
 
 export interface Period extends DateRange {
-  netRevenue: number;
+  income: number;
+  /** The snacks' part of it. */
+  snacks: number;
   ticketsSold: number;
 }
 
@@ -81,11 +90,13 @@ export const periodsIn = (
     const period = {
       startDate,
       endDate: last < range.endDate ? last : range.endDate,
-      netRevenue: 0,
+      income: 0,
+      snacks: 0,
       ticketsSold: 0,
     };
     for (; byDay[next]?.date <= period.endDate; next += 1) {
-      period.netRevenue += byDay[next].netRevenue;
+      period.income += incomeOf(byDay[next]);
+      period.snacks += byDay[next].concessions.netRevenue;
       period.ticketsSold += byDay[next].ticketsSold;
     }
     periods.push(period);

@@ -3,10 +3,12 @@ import type {
   Mode,
   Refund,
   Reservation,
+  ReservedConcessions,
   SaleInput,
   SeatLayout,
   ShowtimeSeat,
 } from '@/lib/types';
+import { sampleSnacks } from './concessions';
 import type { MockData } from './data';
 import { type MockShowtime, seatKey } from './showtimes';
 
@@ -61,7 +63,7 @@ export type ReservationChange = Pick<
 >;
 
 /** Two seeds, so that thousands of tickets don't end up sharing a code. */
-const codeFor = (text: string, length: number): string => {
+export const codeFor = (text: string, length: number): string => {
   const seeds = [hash(text), hash(`code ${text}`)];
   let code = '';
   for (let index = 0; index < length; index += 1) {
@@ -85,7 +87,7 @@ const currencyOf = (
 
 const iso = (at: number) => new Date(at).toISOString();
 
-const refundOf = (
+export const refundOf = (
   reservation: Pick<Reservation, 'id' | 'total' | 'currency'>,
   status: Refund['status'],
   reason: Refund['reason'],
@@ -133,14 +135,33 @@ const ticketFor = (
   };
 };
 
+/** Null when there are none. */
+const orderOf = (
+  reservationId: string,
+  items: ReservedConcessions['items'],
+): ReservedConcessions | null =>
+  items.length
+    ? {
+        id: `order-${reservationId}`,
+        items,
+        total: items.reduce(
+          (sum, { price, quantity }) => sum + price * quantity,
+          0,
+        ),
+        collectedAt: null,
+      }
+    : null;
+
 export const soldAtCounter = (
   data: MockData,
   showtime: MockShowtime,
   { customer }: SaleInput,
   seats: ShowtimeSeat[],
+  items: ReservedConcessions['items'],
 ): Reservation => {
   const id = `${showtime.id}~sale-${data.sales.length + 1}`;
   const at = iso(Date.now());
+  const concessions = orderOf(id, items);
   return {
     id,
     code: codeFor(`${id} ${at}`, 8),
@@ -151,7 +172,10 @@ export const soldAtCounter = (
     customerName: customer?.name ?? null,
     customerEmail: customer?.email ?? null,
     customerPhone: customer?.phone ?? null,
-    total: seats.reduce((sum, { price }) => sum + price, 0),
+    total: seats.reduce(
+      (sum, { price }) => sum + price,
+      concessions?.total ?? 0,
+    ),
     currency: currencyOf(data, showtime),
     createdAt: at,
     expiresAt: null,
@@ -161,6 +185,7 @@ export const soldAtCounter = (
     refundedAt: null,
     seats,
     tickets: seats.map((seat) => ticketFor(showtime.mode, id, seat)),
+    concessions,
     refund: null,
   };
 };
@@ -196,7 +221,13 @@ const sampleReservation = (
   const last = LAST_NAMES[hash(`last ${id}`) % LAST_NAMES.length];
   const isAnonymous = isBoxOffice && chance % 2 === 0;
   const currency = currencyOf(data, showtime);
-  const total = seats.reduce((sum, { price }) => sum + price, 0);
+  const concessions = orderOf(id, sampleSnacks(showtime, id, seats.length));
+  const total = seats.reduce(
+    (sum, { price }) => sum + price,
+    concessions?.total ?? 0,
+  );
+  // Most people stop at the counter on their way in.
+  const hasCollected = isConfirmed && starts < now && pick % 12 > 0;
   const refundedAt = iso(Math.min(now, createdAt + 90 * MINUTE_MS));
 
   return {
@@ -239,6 +270,10 @@ const sampleReservation = (
             ? { ...ticket, checkedInAt: iso(starts - (pick % 25) * MINUTE_MS) }
             : ticket;
         }),
+    concessions: concessions && {
+      ...concessions,
+      collectedAt: hasCollected ? iso(starts - (pick % 20) * MINUTE_MS) : null,
+    },
     refund: isRefunded
       ? refundOf(
           { id, total, currency },
@@ -315,6 +350,11 @@ export const reservationsFor = (
           ...ticket,
           checkedInAt: data.checkIns[ticket.id] ?? ticket.checkedInAt,
         })),
+        concessions: item.concessions && {
+          ...item.concessions,
+          collectedAt:
+            data.collections[item.id] ?? item.concessions.collectedAt,
+        },
       },
       showtime,
     );

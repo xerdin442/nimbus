@@ -349,6 +349,19 @@ export const requireLivePlan = (context: SignedInContext) => {
   }
 };
 
+/** Practice sales are open to everyone. Live ones need a set-up cinema with a plan. */
+export const requireSales = (context: SignedInContext) => {
+  if (context.mode === 'test') return;
+  if (!organizationOf(context).verification.isVerified) {
+    throw new MockError(
+      403,
+      'org_not_verified',
+      'Connect your live Paystack key and an email provider to use live mode',
+    );
+  }
+  requireLivePlan(context);
+};
+
 const withCustom = <T extends Entitlements>(
   { customLimits }: Billed,
   limits: T,

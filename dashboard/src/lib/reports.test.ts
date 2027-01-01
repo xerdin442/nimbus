@@ -9,13 +9,14 @@ import {
 } from './reports';
 
 const TODAY = '2026-12-25';
-const day = (date: string, netRevenue: number) => ({
+const day = (date: string, netRevenue: number, snacks = 0) => ({
   date,
   netRevenue,
   ticketsSold: 1,
   reservations: 1,
   revenue: netRevenue,
   refunds: 0,
+  concessions: { orders: 1, revenue: snacks, refunds: 0, netRevenue: snacks },
 });
 
 describe('rangeFrom', () => {
@@ -57,10 +58,11 @@ describe('periodsIn', () => {
   it('fills in days with no showings', () => {
     const { unit, periods } = periodsIn(
       { startDate: '2026-12-23', endDate: TODAY },
-      [day('2026-12-23', 500), day(TODAY, 200)],
+      [day('2026-12-23', 500), day(TODAY, 200, 50)],
     );
     expect(unit).toBe('day');
-    expect(periods.map((period) => period.netRevenue)).toEqual([500, 0, 200]);
+    expect(periods.map((period) => period.income)).toEqual([500, 0, 250]);
+    expect(periods.map((period) => period.snacks)).toEqual([0, 0, 50]);
   });
 
   it('adds up weeks, then months, cut to the range', () => {
@@ -73,10 +75,10 @@ describe('periodsIn', () => {
     expect(weeks.unit).toBe('week');
     expect(weeks.periods[0]).toMatchObject({
       endDate: '2026-07-05',
-      netRevenue: 150,
+      income: 150,
       ticketsSold: 2,
     });
-    expect(weeks.periods[1].netRevenue).toBe(7);
+    expect(weeks.periods[1].income).toBe(7);
     expect(weeks.periods.at(-1)).toMatchObject({
       startDate: '2026-12-21',
       endDate: '2026-12-25',
