@@ -35,7 +35,10 @@ export const randomAlphanumeric = (length: number): string => {
 /** No 0/O, 1/I/L or U: codes are read aloud and typed in by box-office staff. */
 const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 
-/** Human-friendly code for reservations and tickets */
+/** Length of the codes customers quote: reservations and counter sales. */
+export const ORDER_CODE_LENGTH = 8;
+
+/** Human-friendly code for reservations, counter sales and tickets */
 export const randomCode = (length: number): string =>
   Array.from(
     { length },

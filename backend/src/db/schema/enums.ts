@@ -49,10 +49,23 @@ export const paymentMethodEnum = pgEnum('payment_method', [
   'pos',
 ]);
 
+/** What a payment is for. Snacks bought with tickets are part of the `ticket` payment. */
+export const paymentIntentEnum = pgEnum('payment_intent', [
+  'ticket',
+  'concession',
+]);
+
 export const paymentStatusEnum = pgEnum('payment_status', [
   'pending',
   'succeeded',
   'failed',
+]);
+
+export const concessionCategoryEnum = pgEnum('concession_category', [
+  'popcorn',
+  'drinks',
+  'snacks',
+  'combos',
 ]);
 
 /** One outgoing webhook delivery attempt log: `pending` until an attempt succeeds or is exhausted. */
@@ -134,6 +147,8 @@ export const emailFailureReasonEnum = pgEnum('email_failure_reason', [
 export const activityActionEnum = pgEnum('activity_action', [
   'reservation.sold',
   'reservation.refunded',
+  'concession.sold',
+  'concession.refunded',
   'showtime.cancelled',
   'api_key.created',
   'api_key.rolled',
@@ -143,6 +158,7 @@ export const activityActionEnum = pgEnum('activity_action', [
 
 export const activityEntityEnum = pgEnum('activity_entity', [
   'reservation',
+  'concession_order',
   'showtime',
   'api_key',
   'email_delivery',

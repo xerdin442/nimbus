@@ -7,6 +7,8 @@ import type {
   TenantContext,
   Transaction,
 } from '@src/common/types';
+import { ConcessionOrdersService } from '@src/concessions/concession-orders.service';
+import { ConcessionsService } from '@src/concessions/concessions.service';
 import { DAY_MS } from '@src/common/util';
 import { DbService } from '@src/db/db.service';
 import { memberships, organizations, showtimes, users } from '@src/db/schema';
@@ -22,6 +24,7 @@ import {
   CUSTOMERS,
   FILMS,
   LOCATIONS,
+  MENU,
   PASSWORD,
   PEOPLE,
   PRICES,
@@ -42,6 +45,9 @@ const SHIFT_DAYS = 21;
 /** Under the database pool's limit. */
 const CONCURRENCY = 8;
 const REFUND_RATE = 0.03;
+const SNACKS_RATE = 0.35;
+/** People who only want snacks, at each location every day. */
+const COUNTER_SALES_A_DAY = 5;
 
 interface Seller {
   userId: string;
@@ -230,7 +236,7 @@ const programme = (screens: SeededScreen[], fromDay: number): Slot[] =>
   );
 
 /** Moves the showtimes booked late back to their day, and dates each sale just before its showing. */
-const moveIntoPlace = async (tx: Transaction) => {
+const moveIntoPlace = async (tx: Transaction, historyDays: number) => {
   await tx.execute(sql`
     update showtimes set
       starts_at = starts_at - make_interval(days => ${SHIFT_DAYS}),
@@ -255,6 +261,24 @@ const moveIntoPlace = async (tx: Transaction) => {
     ) sale
     where sale.id = r.id`);
   await tx.execute(sql`
+    update concession_orders o set
+      created_at = sale.sold_at, collected_at = sale.sold_at
+    from (
+      select id, least(now(), (
+        (now() at time zone ${TIMEZONE})::date
+          - floor(random() * ${historyDays + 1})::int
+          + interval '11 hours' + random() * interval '10 hours'
+      ) at time zone ${TIMEZONE}) as sold_at
+      from concession_orders where reservation_id is null
+    ) sale
+    where sale.id = o.id`);
+  await tx.execute(sql`
+    update payments p set created_at = o.created_at, paid_at = o.created_at
+    from concession_orders o where o.id = p.concession_order_id`);
+  await tx.execute(sql`
+    update activity_logs a set created_at = o.created_at
+    from concession_orders o where o.id = a.entity_id`);
+  await tx.execute(sql`
     update payments p set created_at = r.created_at, paid_at = r.created_at
     from reservations r where r.id = p.reservation_id`);
   await tx.execute(sql`
@@ -275,10 +299,26 @@ const moveIntoPlace = async (tx: Transaction) => {
     from reservations r join showtimes s on s.id = r.showtime_id
     where r.id = t.reservation_id and r.status = 'confirmed'
       and s.starts_at <= now() and random() < 0.92`);
+  // Snacks are collected on the way in.
+  await tx.execute(sql`
+    update concession_orders o set
+      created_at = r.created_at,
+      collected_at = (select min(checked_in_at) from tickets where reservation_id = r.id),
+      collected_by_user_id = r.created_by_user_id
+    from reservations r where r.id = o.reservation_id`);
   await tx.execute(sql`
     update usage_counters set value =
       (select count(*) from tickets where created_at >= period_start)
     where current_setting('app.livemode')::boolean`);
+};
+
+const pickSnacks = (itemIds: string[]) => {
+  const first = pick(itemIds);
+  const second = pick(itemIds);
+  return [...new Set([first, second])].map((itemId) => ({
+    itemId,
+    quantity: Math.random() < 0.3 ? 2 : 1,
+  }));
 };
 
 const fillMode = async (
@@ -291,6 +331,23 @@ const fillMode = async (
 ) => {
   const showtimesService = app.get(ShowtimesService);
   const reservations = app.get(ReservationsService);
+
+  const concessions = app.get(ConcessionsService);
+  const menus = new Map<string, string[]>();
+  for (const locationId of new Set(screens.map((s) => s.locationId))) {
+    const ids: string[] = [];
+    for (const { name, category, price, ...rest } of MENU) {
+      const item = await concessions.create(ctx, owner, {
+        locationId,
+        name,
+        category,
+        price,
+        description: 'description' in rest ? rest.description : null,
+      });
+      ids.push(item.id);
+    }
+    menus.set(locationId, ids);
+  }
 
   const movieIds: string[] = [];
   for (const film of FILMS) {
@@ -321,6 +378,9 @@ const fillMode = async (
         showtimeId: showtime.id,
         seatIds,
         method: pick(['cash', 'pos']),
+        ...(Math.random() < SNACKS_RATE && {
+          concessions: pickSnacks(menus.get(screen.locationId)!),
+        }),
         ...(Math.random() < 0.4 && { customer: { name: pick(CUSTOMERS) } }),
       });
       if (Math.random() < REFUND_RATE) {
@@ -332,7 +392,35 @@ const fillMode = async (
     }
   });
 
-  await app.get(DbService).withTenant(ctx, moveIntoPlace);
+  for (const [locationId, itemIds] of menus) {
+    const { seller } = screens.find((s) => s.locationId === locationId)!;
+    const sales = COUNTER_SALES_A_DAY * (historyDays + 1);
+    await inParallel(
+      Array.from({ length: sales }, (_, i) => i + 1),
+      async () => {
+        await app
+          .get(ConcessionOrdersService)
+          .sell(ctx, seller.membership, seller.userId, {
+            locationId,
+            items: pickSnacks(itemIds),
+            method: pick(['cash', 'pos']),
+          });
+      },
+    );
+
+    // Counted only now, so the sample sales don't run it down.
+    for (const [index, item] of MENU.entries()) {
+      if (!('stock' in item)) continue;
+      await concessions.updateStock(ctx, owner, itemIds[index], {
+        stockCount: item.stock,
+        previousStockCount: null,
+      });
+    }
+  }
+
+  await app
+    .get(DbService)
+    .withTenant(ctx, (tx) => moveIntoPlace(tx, historyDays));
 };
 
 export const seed = async (

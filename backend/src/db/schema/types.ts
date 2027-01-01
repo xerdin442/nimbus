@@ -2,11 +2,13 @@ import {
   activityActionEnum,
   activityEntityEnum,
   apiKeyTypeEnum,
+  concessionCategoryEnum,
   configStatusEnum,
   emailDeliveryStatusEnum,
   emailFailureReasonEnum,
   emailTypeEnum,
   mailProviderEnum,
+  paymentIntentEnum,
   paymentMethodEnum,
   paymentProviderEnum,
   paymentStatusEnum,
@@ -44,6 +46,11 @@ import { emailDeliveries } from './email-deliveries';
 import { orgSettings } from './org-settings';
 import { showtimes, showtimeSeats } from './showtimes';
 import { reservations, tickets } from './reservations';
+import {
+  concessionItems,
+  concessionOrderItems,
+  concessionOrders,
+} from './concessions';
 import { paymentEvents, payments } from './payments';
 import { idempotencyKeys } from './idempotency-keys';
 import { refunds } from './refunds';
@@ -87,6 +94,12 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 export const RESERVATION_CHANNELS = reservationChannelEnum.enumValues;
 export type ReservationChannel = (typeof RESERVATION_CHANNELS)[number];
+
+export const PAYMENT_INTENTS = paymentIntentEnum.enumValues;
+export type PaymentIntent = (typeof PAYMENT_INTENTS)[number];
+
+export const CONCESSION_CATEGORIES = concessionCategoryEnum.enumValues;
+export type ConcessionCategory = (typeof CONCESSION_CATEGORIES)[number];
 
 export const PAYMENT_METHODS = paymentMethodEnum.enumValues;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
@@ -178,6 +191,12 @@ export type ShowtimeSeat = typeof showtimeSeats.$inferSelect;
 
 export type Reservation = typeof reservations.$inferSelect;
 export type NewReservation = typeof reservations.$inferInsert;
+
+export type ConcessionItem = typeof concessionItems.$inferSelect;
+
+export type ConcessionOrder = typeof concessionOrders.$inferSelect;
+
+export type ConcessionOrderItem = typeof concessionOrderItems.$inferSelect;
 
 export type Payment = typeof payments.$inferSelect;
 

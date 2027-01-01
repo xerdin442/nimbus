@@ -15,6 +15,10 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  ConcessionLineDto,
+  MAX_CONCESSION_LINES,
+} from '@src/concessions/dto/concession.dto';
 import { PaginationDto } from '@src/common/dto/pagination.dto';
 import { CUSTOMER, SAMPLE_IDS } from '@src/docs/models';
 import { RESERVATION_STATUSES } from '@src/db/schema/types';
@@ -94,6 +98,20 @@ class SeatSelectionDto {
   @ArrayUnique()
   @IsUUID('all', { each: true })
   seatIds: string[];
+
+  @ApiPropertyOptional({
+    type: [ConcessionLineDto],
+    maxItems: MAX_CONCESSION_LINES,
+    description:
+      'Snacks to add, from the location’s menu. They’re paid for with the seats.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CONCESSION_LINES)
+  @ArrayUnique((line?: ConcessionLineDto) => line?.itemId)
+  @ValidateNested({ each: true })
+  @Type(() => ConcessionLineDto)
+  concessions?: ConcessionLineDto[];
 }
 
 @ApiSchema({ name: 'NewReservation' })

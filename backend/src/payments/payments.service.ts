@@ -37,7 +37,7 @@ export class PaymentsService {
     private readonly events: EventEmitter2,
   ) {}
 
-  /** Record box-office ticket sales */
+  /** Records money taken at the counter, for tickets or snacks. */
   async recordOffline(
     tx: Transaction,
     ctx: TenantContext,
@@ -48,10 +48,7 @@ export class PaymentsService {
       .values({
         organizationId: ctx.orgId,
         livemode: ctx.livemode,
-        reservationId: payment.reservationId,
-        method: payment.method,
-        amount: payment.amount,
-        currency: payment.currency,
+        ...payment,
         status: 'succeeded',
         paidAt: new Date(),
       })
@@ -71,6 +68,7 @@ export class PaymentsService {
         .values({
           organizationId: ctx.orgId,
           livemode: ctx.livemode,
+          intent: 'ticket',
           reservationId: input.reservationId,
           provider: 'paystack',
           method: 'online',
@@ -156,7 +154,7 @@ export class PaymentsService {
       return paid;
     });
 
-    if (!payment) return;
+    if (!payment?.reservationId) return;
 
     const event: PaymentSucceededEvent = {
       ...ctx,
@@ -184,7 +182,7 @@ export class PaymentsService {
         .where(eq(payments.id, input.paymentId))
         .for('update');
 
-      if (payment?.status !== 'succeeded' || !payment.reservationId) {
+      if (payment?.status !== 'succeeded') {
         throw new CodedException(
           HttpStatus.CONFLICT,
           'payment_not_refundable',
@@ -268,7 +266,8 @@ export class PaymentsService {
       return status === 'failed' ? refund : null;
     });
 
-    if (failed) {
+    // Only online payments get here, and those are for reservations.
+    if (failed?.reservationId) {
       const event: RefundFailedEvent = {
         ...ctx,
         refundId: failed.id,
@@ -324,7 +323,7 @@ export class PaymentsService {
 
   async refundFor(
     tx: Transaction,
-    reservation: { id: string; paymentId: string | null },
+    sale: { id: string; paymentId: string | null },
   ): Promise<RefundView | null> {
     const [refund] = await tx
       .select({
@@ -338,9 +337,9 @@ export class PaymentsService {
       })
       .from(refunds)
       .where(
-        reservation.paymentId
-          ? eq(refunds.paymentId, reservation.paymentId)
-          : eq(refunds.reservationId, reservation.id),
+        sale.paymentId
+          ? eq(refunds.paymentId, sale.paymentId)
+          : eq(refunds.reservationId, sale.id),
       )
       .orderBy(desc(refunds.createdAt))
       .limit(1);

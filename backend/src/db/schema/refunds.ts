@@ -27,9 +27,10 @@ export const refunds = pgTable(
     paymentId: uuid('payment_id')
       .notNull()
       .references(() => payments.id, { onDelete: 'cascade' }),
-    reservationId: uuid('reservation_id')
-      .notNull()
-      .references(() => reservations.id, { onDelete: 'cascade' }),
+    /** Null when the payment was for a concession order. */
+    reservationId: uuid('reservation_id').references(() => reservations.id, {
+      onDelete: 'cascade',
+    }),
     amount: integer('amount').notNull(),
     currency: char('currency', { length: 3 }).notNull(),
     status: refundStatusEnum('status').notNull(),

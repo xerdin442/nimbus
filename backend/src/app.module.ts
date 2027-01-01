@@ -25,6 +25,7 @@ import { ScreensModule } from './screens/screens.module';
 import { MoviesModule } from './movies/movies.module';
 import { ShowtimesModule } from './showtimes/showtimes.module';
 import { TicketsModule } from './tickets/tickets.module';
+import { ConcessionsModule } from './concessions/concessions.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { ReportsModule } from './reports/reports.module';
@@ -57,6 +58,7 @@ import { PlatformModule } from './platform/platform.module';
     MoviesModule,
     ShowtimesModule,
     TicketsModule,
+    ConcessionsModule,
     ReservationsModule,
     WebhooksModule,
     ReportsModule,

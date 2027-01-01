@@ -23,7 +23,7 @@ import type {
 } from '@src/db/schema/types';
 import { CodedException } from '@src/common/errors';
 import { Logger } from '@src/common/logger';
-import { randomCode, MINUTE_MS } from '@src/common/util';
+import { MINUTE_MS, ORDER_CODE_LENGTH, randomCode } from '@src/common/util';
 import type {
   CheckoutView,
   InventorySeat,
@@ -31,6 +31,7 @@ import type {
   PaginatedResult,
   PaymentSettlement,
   RefundView,
+  ReservedConcessions,
   ReservationSummary,
   ReservationView,
   TenantContext,
@@ -50,6 +51,7 @@ import { OrgSettingsService } from '@src/organizations/org-settings.service';
 import { ShowtimesService } from '@src/showtimes/showtimes.service';
 import { SeatInventoryService } from '@src/showtimes/seat-inventory.service';
 import { TicketsService } from '@src/tickets/tickets.service';
+import { ConcessionOrdersService } from '@src/concessions/concession-orders.service';
 import { PaymentsService } from '@src/payments/payments.service';
 import {
   BoxOfficeSaleDto,
@@ -68,8 +70,6 @@ import {
   RESERVATION_REFUNDED,
 } from '@src/common/types/constants';
 
-const RESERVATION_CODE_LENGTH = 8;
-
 @Injectable()
 export class ReservationsService {
   private readonly logger = Logger(ReservationsService.name);
@@ -80,6 +80,7 @@ export class ReservationsService {
     private readonly inventory: SeatInventoryService,
     private readonly tickets: TicketsService,
     private readonly payments: PaymentsService,
+    private readonly concessions: ConcessionOrdersService,
     private readonly settings: OrgSettingsService,
     private readonly usage: UsageService,
     private readonly activity: ActivityService,
@@ -121,11 +122,19 @@ export class ReservationsService {
         heldUntil: expiresAt,
       });
       const seats = this.priced(claimed, showtime.prices);
+      const concessions = await this.concessions.addToReservation(
+        tx,
+        ctx,
+        reservation,
+        showtime.locationId,
+        dto.concessions,
+      );
 
       return this.toView(
-        await this.setTotal(tx, reservation, seats),
+        await this.setTotal(tx, reservation, seats, concessions),
         seats,
         [],
+        concessions,
         null,
       );
     });
@@ -172,6 +181,7 @@ export class ReservationsService {
       metadata: {
         orgId: ctx.orgId,
         livemode: ctx.livemode,
+        intent: 'ticket',
         reservationId: reservation.id,
         reservationCode: reservation.code,
       },
@@ -214,9 +224,17 @@ export class ReservationsService {
         status: 'sold',
       });
       const seats = this.priced(claimed, showtime.prices);
-      const priced = await this.setTotal(tx, reservation, seats);
+      const concessions = await this.concessions.addToReservation(
+        tx,
+        ctx,
+        reservation,
+        showtime.locationId,
+        dto.concessions,
+      );
+      const priced = await this.setTotal(tx, reservation, seats, concessions);
 
       const payment = await this.payments.recordOffline(tx, ctx, {
+        intent: 'ticket',
         reservationId: priced.id,
         method: dto.method,
         amount: priced.total,
@@ -244,7 +262,10 @@ export class ReservationsService {
         },
       });
 
-      return { view: this.toView(confirmed, seats, tickets, null), usage };
+      return {
+        view: this.toView(confirmed, seats, tickets, concessions, null),
+        usage,
+      };
     });
 
     if (usage) {
@@ -280,6 +301,7 @@ export class ReservationsService {
         row.reservation,
         this.priced(await this.inventory.forReservation(tx, id), row.prices),
         await this.tickets.forReservation(tx, id),
+        await this.concessions.forReservation(tx, id),
         await this.payments.refundFor(tx, row.reservation),
       );
     });
@@ -308,6 +330,7 @@ export class ReservationsService {
       }
 
       await this.inventory.release(tx, id);
+      await this.concessions.release(tx, [id]);
       await tx
         .update(reservations)
         .set({ status: 'cancelled', cancelledAt: new Date() })
@@ -338,6 +361,7 @@ export class ReservationsService {
 
       if (lapsed) {
         await this.inventory.release(tx, id);
+        await this.concessions.release(tx, [id]);
       }
       return Boolean(lapsed);
     });
@@ -428,6 +452,7 @@ export class ReservationsService {
       if (retry) return false;
 
       await this.inventory.release(tx, id, { sold: true });
+      await this.concessions.release(tx, [id]);
       await tx
         .update(reservations)
         .set({ status: 'refunded', refundedAt: new Date() })
@@ -501,18 +526,25 @@ export class ReservationsService {
 
         // A savepoint: a failed claim rolls back only itself.
         const claimed = await tx
-          .transaction((sp) =>
-            this.inventory.claim(sp, {
+          .transaction(async (sp) => {
+            const seats = await this.inventory.claim(sp, {
               showtimeId: reservation.showtimeId,
               seatIds: reservation.seatIds,
               reservationId: reservation.id,
               status: 'sold',
-            }),
-          )
+            });
+            // While it's pending, its snacks are still set aside.
+            if (reservation.status !== 'pending') {
+              await this.concessions.retake(sp, reservation.id);
+            }
+            return seats;
+          })
           .catch((error: unknown) => {
             if (
               error instanceof CodedException &&
-              error.code === 'seats_unavailable'
+              ['seats_unavailable', 'concessions_unavailable'].includes(
+                error.code,
+              )
             ) {
               return null;
             }
@@ -656,6 +688,10 @@ export class ReservationsService {
       for (const { id } of cancelled) {
         await this.inventory.release(tx, id);
       }
+      await this.concessions.release(
+        tx,
+        cancelled.map(({ id }) => id),
+      );
 
       const paid = await tx
         .select({ id: reservations.id })
@@ -708,7 +744,7 @@ export class ReservationsService {
       .values({
         organizationId: ctx.orgId,
         livemode: ctx.livemode,
-        code: randomCode(RESERVATION_CODE_LENGTH),
+        code: randomCode(ORDER_CODE_LENGTH),
         total: 0,
         currency: org.currency,
         ...values,
@@ -721,10 +757,16 @@ export class ReservationsService {
     tx: Transaction,
     reservation: Reservation,
     seats: { price: number }[],
+    concessions: ReservedConcessions | null,
   ): Promise<Reservation> {
     const [updated] = await tx
       .update(reservations)
-      .set({ total: seats.reduce((sum, seat) => sum + seat.price, 0) })
+      .set({
+        total: seats.reduce(
+          (sum, seat) => sum + seat.price,
+          concessions?.total ?? 0,
+        ),
+      })
       .where(eq(reservations.id, reservation.id))
       .returning();
     return updated;
@@ -769,12 +811,13 @@ export class ReservationsService {
     reservation: Reservation,
     seats: (InventorySeat & { price: number })[],
     tickets: TicketView[],
+    concessions: ReservedConcessions | null,
     refund: RefundView | null,
   ): ReservationView {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { organizationId, createdByUserId, seatIds, paymentId, ...rest } =
       reservation;
-    return { ...rest, seats, tickets, refund };
+    return { ...rest, seats, tickets, concessions, refund };
   }
 
   private priced(seats: InventorySeat[], prices: SeatPrices) {

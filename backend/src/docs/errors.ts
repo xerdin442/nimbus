@@ -44,6 +44,13 @@ export const API_ERRORS = {
     message: 'One or more seats are no longer available',
     details: { seatIds: ['c1a7f0de-5b0b-4f0e-9d55-0f6c2d1b7a11'] },
   },
+  concessions_unavailable: {
+    status: HttpStatus.CONFLICT,
+    meaning:
+      'At least one snack has run out or isn’t on this location’s menu, so nothing was held. `details.itemIds` lists them.',
+    message: 'One or more snacks are no longer available',
+    details: { itemIds: ['d4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08'] },
+  },
   showtime_not_bookable: {
     status: HttpStatus.CONFLICT,
     meaning: 'The showtime has started or was cancelled.',

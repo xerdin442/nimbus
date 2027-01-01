@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import {
+  concessionCategoryEnum,
   refundReasonEnum,
   refundStatusEnum,
   reservationChannelEnum,
@@ -19,6 +20,8 @@ export const SAMPLE_IDS = {
   reservation: '3e8b1d5f-6a9c-4d2e-8f70-5b7c9d1e3f05',
   ticket: 'e4c2a096-8f7d-4b5c-a3e1-9f0d2b4c6e06',
   refund: 'a6f8d2c4-1e3b-4f5a-b7c9-0d2e4f6a8b07',
+  concessionItem: 'd4b6c8e0-2f1a-4c3d-9e5f-7a8b9c0d1e08',
+  concessionOrder: 'f5c7d9e1-3a2b-4d4e-8f60-8b9c0d1e2f09',
 } as const;
 
 const STARTS_AT = '2027-01-15T18:30:00.000Z';
@@ -328,6 +331,91 @@ export class TicketModel {
   qrToken: string;
 }
 
+@ApiSchema({ name: 'ConcessionItem' })
+export class ConcessionItemModel {
+  @ApiProperty(uuid(SAMPLE_IDS.concessionItem))
+  id: string;
+
+  @ApiProperty({ example: 'Large popcorn' })
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Salted or sweet' })
+  description: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    example:
+      'https://res.cloudinary.com/nimbus/image/upload/c_limit,f_auto,w_800/large-popcorn',
+    description: 'At most 800 pixels wide.',
+  })
+  imageUrl: string | null;
+
+  @ApiProperty({
+    enum: concessionCategoryEnum.enumValues,
+    example: 'popcorn',
+  })
+  category: string;
+
+  @ApiProperty({ type: 'integer', example: 300000, description: MINOR_UNITS })
+  price: number;
+
+  @ApiProperty({ enum: SUPPORTED_CURRENCIES, example: 'NGN' })
+  currency: string;
+
+  @ApiProperty({ example: true, description: 'False when it’s sold out.' })
+  available: boolean;
+}
+
+@ApiSchema({ name: 'ReservedConcession' })
+export class ReservedConcessionModel {
+  @ApiProperty({
+    ...uuid(
+      SAMPLE_IDS.concessionItem,
+      'Null if it was since removed from the menu.',
+    ),
+    nullable: true,
+  })
+  itemId: string | null;
+
+  @ApiProperty({ example: 'Large popcorn' })
+  name: string;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 300000,
+    description: `For one, when it was reserved. ${MINOR_UNITS}`,
+  })
+  price: number;
+
+  @ApiProperty({ type: 'integer', example: 2 })
+  quantity: number;
+}
+
+@ApiSchema({ name: 'ReservedConcessions' })
+export class ReservedConcessionsModel {
+  @ApiProperty(uuid(SAMPLE_IDS.concessionOrder))
+  id: string;
+
+  @ApiProperty({ type: [ReservedConcessionModel] })
+  items: ReservedConcessionModel[];
+
+  @ApiProperty({
+    type: 'integer',
+    example: 600000,
+    description: 'Already part of the reservation’s total.',
+  })
+  total: number;
+
+  @ApiProperty({
+    ...moment('2027-01-15T18:10:00.000Z', 'When staff handed them over.'),
+    nullable: true,
+    example: null,
+  })
+  collectedAt: string | null;
+}
+
 @ApiSchema({ name: 'Refund' })
 export class RefundModel {
   @ApiProperty(uuid(SAMPLE_IDS.refund))
@@ -450,6 +538,14 @@ export class ReservationModel {
     description: 'One per seat, once it’s paid for.',
   })
   tickets: TicketModel[];
+
+  @ApiProperty({
+    type: ReservedConcessionsModel,
+    nullable: true,
+    example: null,
+    description: 'The snacks, collected at the counter with the code.',
+  })
+  concessions: ReservedConcessionsModel | null;
 
   @ApiProperty({ type: RefundModel, nullable: true, example: null })
   refund: RefundModel | null;
@@ -588,6 +684,13 @@ class WebhookReservationModel {
     description: 'Empty if it was never paid for.',
   })
   tickets: WebhookTicketModel[];
+
+  @ApiProperty({
+    type: ReservedConcessionsModel,
+    nullable: true,
+    description: 'Null when no snacks were added.',
+  })
+  concessions: ReservedConcessionsModel | null;
 }
 
 @ApiSchema({ name: 'ReservationEventData' })
