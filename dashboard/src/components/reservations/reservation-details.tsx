@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { ReservationSnacks } from '@/components/concessions/reservation-snacks';
 import { Poster } from '@/components/movies/poster';
 import { SEAT_NAMES } from '@/components/screens/seat-canvas';
 import { SEAT_FILL, SeatMap } from '@/components/screens/seat-map';
@@ -17,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useLocation } from '@/hooks/use-locations';
+import { menuKey } from '@/hooks/use-concessions';
 import { reservationsKey, useReservation } from '@/hooks/use-reservations';
 import { useSession } from '@/hooks/use-session';
 import {
@@ -63,12 +65,19 @@ const REFUND_PROGRESS: Record<Refund['status'], string> = {
     'The refund didn’t go through, so the money is still in your Paystack balance. Try it again.',
 };
 
-function RefundButton({ reservation }: { reservation: Reservation }) {
+function RefundButton({
+  reservation,
+  locationId,
+}: {
+  reservation: Reservation;
+  locationId: string;
+}) {
   const mode = useModeStore((state) => state.mode);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
-  const { id, total, currency, channel, refund, showtimeId } = reservation;
+  const { id, total, currency, channel, refund, showtimeId, concessions } =
+    reservation;
   const money = formatMoney(total, currency);
 
   const send = useMutation({
@@ -82,6 +91,7 @@ function RefundButton({ reservation }: { reservation: Reservation }) {
           reservationsKey(mode),
           showtimesKey(mode),
           showtimeSeatsKey(mode, showtimeId),
+          menuKey(mode, locationId),
         ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },
@@ -111,6 +121,12 @@ function RefundButton({ reservation }: { reservation: Reservation }) {
       }}
       onConfirm={() => send.mutate()}
     >
+      {concessions?.collectedAt && (
+        <p className="rounded-lg bg-secondary px-4 py-3">
+          They’ve already collected their snacks. The refund still includes the{' '}
+          {formatMoney(concessions.total, currency)} paid for them.
+        </p>
+      )}
       <Field label="Reason" hint="Optional. Only your team sees it.">
         <Textarea
           rows={2}
@@ -376,7 +392,7 @@ function Details(props: Props) {
             <PrintTickets {...props} />
           )}
           {canManage(session.organization) && canRefund(reservation) && (
-            <RefundButton reservation={reservation} />
+            <RefundButton reservation={reservation} locationId={location.id} />
           )}
           {customerEmail && (
             <TextLink
@@ -388,6 +404,11 @@ function Details(props: Props) {
         </div>
       </div>
       {reservation.tickets.length > 0 && <SeatTickets {...props} />}
+      <ReservationSnacks
+        reservation={reservation}
+        timeZone={location.timezone}
+        isCancelled={showtime.status === 'cancelled'}
+      />
       {reservation.seats.length > 0 && showtime.status === 'published' && (
         <TheirSeats reservation={reservation} showtime={showtime} />
       )}

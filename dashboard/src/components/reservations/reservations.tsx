@@ -263,9 +263,11 @@ export function Reservations() {
         </section>
       ) : reservations ? (
         <p role="status" className="max-w-[56ch] text-lg text-muted-foreground">
-          {isFiltered
-            ? 'No reservations match.'
-            : `No reservations in ${mode} mode yet. They appear here as soon as someone books.`}
+          {found?.code
+            ? 'No reservations match. Snacks sold without a ticket are at the box office, under “Snacks only”.'
+            : isFiltered
+              ? 'No reservations match.'
+              : `No reservations in ${mode} mode yet. They appear here as soon as someone books.`}
         </p>
       ) : list.error ? (
         <LoadError
