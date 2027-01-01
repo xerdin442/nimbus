@@ -7,6 +7,7 @@ import {
   House,
   type LucideIcon,
   MapPin,
+  Popcorn,
   ScanLine,
   Settings,
   Ticket,
@@ -60,6 +61,7 @@ const GROUPS: { label?: string; items: NavItem[] }[] = [
         icon: Armchair,
         motion: 'rock',
       },
+      { label: 'Menu', href: '/menu', icon: Popcorn, motion: 'hop' },
     ],
   },
   {
