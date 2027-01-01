@@ -10,6 +10,7 @@ describe('Concessions (e2e)', () => {
   const {
     ctx,
     paystack,
+    cloudinary,
     dash,
     api,
     signup,
@@ -198,6 +199,7 @@ describe('Concessions (e2e)', () => {
           id: cinema.test.popcorn,
           name: 'Popcorn',
           description: null,
+          imageUrl: null,
           category: 'popcorn',
           price: POPCORN,
           currency: 'NGN',
@@ -232,6 +234,81 @@ describe('Concessions (e2e)', () => {
       await dash('patch', `${item}/stock`, other, 'live')
         .send({ isSoldOut: true })
         .expect(403);
+    });
+
+    it('gives items an image, and deletes the ones it replaces', async () => {
+      const item = `/concessions/items/${cinema.test.popcorn}`;
+      const upload = (session = cinema.owner, contentType = 'image/png') =>
+        dash('post', `${item}/image`, session, 'test').attach(
+          'file',
+          Buffer.from('89504e470d0a1a0a', 'hex'),
+          { filename: 'popcorn.png', contentType },
+        );
+      const staff = await joinAs(cinema.owner, `staff${seq()}@example.com`, {
+        locationIds: [cinema.locationId],
+      });
+      await upload(staff).expect(403);
+      await upload(cinema.owner, 'text/plain').expect(400);
+      await dash('post', `${item}/image`, cinema.owner, 'live').expect(404);
+      const ours = () =>
+        cloudinary.uploads.filter(
+          ({ folder }) =>
+            folder === `nimbus/orgs/${cinema.owner.orgId}/concessions`,
+        );
+      expect(ours()).toEqual([]);
+
+      await upload().expect(200);
+      const replaced = await upload().expect(200);
+      const [first, second] = ours();
+      expect(replaced.body.data.imageUrl).toContain(second.publicId);
+      expect(replaced.body.data).not.toHaveProperty('imagePublicId');
+      expect(cloudinary.deleted).toContain(first.publicId);
+      expect(cloudinary.deleted).not.toContain(second.publicId);
+
+      const menu = await api(
+        'get',
+        `/locations/${cinema.locationId}/concessions`,
+        cinema.pk,
+      ).expect(200);
+      expect(menu.body.data[0].imageUrl).toBe(replaced.body.data.imageUrl);
+
+      const removed = await dash(
+        'delete',
+        `${item}/image`,
+        cinema.owner,
+        'test',
+      ).expect(200);
+      expect(removed.body.data.imageUrl).toBeNull();
+      expect(cloudinary.deleted).toContain(second.publicId);
+
+      const extra = (
+        await dash('post', '/concessions/items', cinema.owner, 'test')
+          .send({
+            locationId: cinema.locationId,
+            name: 'Nachos',
+            category: 'snacks',
+            price: 1,
+          })
+          .expect(201)
+      ).body.data.id as string;
+      await dash(
+        'post',
+        `/concessions/items/${extra}/image`,
+        cinema.owner,
+        'test',
+      )
+        .attach('file', Buffer.from('x'), {
+          filename: 'n.webp',
+          contentType: 'image/webp',
+        })
+        .expect(200);
+      await dash(
+        'delete',
+        `/concessions/items/${extra}`,
+        cinema.owner,
+        'test',
+      ).expect(204);
+      expect(cloudinary.deleted).toContain(ours()[2].publicId);
     });
 
     it('refuses a stock count based on an old one', async () => {
