@@ -17,6 +17,10 @@ const MESSAGES: Record<string, string> = {
     'Someone has already booked, so this can only be cancelled.',
   showtime_not_bookable: 'This showing isn’t on sale any more.',
   seats_unavailable: 'Someone else just took one of those seats.',
+  concessions_unavailable:
+    'Some of those snacks have just run out. Check what’s left, then try again.',
+  order_already_collected: 'Someone has already handed these over.',
+  order_not_refundable: 'This sale is already refunded.',
   org_not_verified:
     'Live sales open once your live Paystack key and email provider are connected.',
   subscription_inactive: 'Live sales need an active subscription.',

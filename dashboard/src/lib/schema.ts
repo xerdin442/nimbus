@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { CURRENCIES, WEBHOOK_EVENTS } from './types';
+import { parseStock } from './concessions';
+import { parsePrice } from './money';
+import { CONCESSION_CATEGORIES, CURRENCIES, WEBHOOK_EVENTS } from './types';
 
 const email = z.email('Enter a valid email address');
 const personName = z.string().trim().min(1, 'Enter your name').max(100);
@@ -75,6 +77,22 @@ export const locationSchema = z.object({
   phone: z.string().trim().max(30, 'Use at most 30 characters'),
 });
 export type LocationForm = z.infer<typeof locationSchema>;
+
+export const menuItemSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a name').max(100),
+  description: z.string().trim().max(300, 'Use at most 300 characters'),
+  category: z.enum(CONCESSION_CATEGORIES),
+  price: z
+    .string()
+    .refine((text) => parsePrice(text) !== null, 'Enter a price, such as 2500'),
+  stockCount: z
+    .string()
+    .refine(
+      (text) => !text.trim() || parseStock(text) !== null,
+      'Enter a whole number, or leave it empty',
+    ),
+});
+export type MenuItemForm = z.infer<typeof menuItemSchema>;
 
 export const screenSchema = z.object({
   name: z.string().trim().min(1, 'Enter a name').max(100),
