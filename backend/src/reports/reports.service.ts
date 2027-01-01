@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { and, asc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import { DbService } from '@src/db/db.service';
 import {
+  concessionOrders,
   locations,
   movies,
   organizations,
@@ -13,6 +14,7 @@ import {
 } from '@src/db/schema';
 import { CodedException } from '@src/common/errors';
 import type {
+  ConcessionFigures,
   LoadedReport,
   MembershipContext,
   PaginatedResult,
@@ -63,6 +65,23 @@ const localTime = (instant: Date, timezone: string): string =>
 const occupancy = (sold: number, capacity: number): number =>
   capacity > 0 ? Math.round((sold / capacity) * 1000) / 10 : 0;
 
+const noConcessions = (): ConcessionFigures => ({
+  orders: 0,
+  revenue: 0,
+  refunds: 0,
+  netRevenue: 0,
+});
+
+const addConcessions = (to: ConcessionFigures, from: ConcessionFigures) => {
+  to.orders += from.orders;
+  to.revenue += from.revenue;
+  to.refunds += from.refunds;
+  to.netRevenue += from.netRevenue;
+};
+
+/** The snacks in a reservation's payment or refund. The rest is tickets. */
+const snacksPart = sql<number>`coalesce(sum(${concessionOrders.total}), 0)::int`;
+
 const emptyTotals = (currency: string): ReportTotals => ({
   reservations: 0,
   ticketsSold: 0,
@@ -72,6 +91,7 @@ const emptyTotals = (currency: string): ReportTotals => ({
   seatsSold: 0,
   capacity: 0,
   occupancyPct: 0,
+  concessions: noConcessions(),
   currency,
 });
 
@@ -146,9 +166,10 @@ export class ReportsService {
         'Occupancy %',
         'Reservations',
         'Tickets sold',
-        'Revenue',
-        'Refunds',
-        'Net revenue',
+        'Ticket revenue',
+        'Ticket refunds',
+        'Net ticket revenue',
+        'Net concession revenue',
         'Currency',
       ]
         .map(cell)
@@ -171,12 +192,23 @@ export class ReportsService {
           cell(money(row.revenue)),
           cell(money(row.refunds)),
           cell(money(row.netRevenue)),
+          cell(money(row.concessions.netRevenue)),
           cell(report.totals.currency),
         ].join(','),
       );
     }
 
     const totals = report.totals;
+    if (report.counterSales.revenue) {
+      lines.push(
+        [
+          cell('Snacks-only sales'),
+          ...Array.from({ length: 12 }, () => cell('')),
+          cell(money(report.counterSales.netRevenue)),
+          cell(totals.currency),
+        ].join(','),
+      );
+    }
     lines.push(
       [
         cell('Total'),
@@ -192,6 +224,7 @@ export class ReportsService {
         cell(money(totals.revenue)),
         cell(money(totals.refunds)),
         cell(money(totals.netRevenue)),
+        cell(money(totals.concessions.netRevenue)),
         cell(totals.currency),
       ].join(','),
     );
@@ -278,8 +311,13 @@ export class ReportsService {
                 showtimeId: reservations.showtimeId,
                 reservations: sql<number>`count(*)::int`,
                 tickets: sql<number>`coalesce(sum(cardinality(${reservations.seatIds})), 0)::int`,
+                orders: sql<number>`count(${concessionOrders.id})::int`,
               })
               .from(reservations)
+              .leftJoin(
+                concessionOrders,
+                eq(concessionOrders.reservationId, reservations.id),
+              )
               .where(
                 and(
                   eq(reservations.status, 'confirmed'),
@@ -292,11 +330,16 @@ export class ReportsService {
               .select({
                 showtimeId: reservations.showtimeId,
                 paid: sql<number>`coalesce(sum(${payments.amount}), 0)::int`,
+                snacks: snacksPart,
               })
               .from(payments)
               .innerJoin(
                 reservations,
                 eq(reservations.id, payments.reservationId),
+              )
+              .leftJoin(
+                concessionOrders,
+                eq(concessionOrders.reservationId, reservations.id),
               )
               .where(
                 and(
@@ -309,11 +352,16 @@ export class ReportsService {
               .select({
                 showtimeId: reservations.showtimeId,
                 refunded: sql<number>`coalesce(sum(${refunds.amount}), 0)::int`,
+                snacks: snacksPart,
               })
               .from(refunds)
               .innerJoin(
                 reservations,
                 eq(reservations.id, refunds.reservationId),
+              )
+              .leftJoin(
+                concessionOrders,
+                eq(concessionOrders.reservationId, reservations.id),
               )
               .where(
                 and(
@@ -327,16 +375,21 @@ export class ReportsService {
 
       const sales = new Map(salesRows.map((row) => [row.showtimeId, row]));
       const paidByShowtime = new Map(
-        paymentRows.map((row) => [row.showtimeId, row.paid]),
+        paymentRows.map((row) => [row.showtimeId, row]),
       );
       const refundedByShowtime = new Map(
-        refundRows.map((row) => [row.showtimeId, row.refunded]),
+        refundRows.map((row) => [row.showtimeId, row]),
       );
 
       const rows: ShowtimeReport[] = showtimeRows.map((row) => {
         const sale = sales.get(row.id);
-        const revenue = paidByShowtime.get(row.id) ?? 0;
-        const refunded = refundedByShowtime.get(row.id) ?? 0;
+        const payment = paidByShowtime.get(row.id) ?? { paid: 0, snacks: 0 };
+        const refund = refundedByShowtime.get(row.id) ?? {
+          refunded: 0,
+          snacks: 0,
+        };
+        const revenue = payment.paid - payment.snacks;
+        const refunded = refund.refunded - refund.snacks;
         return {
           showtimeId: row.id,
           startsAt: row.startsAt,
@@ -353,26 +406,78 @@ export class ReportsService {
           revenue,
           refunds: refunded,
           netRevenue: revenue - refunded,
+          concessions: {
+            orders: sale?.orders ?? 0,
+            revenue: payment.snacks,
+            refunds: refund.snacks,
+            netRevenue: payment.snacks - refund.snacks,
+          },
         };
       });
+
+      const counterDate = sql<string>`to_char(${concessionOrders.createdAt} AT TIME ZONE ${location.timezone}, 'YYYY-MM-DD')`;
+      const counterRows = await tx
+        .select({
+          date: counterDate,
+          orders: sql<number>`(count(*) filter (where ${concessionOrders.refundedAt} is null))::int`,
+          revenue: snacksPart,
+          refunds: sql<number>`coalesce(sum(${concessionOrders.total}) filter (where ${concessionOrders.refundedAt} is not null), 0)::int`,
+        })
+        .from(concessionOrders)
+        .where(
+          and(
+            isNull(concessionOrders.reservationId),
+            eq(concessionOrders.locationId, location.id),
+            gte(concessionOrders.createdAt, rangeStart),
+            lt(concessionOrders.createdAt, rangeEnd),
+          ),
+        )
+        .groupBy(sql`1`);
+      const counterDays = counterRows.map(({ date, ...figures }) => ({
+        date,
+        ...figures,
+        netRevenue: figures.revenue - figures.refunds,
+      }));
+      const counterSales = noConcessions();
+      counterDays.forEach((day) => addConcessions(counterSales, day));
 
       return {
         location,
         range: { startDate: query.startDate, endDate: query.endDate },
         rows,
-        ...this.aggregate(rows, currency, location.timezone),
+        counterSales,
+        ...this.aggregate(rows, counterDays, currency, location.timezone),
       };
     });
   }
 
   private aggregate(
     rows: ShowtimeReport[],
+    counterDays: (ConcessionFigures & { date: string })[],
     currency: string,
     timezone: string,
   ): Pick<LoadedReport, 'totals' | 'byDay' | 'topMovies'> {
     const totals = emptyTotals(currency);
     const days = new Map<string, ReportDay>();
     const moviesById = new Map<string, TopMovieReport>();
+    const dayOf = (date: string): ReportDay => {
+      const day = days.get(date) ?? {
+        date,
+        reservations: 0,
+        ticketsSold: 0,
+        revenue: 0,
+        refunds: 0,
+        netRevenue: 0,
+        concessions: noConcessions(),
+      };
+      days.set(date, day);
+      return day;
+    };
+
+    for (const { date, ...figures } of counterDays) {
+      addConcessions(totals.concessions, figures);
+      addConcessions(dayOf(date).concessions, figures);
+    }
 
     for (const row of rows) {
       totals.reservations += row.reservations;
@@ -386,21 +491,15 @@ export class ReportsService {
         totals.capacity += row.capacity;
       }
 
-      const date = localDate(row.startsAt, timezone);
-      const day = days.get(date) ?? {
-        date,
-        reservations: 0,
-        ticketsSold: 0,
-        revenue: 0,
-        refunds: 0,
-        netRevenue: 0,
-      };
+      addConcessions(totals.concessions, row.concessions);
+
+      const day = dayOf(localDate(row.startsAt, timezone));
+      addConcessions(day.concessions, row.concessions);
       day.reservations += row.reservations;
       day.ticketsSold += row.ticketsSold;
       day.revenue += row.revenue;
       day.refunds += row.refunds;
       day.netRevenue += row.netRevenue;
-      days.set(date, day);
 
       const movie = moviesById.get(row.movieId) ?? {
         movieId: row.movieId,
