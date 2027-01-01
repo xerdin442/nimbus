@@ -47,6 +47,7 @@ const reservation: ReservationEmailInput = {
     ticket(8, 'standard', 600_000),
     ticket(9, 'vip', 1_200_000),
   ],
+  snacks: [],
   total: 2_400_000,
   currency: 'NGN',
 };
@@ -76,6 +77,22 @@ describe('reservation emails', () => {
       expect(content).toContain('1 VIP seat');
       expect(content).toContain('₦24,000');
     }
+  });
+
+  it('lists snacks apart from the seats, in the same total', () => {
+    const { html, text } = confirmationEmail({
+      ...reservation,
+      snacks: [{ name: 'Large popcorn', price: 300_000, quantity: 2 }],
+      total: 3_000_000,
+    });
+    for (const content of [html, text]) {
+      expect(content).toContain('Snacks');
+      expect(content).toContain('2 × Large popcorn');
+      expect(content).toContain('₦6,000');
+      expect(content).toContain('2 Standard seats');
+      expect(content).toContain('₦30,000');
+    }
+    expect(confirmationEmail(reservation).html).not.toContain('Snacks');
   });
 
   it('leaves seat prices out when they changed after the sale', () => {

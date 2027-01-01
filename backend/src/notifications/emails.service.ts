@@ -40,6 +40,8 @@ import type {
 } from '@src/common/types';
 import type { Reservation } from '@src/db/schema/types';
 import {
+  concessionOrderItems,
+  concessionOrders,
   emailDeliveries,
   locations,
   mailConfigs,
@@ -615,6 +617,20 @@ export class EmailsService {
         .where(eq(tickets.reservationId, reservationId))
         .orderBy(asc(seats.gridRow), asc(seats.gridColumn));
 
+      const snacks = await tx
+        .select({
+          name: concessionOrderItems.name,
+          price: concessionOrderItems.price,
+          quantity: concessionOrderItems.quantity,
+        })
+        .from(concessionOrderItems)
+        .innerJoin(
+          concessionOrders,
+          eq(concessionOrders.id, concessionOrderItems.orderId),
+        )
+        .where(eq(concessionOrders.reservationId, reservationId))
+        .orderBy(asc(concessionOrderItems.name));
+
       let refund: ReservationEmailInput['refund'] = null;
       if (row.reservation.paymentId) {
         const [recorded] = await tx
@@ -653,6 +669,7 @@ export class EmailsService {
             qrUrl: ticketQrUrl(qrToken),
           };
         }),
+        snacks,
         total: row.reservation.total,
         currency: row.reservation.currency,
         refund,

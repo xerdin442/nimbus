@@ -19,6 +19,13 @@ export interface EmailTicket extends Seat {
   qrUrl: string;
 }
 
+/** `price` is for one. */
+export interface EmailSnack {
+  name: string;
+  price: number;
+  quantity: number;
+}
+
 export interface ReservationEmailInput {
   orgName: string;
   code: string;
@@ -33,6 +40,7 @@ export interface ReservationEmailInput {
   confirmedAt: Date | null;
   seats: Seat[];
   tickets: EmailTicket[];
+  snacks: EmailSnack[];
   total: number;
   currency: string;
   refund?: { amount: number; currency: string; reason: RefundReason } | null;
@@ -40,6 +48,9 @@ export interface ReservationEmailInput {
 }
 
 const QR_SIZE = 144;
+
+const SNACKS_NOTE =
+  'Give your reservation code at the counter to collect them.';
 
 const SEAT_NAMES: Record<SeatType, string> = {
   standard: 'Standard',
@@ -66,9 +77,22 @@ const refundIntro = (reason: RefundReason): string =>
       'you were charged twice, so we’ve refunded the extra payment.',
   })[reason];
 
+const snacksTotal = (snacks: EmailSnack[]) =>
+  snacks.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+
+const snackLines = ({
+  snacks,
+  currency,
+}: ReservationEmailInput): [string, string][] =>
+  snacks.map(({ name, price, quantity }) => [
+    `${quantity} × ${name}`,
+    formatMoney(price * quantity, currency),
+  ]);
+
 /** Prices can change after a sale. Lines that don't add up to what was paid are left out. */
-const seatPricesOf = ({ tickets, total }: ReservationEmailInput) =>
-  tickets.reduce((sum, { price }) => sum + price, 0) === total;
+const seatPricesOf = ({ tickets, snacks, total }: ReservationEmailInput) =>
+  tickets.reduce((sum, { price }) => sum + price, 0) + snacksTotal(snacks) ===
+  total;
 
 const seatLines = (input: ReservationEmailInput): [string, string][] => {
   if (!seatPricesOf(input)) return [];
@@ -153,6 +177,7 @@ export const confirmationEmail = (
     ['Reservation', input.code],
   ];
   const total = formatMoney(input.total, currency);
+  const snacks = snackLines(input);
 
   return {
     subject: `${input.orgName}: Your tickets for ${input.movieTitle}`,
@@ -199,6 +224,15 @@ export const confirmationEmail = (
               </Column>
             </Row>
           ))}
+          {snacks.length > 0 && (
+            <>
+              <Block style={heading(24)}>Snacks</Block>
+              <Block style={{ paddingTop: 8, paddingBottom: 12, fontSize: 15 }}>
+                {SNACKS_NOTE}
+              </Block>
+              <Lines lines={snacks} />
+            </>
+          )}
           <Lines lines={lines} total={total} />
         </Receipt>
       </CinemaEmail>,
@@ -214,6 +248,9 @@ export const confirmationEmail = (
             `Seat ${seatLabel(ticket)} (${describe(ticket)}), ticket ${ticket.code}`,
         )
         .join('\n'),
+      ...(snacks.length
+        ? [`Snacks\n${SNACKS_NOTE}\n${linesText(snacks)}`]
+        : []),
       `${linesText(lines)}\nTotal: ${total}`,
     ]),
   };

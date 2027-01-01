@@ -1,5 +1,7 @@
-import { eq, inArray } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import {
+  concessionOrderItems,
+  concessionOrders,
   movies,
   reservations,
   screens,
@@ -79,6 +81,27 @@ const reservationPayload = async (
     .innerJoin(seats, eq(seats.id, showtimeSeats.seatId))
     .where(eq(tickets.reservationId, reservationId));
 
+  const [order] = await tx
+    .select({
+      id: concessionOrders.id,
+      total: concessionOrders.total,
+      collectedAt: concessionOrders.collectedAt,
+    })
+    .from(concessionOrders)
+    .where(eq(concessionOrders.reservationId, reservationId));
+  const orderItems = order
+    ? await tx
+        .select({
+          itemId: concessionOrderItems.itemId,
+          name: concessionOrderItems.name,
+          price: concessionOrderItems.price,
+          quantity: concessionOrderItems.quantity,
+        })
+        .from(concessionOrderItems)
+        .where(eq(concessionOrderItems.orderId, order.id))
+        .orderBy(asc(concessionOrderItems.name))
+    : [];
+
   return build(event, livemode, {
     reservation: {
       id: row.reservation.id,
@@ -100,6 +123,7 @@ const reservationPayload = async (
         code,
         seat: { rowLabel, number },
       })),
+      concessions: order ? { ...order, items: orderItems } : null,
     },
   });
 };
