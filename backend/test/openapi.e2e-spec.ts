@@ -37,6 +37,7 @@ describe('OpenAPI document (e2e)', () => {
   let pk: string;
   let sk: string;
   let locationId: string;
+  let snackId: string;
   let showtimeId: string;
   let seatIds: string[];
 
@@ -76,13 +77,17 @@ describe('OpenAPI document (e2e)', () => {
     return res.body.data;
   };
 
-  const reserve = async (seats: string[], idempotencyKey?: string) => {
+  const reserve = async (
+    seats: string[],
+    idempotencyKey?: string,
+    concessions?: { itemId: string; quantity: number }[],
+  ) => {
     const req = api('post', '/reservations', sk);
     if (idempotencyKey) req.set('idempotency-key', idempotencyKey);
     return documented(
       'post',
       '/reservations',
-      await req.send({ showtimeId, seatIds: seats, customer }),
+      await req.send({ showtimeId, seatIds: seats, customer, concessions }),
     );
   };
 
@@ -101,6 +106,12 @@ describe('OpenAPI document (e2e)', () => {
         .id as string;
 
     locationId = await create('/locations', location('Lekki'));
+    snackId = await create('/concessions/items', {
+      locationId,
+      name: 'Popcorn',
+      category: 'popcorn',
+      price: 200000,
+    });
     const screenId = await create(`/locations/${locationId}/screens`, {
       name: 'Screen 1',
     });
@@ -160,6 +171,12 @@ describe('OpenAPI document (e2e)', () => {
       ),
     ).toHaveLength(1);
 
+    const menu = await read(
+      '/locations/{locationId}/concessions',
+      `/locations/${locationId}/concessions`,
+    );
+    expect(menu).toHaveLength(1);
+
     const map = await read(
       '/showtimes/{id}/seats',
       `/showtimes/${showtimeId}/seats`,
@@ -169,7 +186,10 @@ describe('OpenAPI document (e2e)', () => {
   });
 
   it('fits a booking from hold to refund, and its webhooks', async () => {
-    const held = await reserve([seatIds[0]]);
+    const held = await reserve([seatIds[0]], undefined, [
+      { itemId: snackId, quantity: 2 },
+    ]);
+    expect(held.concessions.items).toHaveLength(1);
     const { reference }: { reference: string } = documented(
       'post',
       '/reservations/{id}/checkout',

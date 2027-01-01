@@ -79,6 +79,7 @@ describe('Sample cinema (e2e)', () => {
     ).expect(200);
     expect(res.body.data.byDay).toHaveLength(HISTORY_DAYS + 1);
     expect(res.body.data.totals.revenue).toBeGreaterThan(0);
+    expect(res.body.data.totals.concessions.netRevenue).toBeGreaterThan(0);
   });
 
   it(
