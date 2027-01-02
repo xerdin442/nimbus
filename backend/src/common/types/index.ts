@@ -463,6 +463,9 @@ export interface PaystackInitializeData {
   reference: string;
 }
 
+/** The events a webhook can ask for, grouped by kind. */
+export type PaystackEventCatalog = Record<string, { event_name: string }[]>;
+
 export interface PaystackWebhookEndpoint {
   webhook_url_code: string;
   webhook_url: string;

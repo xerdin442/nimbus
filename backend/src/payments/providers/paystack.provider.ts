@@ -13,21 +13,13 @@ import {
   CheckoutView,
   PAYSTACK_API_URL,
   PaystackEnvelope,
+  PaystackEventCatalog,
   PaystackInitializeData,
   PaystackWebhookEndpoint,
 } from '@src/common/types';
 
-const WEBHOOK_ENDPOINTS_PATH = '/integration/webhooks/endpoints';
-
-/** What an endpoint on the cinema's Paystack account sends to Nimbus. */
-const PAYSTACK_WEBHOOK_EVENTS = [
-  'charge.success',
-  'refund.pending',
-  'refund.processing',
-  'refund.needs-attention',
-  'refund.processed',
-  'refund.failed',
-];
+const WEBHOOKS_PATH = '/integration/webhooks';
+const WEBHOOK_ENDPOINTS_PATH = `${WEBHOOKS_PATH}/endpoints`;
 
 export const toRefundStatus = (status: string): RefundStatus => {
   switch (status) {
@@ -36,6 +28,7 @@ export const toRefundStatus = (status: string): RefundStatus => {
     case 'failed':
       return status;
     case 'needs-attention':
+    case 'needs_attention':
       return 'needs_attention';
     default:
       return 'pending';
@@ -111,19 +104,20 @@ export class PaystackProvider implements PaymentProvider {
   }
 
   async registerWebhook(secretKey: string, url: string): Promise<string> {
+    const events = await this.webhookEvents(secretKey);
     const existing = await this.findWebhook(secretKey, url);
     const endpoint = existing
       ? await this.request<PaystackWebhookEndpoint>(
           secretKey,
           'PATCH',
           `${WEBHOOK_ENDPOINTS_PATH}/${existing}`,
-          { events: PAYSTACK_WEBHOOK_EVENTS, enabled: true },
+          { events, enabled: true },
         )
       : await this.request<PaystackWebhookEndpoint>(
           secretKey,
           'POST',
           WEBHOOK_ENDPOINTS_PATH,
-          { name: 'Nimbus', url, events: PAYSTACK_WEBHOOK_EVENTS },
+          { name: 'Nimbus', url, events },
         );
     return endpoint.webhook_url_code;
   }
@@ -145,6 +139,20 @@ export class PaystackProvider implements PaymentProvider {
     const expected = createHmac('sha512', secretKey).update(rawBody).digest();
     const given = Buffer.from(signature, 'hex');
     return given.length === expected.length && timingSafeEqual(given, expected);
+  }
+
+  /** Paystack refuses a webhook that names any event missing from its catalog. */
+  private async webhookEvents(secretKey: string): Promise<string[]> {
+    const catalog = await this.request<PaystackEventCatalog>(
+      secretKey,
+      'GET',
+      `${WEBHOOKS_PATH}/events-catalog`,
+    );
+    const refundEvents = Object.values(catalog ?? {})
+      .flat()
+      .map(({ event_name }) => event_name)
+      .filter((name) => name.startsWith('refund.'));
+    return ['charge.success', ...refundEvents];
   }
 
   private async findWebhook(
@@ -206,7 +214,7 @@ export class PaystackProvider implements PaymentProvider {
 
     // On the webhook routes, 403 is about what the account may do. The key still takes payments.
     const isForbidden =
-      response.status === 403 && !path.startsWith(WEBHOOK_ENDPOINTS_PATH);
+      response.status === 403 && !path.startsWith(WEBHOOKS_PATH);
     if (response.status === 401 || isForbidden) {
       throw new PaymentProviderError(
         'auth',

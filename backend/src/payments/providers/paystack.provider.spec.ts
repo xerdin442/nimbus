@@ -138,6 +138,38 @@ describe('PaystackProvider', () => {
     ).resolves.toBe('auth');
   });
 
+  it('only asks for events that Paystack’s catalog has', async () => {
+    const replies = [
+      {
+        refunds: [{ event_name: 'refund.processed' }],
+        transactions: [
+          { event_name: 'charge.failed' },
+          { event_name: 'charge.success' },
+        ],
+      },
+      [],
+      { webhook_url_code: 'WHK_1' },
+    ];
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ status: true, data: replies.shift() })),
+        ),
+      );
+
+    await expect(
+      provider.registerWebhook(key, 'https://api.example.com'),
+    ).resolves.toBe('WHK_1');
+
+    const [, init] = fetchMock.mock.calls[2];
+    expect(JSON.parse(init!.body as string)).toEqual({
+      name: 'Nimbus',
+      url: 'https://api.example.com',
+      events: ['charge.success', 'refund.processed'],
+    });
+  });
+
   describe('verifyWebhookSignature', () => {
     const body = Buffer.from('{"event":"charge.success","data":{"id":1}}');
     const sign = (secret: string, payload: Buffer) =>
@@ -170,6 +202,7 @@ describe('toRefundStatus', () => {
     ['pending', 'pending'],
     ['processing', 'processing'],
     ['needs-attention', 'needs_attention'],
+    ['needs_attention', 'needs_attention'],
     ['processed', 'processed'],
     ['failed', 'failed'],
     ['something-new', 'pending'],
