@@ -7,7 +7,7 @@ import { formatDate } from '@/lib/schedule';
 import type { Currency } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-type Measure = 'netRevenue' | 'ticketsSold';
+type Measure = 'income' | 'snacks' | 'ticketsSold';
 
 const TITLES: Record<Unit, string> = {
   day: 'Day by day',
@@ -15,7 +15,8 @@ const TITLES: Record<Unit, string> = {
   month: 'Month by month',
 };
 const MEASURES: { value: Measure; label: string }[] = [
-  { value: 'netRevenue', label: 'Earned' },
+  { value: 'income', label: 'Earned' },
+  { value: 'snacks', label: 'Snacks' },
   { value: 'ticketsSold', label: 'Tickets' },
 ];
 /** Up to this many columns each get a label. */
@@ -47,7 +48,7 @@ export function SalesChart({
   picked: string | null;
   onPick: (period: Period | null) => void;
 }) {
-  const [measure, setMeasure] = useState<Measure>('netRevenue');
+  const [measure, setMeasure] = useState<Measure>('income');
   const [pointed, setPointed] = useState<number | null>(null);
   const [focused, setFocused] = useState(periods.length - 1);
   const [isSeen, setSeen] = useState(false);
@@ -120,9 +121,9 @@ export function SalesChart({
               className="absolute right-0 translate-y-1/2 leading-none"
               style={{ bottom: `${(tick / top) * 100}%` }}
             >
-              {measure === 'netRevenue'
-                ? formatShortMoney(tick, currency)
-                : tick.toLocaleString('en')}
+              {measure === 'ticketsSold'
+                ? tick.toLocaleString('en')
+                : formatShortMoney(tick, currency)}
             </span>
           ))}
         </div>
@@ -153,7 +154,7 @@ export function SalesChart({
                     index === Math.min(focused, periods.length - 1) ? 0 : -1
                   }
                   aria-pressed={isPicked}
-                  aria-label={`${formatRange(period, today)}: ${formatMoney(period.netRevenue, currency)}, ${ticketsText(period.ticketsSold)}`}
+                  aria-label={`${formatRange(period, today)}: ${formatMoney(period.income, currency)}, ${formatMoney(period.snacks, currency)} of it from snacks, ${ticketsText(period.ticketsSold)}`}
                   onPointerMove={() => setPointed(index)}
                   onFocus={() => {
                     setFocused(index);
@@ -187,11 +188,14 @@ export function SalesChart({
               className="pointer-events-none absolute z-10 grid w-max -translate-x-1/2 rounded-lg bg-popover px-3 py-2 text-sm shadow-lg"
               style={{
                 left: `clamp(4.5rem, ${((pointed! + 0.5) / periods.length) * 100}%, 100% - 4.5rem)`,
-                bottom: `min(${(active[measure] / top) * 100}% + 0.5rem, 100% - 3.5rem)`,
+                bottom: `min(${(active[measure] / top) * 100}% + 0.5rem, 100% - 4.75rem)`,
               }}
             >
               <span className="text-base font-semibold tabular-nums">
-                {formatMoney(active.netRevenue, currency)}
+                {formatMoney(active.income, currency)}
+              </span>
+              <span className="tabular-nums">
+                {formatMoney(active.snacks, currency)} from snacks
               </span>
               <span className="tabular-nums">
                 {ticketsText(active.ticketsSold)}

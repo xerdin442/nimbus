@@ -1,11 +1,13 @@
 'use client';
 
+import { Popcorn } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Poster } from '@/components/movies/poster';
 import { Link } from '@/components/shared/link';
 import { LoadError } from '@/components/shared/load-error';
 import { LocationSelect } from '@/components/shared/location-select';
 import { TextLink } from '@/components/shared/text-link';
+import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocations } from '@/hooks/use-locations';
 import { useNow } from '@/hooks/use-now';
@@ -14,11 +16,13 @@ import { useShowtimes } from '@/hooks/use-showtimes';
 import { canManage } from '@/lib/access';
 import { formatRuntime } from '@/lib/movies';
 import { addDays, formatDate, localDate } from '@/lib/schedule';
-import { useCounterStore, useModeStore } from '@/lib/store';
+import { useCounterStore } from '@/lib/store';
 import { timeIn } from '@/lib/time-zones';
 import type { Location, ShowtimeView } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { LiveSalesNotice } from './live-sales-notice';
 import { SellSeats } from './sell-seats';
+import { SellSnacks } from './sell-snacks';
 
 const REFRESH_MS = 30_000;
 const DAYS_ON_OFFER = 7;
@@ -207,7 +211,6 @@ function Board({
 function Counter() {
   const params = useSearchParams();
   const now = useNow();
-  const mode = useModeStore((state) => state.mode);
   const { data: session } = useSession();
   const { data: locations, error, refetch } = useLocations(false);
   const { locationId, setLocationId } = useCounterStore();
@@ -238,23 +241,29 @@ function Counter() {
         <h1 className="unsqueeze type-heading text-4xl sm:text-6xl">
           Box office
         </h1>
-        {location && locations!.length > 1 && (
-          <LocationSelect
-            locations={locations!}
-            value={location.id}
-            onChange={(id) => {
-              setLocationId(id);
-              show({ location: id });
-            }}
-          />
-        )}
+        <div className="flex flex-wrap gap-3">
+          {location && (
+            <Link
+              href={`/box-office?${new URLSearchParams({ snacks: '', location: location.id })}`}
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              <Popcorn />
+              Snacks only
+            </Link>
+          )}
+          {location && locations!.length > 1 && (
+            <LocationSelect
+              locations={locations!}
+              value={location.id}
+              onChange={(id) => {
+                setLocationId(id);
+                show({ location: id });
+              }}
+            />
+          )}
+        </div>
       </header>
-      {mode === 'live' && !organization.isVerified && (
-        <p className="max-w-[65ch] justify-self-start rounded-lg bg-card px-4 py-3">
-          Live sales open once your live Paystack key and email provider are
-          connected. Until then, switch to test mode to practise.
-        </p>
-      )}
+      <LiveSalesNotice />
       {location && date ? (
         <>
           <div
@@ -307,7 +316,9 @@ function Counter() {
 }
 
 export function BoxOffice() {
-  const showtimeId = useSearchParams().get('showtime');
+  const params = useSearchParams();
+  const showtimeId = params.get('showtime');
+  if (params.has('snacks')) return <SellSnacks />;
   return showtimeId ? (
     <SellSeats key={showtimeId} showtimeId={showtimeId} />
   ) : (

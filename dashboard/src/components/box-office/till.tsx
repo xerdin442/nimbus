@@ -1,87 +1,24 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banknote, ChevronDown, CreditCard, X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { useState } from 'react';
 import { Field, FormError } from '@/components/shared/field';
 import { LoadingButton } from '@/components/shared/loading-button';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { menuKey } from '@/hooks/use-concessions';
 import { reservationsKey } from '@/hooks/use-reservations';
 import { showtimeSeatsKey, showtimesKey } from '@/hooks/use-showtimes';
 import { api } from '@/lib/api';
 import { ApiError } from '@/lib/api-client';
+import { type Snacks, toOrder } from '@/lib/concessions';
 import { errorMessage } from '@/lib/errors';
-import { formatMoney, likelyCash, parsePrice } from '@/lib/money';
+import { formatMoney, parsePrice } from '@/lib/money';
 import { type PickableSeat, seatName } from '@/lib/seat-picking';
 import { useModeStore } from '@/lib/store';
 import type { Reservation, SaleInput, ShowtimeView } from '@/lib/types';
-import { cn } from '@/lib/utils';
-
-const METHODS = [
-  { method: 'cash', label: 'Cash', icon: Banknote },
-  { method: 'pos', label: 'Card machine', icon: CreditCard },
-] as const;
-
-/** Works out the change. The API only needs to know that it was cash. */
-function CashHelper({
-  total,
-  currency,
-  received,
-  onChange,
-}: {
-  total: number;
-  currency: ShowtimeView['currency'];
-  received: string;
-  onChange: (received: string) => void;
-}) {
-  const amount = parsePrice(received);
-  const change = amount === null ? null : amount - total;
-
-  return (
-    <div className="grid gap-3">
-      <Field
-        label="Cash received"
-        hint={change === null ? 'Optional. Works out the change.' : undefined}
-      >
-        <Input
-          inputMode="decimal"
-          autoComplete="off"
-          value={received}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </Field>
-      <div className="flex flex-wrap gap-2">
-        {likelyCash(total).map((cash) => (
-          <Button
-            key={cash}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="tabular-nums"
-            onClick={() => onChange(String(cash / 100))}
-          >
-            {formatMoney(cash, currency)}
-          </Button>
-        ))}
-      </div>
-      {change !== null && (
-        <p aria-live="polite" className="flex items-baseline justify-between">
-          {change < 0 ? 'Still to pay' : 'Change to give'}
-          <span
-            key={change}
-            className={cn(
-              'pop type-heading text-2xl tabular-nums',
-              change < 0 && 'text-destructive',
-            )}
-          >
-            {formatMoney(Math.abs(change), currency)}
-          </span>
-        </p>
-      )}
-    </div>
-  );
-}
+import { CashHelper, PaymentMethod } from './payment';
+import { SnackLines } from './snack-lines';
 
 function CustomerFields({
   customer,
@@ -139,6 +76,7 @@ export function Till({
   showtime,
   picked,
   lost,
+  snacks,
   onPick,
   onSold,
 }: {
@@ -147,6 +85,7 @@ export function Till({
   picked: PickableSeat[];
   /** Picked here, then sold somewhere else before it was paid for. */
   lost: PickableSeat[];
+  snacks: Snacks;
   onPick: (seats: PickableSeat[]) => void;
   onSold: (sale: Sale) => void;
 }) {
@@ -157,7 +96,8 @@ export function Till({
   const [customer, setCustomer] = useState(NOBODY);
 
   const { currency } = showtime;
-  const total = picked.reduce((sum, { price }) => sum + price, 0);
+  const tickets = picked.reduce((sum, { price }) => sum + price, 0);
+  const total = tickets + snacks.total;
   const cash = method === 'cash' ? parsePrice(received) : null;
   const isShort = cash !== null && cash < total;
 
@@ -170,6 +110,7 @@ export function Till({
         showtimeId: showtime.id,
         seatIds: picked.map((seat) => seat.id),
         method,
+        ...(snacks.lines.length && { concessions: toOrder(snacks) }),
         ...(details.length && { customer: Object.fromEntries(details) }),
       });
     },
@@ -181,6 +122,7 @@ export function Till({
         reservationsKey(mode),
         showtimesKey(mode),
         showtimeSeatsKey(mode, showtime.id),
+        menuKey(mode, showtime.locationId),
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
@@ -233,6 +175,7 @@ export function Till({
             just been taken. Pick again.
           </p>
         )}
+        <SnackLines snacks={snacks} currency={currency} />
         <p className="flex items-baseline justify-between">
           Total
           <span key={total} className="pop type-heading text-4xl tabular-nums">
@@ -241,25 +184,7 @@ export function Till({
         </p>
       </div>
       <div className="grid gap-5 rounded-b-xl border-t-2 border-dashed border-background bg-card p-5 pt-7 tear-top sm:p-6 sm:pt-7">
-        <fieldset className="grid grid-cols-2 gap-2">
-          <legend className="sr-only">How they’re paying</legend>
-          {METHODS.map(({ method: value, label, icon: Icon }) => (
-            <label
-              key={value}
-              className="relative grid cursor-pointer justify-items-center gap-1.5 rounded-lg border border-input py-3 text-sm font-semibold transition-colors hover:bg-secondary has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-            >
-              <input
-                type="radio"
-                name="method"
-                className="sr-only"
-                checked={method === value}
-                onChange={() => setMethod(value)}
-              />
-              <Icon aria-hidden className="size-5" />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <PaymentMethod method={method} onChange={setMethod} />
         {method === 'cash' && total > 0 && (
           <CashHelper
             total={total}

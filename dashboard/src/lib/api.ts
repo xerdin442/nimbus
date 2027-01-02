@@ -16,6 +16,10 @@ import type {
   PlanChoice,
   BrandImage,
   CinemaScreen,
+  ConcessionInput,
+  ConcessionItem,
+  CounterSale,
+  CounterSaleInput,
   CreatedApiKey,
   DeviceSession,
   EmailDelivery,
@@ -39,6 +43,7 @@ import type {
   Reservation,
   ReservationFilters,
   ReservationSummary,
+  ReservedConcessions,
   SaleInput,
   ScanInput,
   ScanOutcome,
@@ -52,6 +57,7 @@ import type {
   ShowtimeView,
   SignupInput,
   SocialLinks,
+  StockInput,
   Team,
   TmdbResult,
   WebhookDelivery,
@@ -72,6 +78,12 @@ const startSession = async (path: string, body: unknown): Promise<void> => {
     signedOut(body),
   );
   setAccessToken(tokens.accessToken);
+};
+
+const fileForm = (file: File): FormData => {
+  const form = new FormData();
+  form.append('file', file);
+  return form;
 };
 
 export const api = {
@@ -133,14 +145,11 @@ export const api = {
         '/dashboard/organization/settings/branding',
         { method: 'PATCH', body: input },
       ),
-    uploadImage: (kind: BrandImage, file: File) => {
-      const form = new FormData();
-      form.append('file', file);
-      return request<OrganizationSettings>(
+    uploadImage: (kind: BrandImage, file: File) =>
+      request<OrganizationSettings>(
         `/dashboard/organization/settings/branding/${kind}`,
-        { method: 'POST', body: form },
-      );
-    },
+        { method: 'POST', body: fileForm(file) },
+      ),
     removeImage: (kind: BrandImage) =>
       request<OrganizationSettings>(
         `/dashboard/organization/settings/branding/${kind}`,
@@ -327,6 +336,85 @@ export const api = {
         mode,
         body: { note },
       }),
+  },
+
+  concessions: {
+    /** By category, then name. */
+    menu: (mode: Mode, locationId: string) =>
+      request<ConcessionItem[]>(
+        `/dashboard/concessions/items?${new URLSearchParams({ locationId })}`,
+        { mode },
+      ),
+    create: (
+      mode: Mode,
+      input: ConcessionInput & {
+        locationId: string;
+        stockCount: number | null;
+      },
+    ) =>
+      request<ConcessionItem>('/dashboard/concessions/items', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
+    update: (mode: Mode, id: string, input: ConcessionInput) =>
+      request<ConcessionItem>(`/dashboard/concessions/items/${id}`, {
+        method: 'PATCH',
+        mode,
+        body: input,
+      }),
+    /** Past orders keep its name and price. */
+    remove: (mode: Mode, id: string) =>
+      request<void>(`/dashboard/concessions/items/${id}`, {
+        method: 'DELETE',
+        mode,
+      }),
+    uploadImage: (mode: Mode, id: string, file: File) =>
+      request<ConcessionItem>(`/dashboard/concessions/items/${id}/image`, {
+        method: 'POST',
+        mode,
+        body: fileForm(file),
+      }),
+    removeImage: (mode: Mode, id: string) =>
+      request<ConcessionItem>(`/dashboard/concessions/items/${id}/image`, {
+        method: 'DELETE',
+        mode,
+      }),
+    /** Any role. */
+    setStock: (mode: Mode, id: string, input: StockInput) =>
+      request<ConcessionItem>(`/dashboard/concessions/items/${id}/stock`, {
+        method: 'PATCH',
+        mode,
+        body: input,
+      }),
+    /** Snacks sold on their own, newest first. The code must match in full. */
+    sales: (
+      mode: Mode,
+      query: { locationId: string; code?: string },
+      page: number,
+    ) =>
+      requestPage<CounterSale>(
+        `/dashboard/concessions/orders?${new URLSearchParams({ ...query, page: String(page) })}`,
+        { mode },
+      ),
+    sell: (mode: Mode, input: CounterSaleInput) =>
+      request<CounterSale>('/dashboard/concessions/orders', {
+        method: 'POST',
+        mode,
+        body: input,
+      }),
+    refund: (mode: Mode, id: string, note?: string) =>
+      request<CounterSale>(`/dashboard/concessions/orders/${id}/refund`, {
+        method: 'POST',
+        mode,
+        body: { note },
+      }),
+    /** Hands over a reservation's snacks, once. */
+    collect: (mode: Mode, id: string) =>
+      request<ReservedConcessions>(
+        `/dashboard/concessions/orders/${id}/collect`,
+        { method: 'POST', mode },
+      ),
   },
 
   tickets: {

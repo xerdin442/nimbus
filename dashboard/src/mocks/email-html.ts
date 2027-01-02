@@ -124,6 +124,16 @@ export const emailHtml = (content: EmailContent): EmailPreview => {
       money(ofKind.reduce((sum, { price }) => sum + price, 0)),
     );
   });
+  const { concessions } = reservation;
+  const snacks = concessions
+    ? [
+        `<div style="${HEADING};font-size:24px">Snacks</div><p style="margin:8px 0 12px;font-size:15px">Give your reservation code at the counter to collect them.</p>${concessions.items
+          .map(({ name: snack, price, quantity }) =>
+            row(`${quantity} × ${escape(snack)}`, money(price * quantity)),
+          )
+          .join('')}`,
+      ]
+    : [];
   const total = `<div style="display:flex;justify-content:space-between;align-items:baseline;padding:5px 0;font-weight:600">Total<span style="${HEADING};font-size:24px">${money(reservation.total)}</span></div>`;
   const testNote = reservation.livemode
     ? ''
@@ -143,6 +153,7 @@ export const emailHtml = (content: EmailContent): EmailPreview => {
       parts: () => [
         testNote + showing(34),
         ...tickets.map(stub),
+        ...snacks,
         [
           ...seatRows,
           ...(reservation.confirmedAt

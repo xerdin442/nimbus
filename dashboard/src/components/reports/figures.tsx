@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Seat } from '@/components/shared/seat';
 import { formatMoney } from '@/lib/money';
-import { percentChange } from '@/lib/reports';
+import { incomeOf, percentChange } from '@/lib/reports';
 import type { ReportSummary } from '@/lib/types';
 
 const SEATS = 10;
@@ -65,9 +65,9 @@ export function Figures({
   before?: number;
   days: number;
 }) {
-  const { currency, netRevenue, revenue, refunds, ticketsSold } = totals;
-  const change =
-    before === undefined ? null : percentChange(netRevenue, before);
+  const { currency, netRevenue, ticketsSold, concessions } = totals;
+  const income = incomeOf(totals);
+  const change = before === undefined ? null : percentChange(income, before);
 
   return (
     <dl className="grid gap-x-12 gap-y-9 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -75,7 +75,7 @@ export function Figures({
         <dt className="text-muted-foreground">Net income (excl. refunds)</dt>
         <dd className="grid gap-3">
           <span className="type-heading text-5xl wrap-anywhere sm:text-7xl">
-            {formatMoney(netRevenue, currency)}
+            {formatMoney(income, currency)}
           </span>
           {change !== null && <Change percent={change} days={days} />}
         </dd>
@@ -104,10 +104,9 @@ export function Figures({
           </span>
         </dd>
       </div>
-      <div className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-input pt-6 sm:grid-cols-3 lg:col-span-2">
-        <Figure label="Tickets sold" value={count(ticketsSold)}>
-          In {count(totals.reservations)}{' '}
-          {totals.reservations === 1 ? 'reservation' : 'reservations'}
+      <div className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-input pt-6 lg:col-span-2 lg:grid-cols-4">
+        <Figure label="Tickets" value={formatMoney(netRevenue, currency)}>
+          From {count(ticketsSold)} sold, after refunds
         </Figure>
         <Figure
           label="Average ticket"
@@ -122,8 +121,19 @@ export function Figures({
         >
           After refunds
         </Figure>
-        <Figure label="Refunded" value={formatMoney(refunds, currency)}>
-          Out of {formatMoney(revenue, currency)} paid
+        <Figure
+          label="Snacks"
+          value={formatMoney(concessions.netRevenue, currency)}
+        >
+          From {count(concessions.orders)}{' '}
+          {concessions.orders === 1 ? 'order' : 'orders'}, after refunds
+        </Figure>
+        <Figure
+          label="Refunded"
+          value={formatMoney(totals.refunds + concessions.refunds, currency)}
+        >
+          Out of {formatMoney(totals.revenue + concessions.revenue, currency)}{' '}
+          paid
         </Figure>
       </div>
     </dl>

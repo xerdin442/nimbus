@@ -1,14 +1,17 @@
 import { addDays, localDate, zonedTime } from '@/lib/schedule';
 import { timeIn } from '@/lib/time-zones';
 import type {
+  ConcessionFigures,
   Currency,
   DateRange,
   Location,
   ReportDay,
   ReportShowtime,
   ReportSummary,
+  Reservation,
   TopMovie,
 } from '@/lib/types';
+import { counterSalesFor } from './concessions';
 import type { MockData } from './data';
 import { layoutFor, reservationsFor } from './reservations';
 import type { MockShowtime } from './showtimes';
@@ -23,20 +26,29 @@ const countSales = (data: MockData, showtime: MockShowtime) => {
     (sum, { seats }) => sum + seats.length,
     0,
   );
-  const revenue = reservations
-    .filter(({ confirmedAt }) => confirmedAt)
-    .reduce((sum, { total }) => sum + total, 0);
-  const refunds = reservations.reduce(
-    (sum, { refund }) =>
-      refund && refund.status !== 'failed' ? sum + refund.amount : sum,
-    0,
+  const paid = reservations.filter(({ confirmedAt }) => confirmedAt);
+  const returned = reservations.filter(
+    ({ refund }) => refund && refund.status !== 'failed',
   );
+  const all = (items: Reservation[]) =>
+    items.reduce((sum, { total }) => sum + total, 0);
+  const snacks = (items: Reservation[]) =>
+    items.reduce((sum, { concessions }) => sum + (concessions?.total ?? 0), 0);
+  const concessions = {
+    orders: confirmed.filter((item) => item.concessions).length,
+    revenue: snacks(paid),
+    refunds: snacks(returned),
+    netRevenue: snacks(paid) - snacks(returned),
+  };
+  const revenue = all(paid) - concessions.revenue;
+  const refunds = all(returned) - concessions.refunds;
   return {
     reservations: confirmed.length,
     ticketsSold,
     revenue,
     refunds,
     netRevenue: revenue - refunds,
+    concessions,
   };
 };
 
@@ -92,13 +104,32 @@ const addTo = (sales: Sales, row: ReportShowtime) => {
   }
 };
 
+const noConcessions = (): ConcessionFigures => ({
+  orders: 0,
+  revenue: 0,
+  refunds: 0,
+  netRevenue: 0,
+});
+
+const addConcessions = (to: ConcessionFigures, from: ConcessionFigures) => {
+  to.orders += from.orders;
+  to.revenue += from.revenue;
+  to.refunds += from.refunds;
+  to.netRevenue += from.netRevenue;
+};
+
 /** Added up as the API does it, from the live showings that start in the range. */
 export const reportFor = (
   data: MockData,
-  { id, timezone }: Location,
+  location: Location,
   { startDate, endDate }: DateRange,
   currency: Currency,
-): { rows: ReportShowtime[]; summary: ReportSummary } => {
+): {
+  rows: ReportShowtime[];
+  counterSales: ConcessionFigures;
+  summary: ReportSummary;
+} => {
+  const { id, timezone } = location;
   const dateOf = ({ startsAt }: { startsAt: string }) =>
     localDate(timezone, new Date(startsAt));
   const midnight = (date: string) =>
@@ -117,14 +148,41 @@ export const reportFor = (
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .map((item) => rowFor(data, item));
 
-  const totals = { ...noSales };
+  const totals = { ...noSales, concessions: noConcessions() };
   const days = new Map<string, ReportDay>();
+  const dayOf = (date: string): ReportDay => {
+    const day = days.get(date) ?? {
+      ...noSales,
+      date,
+      concessions: noConcessions(),
+    };
+    days.set(date, day);
+    return day;
+  };
+  const counterSales = noConcessions();
+  for (const sale of counterSalesFor(data, location, 'live', {
+    startDate,
+    endDate,
+  })) {
+    const refunds = sale.refundedAt ? sale.total : 0;
+    const figures = {
+      orders: sale.refundedAt ? 0 : 1,
+      revenue: sale.total,
+      refunds,
+      netRevenue: sale.total - refunds,
+    };
+    const day = dayOf(localDate(timezone, new Date(sale.createdAt)));
+    for (const to of [counterSales, totals.concessions, day.concessions]) {
+      addConcessions(to, figures);
+    }
+  }
   const movies = new Map<string, TopMovie & Sales>();
   for (const row of rows) {
     addTo(totals, row);
-    const date = dateOf(row);
-    if (!days.has(date)) days.set(date, { ...noSales, date });
-    addTo(days.get(date)!, row);
+    const day = dayOf(dateOf(row));
+    addTo(day, row);
+    addConcessions(totals.concessions, row.concessions);
+    addConcessions(day.concessions, row.concessions);
     const { movieId, movieTitle: title, posterUrl } = row;
     if (!movies.has(movieId)) {
       movies.set(movieId, { ...noSales, movieId, title, posterUrl });
@@ -137,6 +195,7 @@ export const reportFor = (
   const capacity = shown.reduce((sum, row) => sum + row.capacity, 0);
   return {
     rows,
+    counterSales,
     summary: {
       totals: {
         ...totals,
@@ -145,7 +204,7 @@ export const reportFor = (
         occupancyPct: percent(seatsSold, capacity),
         currency,
       },
-      byDay: [...days.values()],
+      byDay: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
       topMovies: [...movies.values()]
         .sort((a, b) => b.netRevenue - a.netRevenue)
         .slice(0, 10),
@@ -154,7 +213,7 @@ export const reportFor = (
 };
 
 export const reportCsv = (
-  { rows, summary }: ReturnType<typeof reportFor>,
+  { rows, counterSales, summary }: ReturnType<typeof reportFor>,
   { timezone }: Location,
 ): string => {
   const money = (minor: number) => (minor / 100).toFixed(2);
@@ -168,6 +227,7 @@ export const reportCsv = (
     money(row.revenue),
     money(row.refunds),
     money(row.netRevenue),
+    money(row.concessions.netRevenue),
     totals.currency,
   ];
   return [
@@ -182,9 +242,10 @@ export const reportCsv = (
       'Occupancy %',
       'Reservations',
       'Tickets sold',
-      'Revenue',
-      'Refunds',
-      'Net revenue',
+      'Ticket revenue',
+      'Ticket refunds',
+      'Net ticket revenue',
+      'Net concession revenue',
       'Currency',
     ],
     ...rows.map((row) => [
@@ -195,6 +256,16 @@ export const reportCsv = (
       row.status,
       ...figures(row),
     ]),
+    ...(counterSales.revenue
+      ? [
+          [
+            'Snacks-only sales',
+            ...Array<string>(12).fill(''),
+            money(counterSales.netRevenue),
+            totals.currency,
+          ],
+        ]
+      : []),
     ['Total', '', '', '', '', ...figures(totals)],
   ]
     .map((cells) =>

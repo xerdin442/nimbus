@@ -13,6 +13,7 @@ it('hides sections a role cannot use', () => {
     'Box office',
     'Ticket scanner',
     'Reservations',
+    'Menu',
     'Showtimes',
     'Movies',
     'Locations',

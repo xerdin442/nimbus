@@ -347,15 +347,20 @@ describe('mock API', () => {
       { showtimeId, status: 'confirmed' },
       1,
     );
+    const { total, concessions } = await api.reservations.get(
+      'live',
+      booked[0].id,
+    );
+    const tickets = total - (concessions?.total ?? 0);
     await api.reservations.refund('live', booked[0].id);
     const after = await api.reports.summary(query);
     expect(after.totals).toMatchObject({
       revenue: totals.revenue,
-      netRevenue: totals.netRevenue - booked[0].total,
+      netRevenue: totals.netRevenue - tickets,
     });
 
     const csv = await (await api.reports.export(query)).text();
-    expect(csv.split('\n')).toHaveLength(13 * 11 + 2);
+    expect(csv.split('\n')).toHaveLength(13 * 11 + 3);
 
     await onPlan('none');
     await expect(

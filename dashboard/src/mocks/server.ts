@@ -18,6 +18,7 @@ import {
   soldAtCounter,
   takenSeats,
 } from './reservations';
+import { concessionRoutes, releaseStock, takeStock } from './concessions';
 import { platformRoutes } from './platform';
 import { platformCinemaRoutes } from './platform-cinemas';
 import { platformPaymentRoutes } from './platform-payments';
@@ -33,6 +34,7 @@ import { reportCsv, reportFor } from './reports';
 import { sampleTickets, scanTicket } from './tickets';
 import {
   type Context,
+  findLocation,
   MockError,
   notFound,
   now,
@@ -48,7 +50,7 @@ import {
 } from './context';
 import {
   entitlementsOf,
-  requireLivePlan,
+  requireSales,
   NO_BILLING,
   requireFeature,
   settleBilling,
@@ -71,7 +73,7 @@ import { settingsRoutes } from './settings';
  */
 
 // Change the version when the shape of MockData changes, so old saved data is replaced.
-const STORAGE_KEY = 'nimbus-mock-15';
+const STORAGE_KEY = 'nimbus-mock-16';
 const LATENCY_MS = process.env.NODE_ENV === 'test' ? 0 : 220;
 
 const fallback = { value: null as string | null };
@@ -106,22 +108,6 @@ const tokensFor = (user: MockUser) => ({
 const signIn = (data: MockData, user: MockUser): Reply => {
   data.signedInAs = user.id;
   return { data: { tokens: tokensFor(user) } };
-};
-
-const findLocation = ({ data, user }: SignedInContext, locationId: string) => {
-  if (user.locationIds.length && !user.locationIds.includes(locationId)) {
-    throw new MockError(
-      403,
-      'location_forbidden',
-      'You do not have access to this location',
-    );
-  }
-  const location = data.locations.find(
-    (item) =>
-      item.id === locationId && item.organizationId === user.organizationId,
-  );
-  if (!location) throw notFound('Location');
-  return location;
 };
 
 const findScreen = (context: SignedInContext, screenId: string) => {
@@ -380,6 +366,7 @@ const publicRoutes: Route<Context>[] = [
 
 const routes: Route<SignedInContext>[] = [
   ...settingsRoutes,
+  ...concessionRoutes,
   [
     'GET',
     /^\/auth\/me$/,
@@ -877,16 +864,9 @@ const routes: Route<SignedInContext>[] = [
     'POST',
     /^\/dashboard\/reservations\/box-office$/,
     (context) => {
-      const { data, mode } = context;
+      const { data } = context;
       const input = context.body as SaleInput;
-      if (mode === 'live' && !organizationOf(context).verification.isVerified) {
-        throw new MockError(
-          403,
-          'org_not_verified',
-          'Connect your live Paystack key and an email provider to use live mode',
-        );
-      }
-      if (mode === 'live') requireLivePlan(context);
+      requireSales(context);
       const showtime = findShowtime(context, input.showtimeId);
       if (showtime.status !== 'published' || showtime.endsAt <= now()) {
         throw new MockError(
@@ -907,7 +887,12 @@ const routes: Route<SignedInContext>[] = [
           { seatIds: gone.map(({ id }) => id) },
         );
       }
-      const sale = soldAtCounter(data, showtime, input, wanted);
+      const snacks = takeStock(
+        context,
+        showtime.locationId,
+        input.concessions ?? [],
+      );
+      const sale = soldAtCounter(data, showtime, input, wanted, snacks);
       data.sales.push(sale);
       return { status: 201, data: sale };
     },
@@ -931,12 +916,42 @@ const routes: Route<SignedInContext>[] = [
           `Only confirmed reservations can be refunded; this one is ${status}`,
         );
       }
+      if (!reservation.concessions?.collectedAt && status === 'confirmed') {
+        releaseStock(context.data, reservation.concessions?.items ?? []);
+      }
       context.data.reservationChanges[id] = refunded(
         reservation,
         'requested',
         now(),
       );
       return { data: findReservation(context, id) };
+    },
+  ],
+
+  [
+    'POST',
+    /^\/dashboard\/concessions\/orders\/order-([^/]+)\/collect$/,
+    (context) => {
+      const { data, params } = context;
+      const { id, status, concessions } = findReservation(context, params[0]);
+      if (!concessions) throw notFound('Order');
+      if (status !== 'confirmed') {
+        throw new MockError(
+          409,
+          'order_not_collectable',
+          `This reservation is ${status}`,
+        );
+      }
+      if (concessions.collectedAt) {
+        throw new MockError(
+          409,
+          'order_already_collected',
+          'These snacks were already collected',
+          { collectedAt: concessions.collectedAt },
+        );
+      }
+      data.collections[id] = now();
+      return { data: findReservation(context, id).concessions };
     },
   ],
 

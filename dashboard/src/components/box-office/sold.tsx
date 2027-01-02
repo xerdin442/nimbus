@@ -1,5 +1,6 @@
 'use client';
 
+import { ReservationSnacks } from '@/components/concessions/reservation-snacks';
 import { Poster, posterPalette } from '@/components/movies/poster';
 import { SEAT_NAMES } from '@/components/screens/seat-canvas';
 import { TextLink } from '@/components/shared/text-link';
@@ -121,6 +122,10 @@ export function Sold({
           </li>
         ))}
       </ul>
+      <ReservationSnacks
+        reservation={reservation}
+        timeZone={location.timezone}
+      />
     </div>
   );
 }

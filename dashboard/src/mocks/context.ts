@@ -72,6 +72,25 @@ export const requireAllLocations = ({ user }: SignedInContext) => {
   }
 };
 
+export const findLocation = (
+  { data, user }: SignedInContext,
+  locationId: string,
+) => {
+  if (user.locationIds.length && !user.locationIds.includes(locationId)) {
+    throw new MockError(
+      403,
+      'location_forbidden',
+      'You do not have access to this location',
+    );
+  }
+  const location = data.locations.find(
+    (item) =>
+      item.id === locationId && item.organizationId === user.organizationId,
+  );
+  if (!location) throw notFound('Location');
+  return location;
+};
+
 /** `current` is how many there are already. */
 export const requireBelow = (key: string, limit: number, current: number) => {
   if (current >= limit) {

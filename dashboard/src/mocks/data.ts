@@ -3,6 +3,7 @@ import { type MockPlatform, seedPlatform } from './platform';
 import type {
   ApiKey,
   CinemaScreen,
+  CounterSale,
   CustomLimit,
   Invitation,
   Location,
@@ -27,6 +28,7 @@ import {
   seedPlans,
   LAGOON,
 } from './billing';
+import { type MockConcession, seedMenu } from './concessions';
 import { seedMovies } from './movies';
 import type { ReservationChange } from './reservations';
 import type { MockShowtime } from './showtimes';
@@ -80,6 +82,13 @@ export interface MockData {
   reservationChanges: Record<string, ReservationChange>;
   /** Sold at the counter by whoever is trying the demo. */
   sales: Reservation[];
+  menu: MockConcession[];
+  /** Snacks sold on their own by whoever is trying the demo. */
+  counterSales: CounterSale[];
+  /** When a counter sale was refunded, by its id. */
+  counterRefunds: Record<string, string>;
+  /** When snacks were handed over, by reservation id. */
+  collections: Record<string, string>;
   /** When tickets were scanned in the demo, by ticket id. */
   checkIns: Record<string, string>;
   /** The last day the sample programme covers in each mode. */
@@ -347,6 +356,10 @@ export const seedData = (): MockData => ({
   showtimes: [],
   reservationChanges: {},
   sales: [],
+  menu: seedMenu(ORG),
+  counterSales: [],
+  counterRefunds: {},
+  collections: {},
   checkIns: {},
   programmedUntil: {},
   movies: seedMovies(ORG),

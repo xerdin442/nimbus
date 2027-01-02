@@ -420,11 +420,96 @@ export interface Ticket {
   seat: Pick<ShowtimeSeat, 'rowLabel' | 'number' | 'type'>;
 }
 
+export const CONCESSION_CATEGORIES = [
+  'popcorn',
+  'drinks',
+  'snacks',
+  'combos',
+] as const;
+export type ConcessionCategory = (typeof CONCESSION_CATEGORIES)[number];
+
+/** Something on a location's menu. Each mode has its own. */
+export interface ConcessionItem {
+  id: string;
+  locationId: string;
+  name: string;
+  description: string | null;
+  category: ConcessionCategory;
+  price: number;
+  currency: Currency;
+  imageUrl: string | null;
+  /** Null when the cinema doesn't count it. */
+  stockCount: number | null;
+  /** Switched off by hand. */
+  isSoldOut: boolean;
+  /** Not switched off, and not counted down to zero. */
+  available: boolean;
+}
+
+export interface ConcessionInput {
+  name: string;
+  description: string | null;
+  category: ConcessionCategory;
+  price: number;
+}
+
+export interface StockInput {
+  stockCount?: number | null;
+  /** The count being replaced. It's refused if a sale has changed it since. */
+  previousStockCount?: number | null;
+  isSoldOut?: boolean;
+}
+
+export interface ConcessionLine {
+  itemId: string;
+  quantity: number;
+}
+
+/** As it was sold. `price` is for one. */
+export interface SoldConcession {
+  /** Null once the item is off the menu. */
+  itemId: string | null;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
+/** The snacks in a reservation, already part of its total. */
+export interface ReservedConcessions {
+  id: string;
+  items: SoldConcession[];
+  total: number;
+  collectedAt: string | null;
+}
+
+/** Snacks sold at the counter without a ticket. */
+export interface CounterSale {
+  id: string;
+  livemode: boolean;
+  locationId: string;
+  code: string;
+  items: SoldConcession[];
+  total: number;
+  currency: Currency;
+  method: 'cash' | 'pos';
+  createdAt: string;
+  collectedAt: string;
+  refundedAt: string | null;
+  refund: Refund | null;
+}
+
+export interface CounterSaleInput {
+  locationId: string;
+  items: ConcessionLine[];
+  method: CounterSale['method'];
+}
+
 export interface Reservation extends ReservationBase {
   /** Empty once the seats are back on sale. */
   seats: ShowtimeSeat[];
   /** Issued on payment and kept after a refund. */
   tickets: Ticket[];
+  concessions: ReservedConcessions | null;
   refund: Refund | null;
 }
 
@@ -437,6 +522,7 @@ export interface ReservationSummary extends ReservationBase {
 export interface SaleInput {
   showtimeId: string;
   seatIds: string[];
+  concessions?: ConcessionLine[];
   method: 'cash' | 'pos';
   customer?: { name?: string; email?: string; phone?: string };
 }
@@ -580,7 +666,15 @@ export interface ReportQuery extends DateRange {
   locationId: string;
 }
 
-/** Money is in minor units. */
+export interface ConcessionFigures {
+  /** Refunded ones aren't counted. */
+  orders: number;
+  revenue: number;
+  refunds: number;
+  netRevenue: number;
+}
+
+/** Money is in minor units, and for tickets only. Snacks have their own figures. */
 interface Sales {
   reservations: number;
   /** Refunded ones aren't counted. */
@@ -589,6 +683,7 @@ interface Sales {
   revenue: number;
   refunds: number;
   netRevenue: number;
+  concessions: ConcessionFigures;
 }
 
 export type ReportDay = Sales & { date: string };
