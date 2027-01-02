@@ -99,6 +99,23 @@ export interface FakePaystack {
 
 const WEBHOOK_PAGE_SIZE = 2;
 
+const WEBHOOK_EVENT_CATALOG = {
+  refunds: [
+    'refund.failed',
+    'refund.pending',
+    'refund.processed',
+    'refund.processing',
+  ],
+  transactions: ['charge.failed', 'charge.success'],
+};
+
+const webhooksForbidden = () =>
+  json(403, {
+    status: false,
+    message:
+      'Webhook endpoint management is not available for this integration',
+  });
+
 const paystackResponse = async (
   paystack: FakePaystack,
   url: URL,
@@ -138,16 +155,33 @@ const paystackResponse = async (
     });
   }
 
+  if (url.pathname === '/integration/webhooks/events-catalog') {
+    if (paystack.webhooksForbidden) return webhooksForbidden();
+    return json(200, {
+      status: true,
+      data: Object.fromEntries(
+        Object.entries(WEBHOOK_EVENT_CATALOG).map(([group, names]) => [
+          group,
+          names.map((event_name) => ({ event_name })),
+        ]),
+      ),
+    });
+  }
+
   const webhook =
     /^\/integration\/webhooks\/endpoints(?:\/([^/]+))?(\/ping)?$/.exec(
       url.pathname,
     );
   if (webhook) {
-    if (paystack.webhooksForbidden) {
-      return json(403, {
+    if (paystack.webhooksForbidden) return webhooksForbidden();
+    const known = Object.values(WEBHOOK_EVENT_CATALOG).flat();
+    const unknown = ((body.events ?? []) as string[]).filter(
+      (event) => !known.includes(event),
+    );
+    if (unknown.length) {
+      return json(400, {
         status: false,
-        message:
-          'Webhook endpoint management is not available for this integration',
+        message: `Unknown event type(s): ${unknown.join(', ')}`,
       });
     }
     const [, code, isPing] = webhook;
