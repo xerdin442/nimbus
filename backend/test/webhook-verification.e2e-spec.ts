@@ -41,11 +41,10 @@ describe('Webhook setup (e2e)', () => {
         enabled: true,
         events: [
           'charge.success',
-          'refund.pending',
-          'refund.processing',
-          'refund.needs-attention',
-          'refund.processed',
           'refund.failed',
+          'refund.pending',
+          'refund.processed',
+          'refund.processing',
         ],
       }),
     ]);
